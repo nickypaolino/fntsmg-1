@@ -144,3 +144,9 @@ Decisions from the user:
 - **Languages:** Spanish, English and Portuguese stay as options in the device and Estación, with English as the default.
 
 Verification for every phase: comment-only changes must leave the firmware and wasm files byte-identical (hashes recorded before the work). Phases that change strings are checked by a clean build plus the host simulator and the sequencer golden test.
+
+## Where the last chat stopped
+
+- Done and pushed: the UTF-8 charset fix on the web pages (commit `45b6f2d`).
+- Not started: the BobOS rename and the English pass. The agent runs were stopped before they wrote anything, and the working tree is clean.
+- Next step in the new chat: run the BobOS rename first, then the English source-string change for the device (it touches the same files), then the comment and doc translation in parallel by folder. Use the hashes from before the work as the check.
