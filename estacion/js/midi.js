@@ -68,7 +68,7 @@ export class TransportePuente {
 }
 
 export class TransporteDemo {
-  constructor(aparato) { this.tipo = 'demo'; this.nombre = 'BobOS (demostración)'; this.a = aparato; this.onMensaje = () => {}; this.onEstado = () => {}; }
+  constructor(aparato) { this.tipo = 'demo'; this.nombre = 'BobOS (demo)'; this.a = aparato; this.onMensaje = () => {}; this.onEstado = () => {}; }
   async conectar() { this.a.salida = d => this.onMensaje(d); }
   /* like USB: the reply arrives later, never in the same turn */
   enviar(b) { const c = Uint8Array.from(b); setTimeout(() => this.a.recibir(c), 2); }

@@ -25,7 +25,7 @@ export class AparatoDemo {
     this.ranuras = Array(17).fill(null);          /* 16 projects + the autosave */
     this.banco = [];                               /* {pista, modelo, nombre, p[8]} */
     this.samples = Array(32).fill(null);           /* {nombre, datos, tasa, muestras, raiz, lazo, lazoIni, lazoFin} */
-    this.ajustes = { idioma: 0 };
+    this.ajustes = { idioma: 1 };
     this.cont = 1; this.tocando = false; this.escucha = 0; this.escuchaHasta = 0;
     this.ultima = null; this.tr = null;
     this.mute = 0; this.solo = 0; this.cola = 255; this.sel = 0;
@@ -41,8 +41,8 @@ export class AparatoDemo {
       this.pr = ejemplo();
       this.ranuras[0] = pack(this.pr);
       const b = ejemplo(); b.song[F.bpm] = 96; b.song[F.model + 4] = 6; this.ranuras[1] = pack(b);
-      this.banco = [{ pista: 0, modelo: 0, nombre: 'BOMBO SECO', p: [58, 70, 30, 10, 20, 90, 80, 0] }, { pista: 4, modelo: 1, nombre: 'ÁCIDO RUGE', p: [40, 30, 110, 90, 60, 100, 40, 0] },
-        { pista: 5, modelo: 6, nombre: 'DUB LEJOS', p: [36, 64, 50, 70, 100, 60, 40, 0] }];
+      this.banco = [{ pista: 0, modelo: 0, nombre: 'DRY KICK', p: [58, 70, 30, 10, 20, 90, 80, 0] }, { pista: 4, modelo: 1, nombre: 'ACID ROAR', p: [40, 30, 110, 90, 60, 100, 40, 0] },
+        { pista: 5, modelo: 6, nombre: 'DUB FAR', p: [36, 64, 50, 70, 100, 60, 40, 0] }];
     }
     this._tuyos();
     this.timer = setInterval(() => this._reloj(), 5);

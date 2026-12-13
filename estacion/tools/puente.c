@@ -34,10 +34,10 @@ static void tick(unsigned ms)
 }
 int main(void)
 {
+    setvbuf(stdout, NULL, _IOLBF, 0);   /* before anything is printed: afterwards glibc ignores it and the answers wait in the buffer */
     B.store_write = s_write; B.store_read = s_read; B.store_has = s_has; B.store_info = s_info; B.sysex_out = out; B.usr_io = &IO; B.version = "BobOS 0.9";
     memset(F, 0xFF, sizeof F); uint32_t m = 0x31555746u; memcpy(F + 0xBC000u, &m, 4);
     fg_box_init(&B, VMEM, 240, 240, 4, 1234); fg_box_boot(&B); tick(3000);
-    setvbuf(stdout, NULL, _IOLBF, 0);
     static char L[8192]; static uint8_t M[4096];
     while (fgets(L, sizeof L, stdin)) {
         if (L[0] == 't') { tick((unsigned)atoi(L + 2)); printf("--\n"); continue; }

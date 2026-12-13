@@ -14,19 +14,19 @@ const smp = readFileSync(join(R, 'motores/src/fg_samples.c'), 'utf8');
 /* a C initializer ({…} with strings and numbers) to JSON */
 function llaves(src, name) {
   const at = src.search(new RegExp(`\\b${name}\\b[^=;]*=\\s*\\{`));
-  if (at < 0) throw new Error('no está ' + name);
+  if (at < 0) throw new Error('not found: ' + name);
   let i = src.indexOf('{', at), d = 0, j = i;
   for (; j < src.length; j++) { const c = src[j]; if (c === '"') { j = src.indexOf('"', j + 1); continue; } if (c === '{') d++; else if (c === '}' && --d === 0) break; }
   return src.slice(i, j + 1).replace(/\/\*[\s\S]*?\*\//g, '');
 }
 function init(src, name) {
   const body = llaves(src, name).replace(/\{/g, '[').replace(/\}/g, ']');
-  /* the identifiers (C masks) aren't needed here: they're worth 0; from the strings only the \1 is removed (it isn't translated) */
-  const json = body.split(/("(?:[^"\\]|\\.)*")/).map((s, k) => k % 2 ? s.replace(/\\1/g, '') : s.replace(/[A-Za-z_]\w*/g, '0').replace(/(\d+)u\b/g, '$1')).join('');
+  /* the identifiers (C masks) aren't needed here: they're worth 0; from the strings the \1 (not translated) and the \3x tags (they tell apart equal English texts) are removed */
+  const json = body.split(/("(?:[^"\\]|\\.)*")/).map((s, k) => k % 2 ? s.replace(/\\1/g, '').replace(/\\3[a-z]/g, '') : s.replace(/[A-Za-z_]\w*/g, '0').replace(/(\d+)u\b/g, '$1')).join('');
   return JSON.parse(json.replace(/,\s*\]/g, ']'));
 }
 
-/* una tabla de números con nombres de C (CAND, ORD_Y…): cada nombre vale lo que dice su enum y CYN es su #define */
+/* a table of numbers with C names (CAND, ORD_Y…): each name is worth what its enum says and CYN is its #define */
 const cand = readFileSync(join(R, 'motores/src/fg_cand.c'), 'utf8');
 const enumDe = (src, primero) => src.match(new RegExp(`enum\\s*\\{([^}]*\\b${primero}\\b[^}]*)\\}`))[1].split(',').map(x => x.trim()).filter(Boolean);
 const VAL = { CN_OLD: 255, CN_PLACA: 254 };
@@ -34,10 +34,10 @@ enumDe(readFileSync(join(R, 'motores/src/fg_cand.h'), 'utf8'), 'FGC_IMPACTO').fo
 enumDe(readFileSync(join(R, 'motores/src/fg_synth.h'), 'utf8'), 'FGY_SH').forEach((n, i) => VAL[n] = i);
 const CYN = box.match(/#define\s+CYN\s+(\{[^\n]*\})/)[1];
 function numeros(src, name) {
-  const body = llaves(src, name).replace(/\bCYN\b/g, CYN).replace(/[A-Za-z_]\w*/g, n => { if (!(n in VAL)) throw new Error(name + ': no sé cuánto vale ' + n); return VAL[n]; });
+  const body = llaves(src, name).replace(/\bCYN\b/g, CYN).replace(/[A-Za-z_]\w*/g, n => { if (!(n in VAL)) throw new Error(name + ': I do not know what ' + n + ' is worth'); return VAL[n]; });
   return JSON.parse(body.replace(/\{/g, '[').replace(/\}/g, ']').replace(/,\s*\]/g, ']'));
 }
-/* v9: los motores por lugar. Uno que no está en el orden de ALGO ya salió: su nombre queda vacío (como en META 1) */
+/* v9: the engines by place. One that is not in ALGO's order is already gone: its name stays empty (as in META 1) */
 const NSTORE = numeros(box, 'NSTORE'), CAND = numeros(box, 'CAND'), ORD_D = numeros(box, 'ORD_D'), NORD_D = numeros(box, 'NORD_D'), ORD_Y = numeros(box, 'ORD_Y');
 const MN = init(box, 'MNAME'), YN = init(box, 'YNAME'), PD = init(box, 'PLAB_D'), PY = init(box, 'PLAB_Y'), LAB = init(cand, 'FGC_LAB');
 const orden = Array.from({ length: 8 }, (_, t) => t < 4 ? ORD_D[t].slice(0, NORD_D[t]) : ORD_Y);
