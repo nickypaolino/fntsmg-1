@@ -2354,6 +2354,33 @@ static void save_here(fg_box_t *b)
     b->arm = 0;
     slot_save(b, i);
 }
+/* Projects: what replaces or discards something is a 1 s hold of its white key, with a filling bar (releasing early cancels);
+ * the same gesture as the resets. A tap alone never loses work */
+#define SLOT_HOLD_MS 1000u
+static void slot_hold_start(fg_box_t *b, unsigned what, unsigned i, const char *label)
+{
+    b->arm = 0;
+    b->hold_what = (uint8_t)what; b->hold_i = (uint8_t)i; b->hold_ms = b->now;
+    show_ov(b, label, "HOLD", 0);
+}
+static void slot_hold_tick(fg_box_t *b)
+{
+    if (!b->hold_what) return;
+    unsigned what = b->hold_what, i = b->hold_i;
+    if (b->page != PG_SLOTS || !((b->wdown >> i) & 1u)) {   /* let go too soon (or left the page) */
+        b->hold_what = 0;
+        if (b->page == PG_SLOTS) { show_ov(b, "HOLD", "CANCELLED", 0); b->ov.until = b->now + 900u; }
+        return;
+    }
+    uint32_t el = b->now - b->hold_ms;
+    if (el < SLOT_HOLD_MS) { b->ov.bar = (int16_t)(el * 256u / SLOT_HOLD_MS); b->ov.until = b->now + 400u; return; }
+    b->hold_what = 0;
+    b->used_w |= (uint16_t)(1u << i);
+    if (what == FBA_SAVE) slot_save(b, i);
+    else if (what == FBA_DEL) slot_delete(b, i);
+    else if (what == FBA_PASTE) slot_paste(b, (unsigned)b->copy_idx, i);
+    else if (what == FBA_OPEN) load_project(b, i);
+}
 static void slots_press(fg_box_t *b, unsigned i)
 {
     char v[24], q[32];
@@ -2361,15 +2388,14 @@ static void slots_press(fg_box_t *b, unsigned i)
     slot_name(v, sizeof v, "", i, "");
     if (held(b, FB_SAVE)) {
         b->used_btn |= 1u << FB_SAVE;
-        if (full && !armed(b, FBA_SAVE, i)) { slot_name(q, sizeof q, "OVERWRITE ", i, ""); arm_ask(b, FBA_SAVE, i, q, "PRESS AGAIN"); return; }
+        if (full && b->proj_slot != i + 1u) { slot_name(q, sizeof q, "REPLACE ", i, ""); slot_hold_start(b, FBA_SAVE, i, q); return; }   /* (your own slot: no confirmation) */
         b->arm = 0; slot_save(b, i);
         return;
     }
     if (held(b, FB_REC)) {
         b->used_btn |= 1u << FB_REC;
         if (!full) { b->arm = 0; show_ov(b, v, "EMPTY\3b", -1); return; }
-        if (!armed(b, FBA_DEL, i)) { slot_name(q, sizeof q, "DELETE ", i, ""); arm_ask(b, FBA_DEL, i, q, "AGAIN TO DELETE"); return; }
-        b->arm = 0; slot_delete(b, i);
+        slot_name(q, sizeof q, "DELETE ", i, ""); slot_hold_start(b, FBA_DEL, i, q);
         return;
     }
     if (held_b(b, BK_COPY)) {
@@ -2381,20 +2407,15 @@ static void slots_press(fg_box_t *b, unsigned i)
     if (held_b(b, BK_PASTE)) {
         if (b->copy_kind != 4) { b->arm = 0; show_ov(b, "PASTE", "COPY A SLOT FIRST", 0); return; }
         if ((unsigned)b->copy_idx == i) { b->arm = 0; show_ov(b, v, "THAT'S THE COPIED ONE", -1); return; }
-        if (full && !armed(b, FBA_PASTE, i)) { slot_name(q, sizeof q, "OVERWRITE ", i, ""); arm_ask(b, FBA_PASTE, i, q, "PRESS AGAIN"); return; }
+        if (full) { slot_name(q, sizeof q, "REPLACE ", i, ""); slot_hold_start(b, FBA_PASTE, i, q); return; }
         b->arm = 0; slot_paste(b, (unsigned)b->copy_idx, i);
         return;
     }
     if (held(b, FB_HOME)) b->used_btn |= 1u << FB_HOME;  /* (HOME + white key no longer saves over) */
-    if (!full) {                                         /* empty: twice, a project from scratch */
-        if (armed(b, FBA_NEW, i)) { b->arm = 0; new_project(b, i); return; }
-        if (b->pdirty) scpy(q, "UNSAVED CHANGES", sizeof q); else slot_name(q, sizeof q, "", i, " EMPTY\3b");
-        arm_ask(b, FBA_NEW, i, q, "AGAIN TO START");
-        return;
-    }
-    if (armed(b, FBA_OPEN, i)) { b->arm = 0; load_project(b, i); return; }
-    if (b->pdirty) scpy(q, "UNSAVED CHANGES", sizeof q); else slot_name(q, sizeof q, "OPEN ", i, "");
-    arm_ask(b, FBA_OPEN, i, q, "PRESS AGAIN");
+    b->arm = 0;
+    if (!full) { show_ov(b, v, "EMPTY\3b", -1); return; }   /* (a tap on an empty slot starts nothing: NEW is black key 1, SAVE + key saves there) */
+    if (b->pdirty) { slot_hold_start(b, FBA_OPEN, i, "DISCARD CHANGES, OPEN"); return; }   /* (no undo for this yet: a hold) */
+    load_project(b, i);
 }
 
 /* a step: tapping turns it on or off. With FILL the pattern is seen and edited as it sounds in the fill: what's
@@ -2523,6 +2544,7 @@ void fg_box_tick(fg_box_t *b, uint32_t now)
     b->now = now;
     if (b->arec) { b->arec = 0; mark(b); }
     if (b->arm && b->arm_up && now - b->arm_ms > 4000u) b->arm = 0;   /* what asked for confirmation expires 4 s after release */
+    slot_hold_tick(b);
     if (b->batt >= 500 && b->batt < BATT_LOW) { if (!b->batt_low_ms) b->batt_low_ms = now | 1u; }
     else if (b->batt >= BATT_LOW + 6 || b->batt < 500) b->batt_low_ms = 0;   /* (a bit above: so it doesn't flicker at the edge) */
     int bl = batt_level(b);

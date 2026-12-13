@@ -31,6 +31,7 @@ static void check_ev(void)
 static void run(unsigned ms) { static int32_t o[2 * FG_BLOCK]; static double acc; for (unsigned i = 0; i < ms; i++) { B.now++; fg_box_tick(&B, B.now); acc += FG_SR / 1000.0; while (acc >= FG_BLOCK) { acc -= FG_BLOCK; fg_box_audio(&B, o, FG_BLOCK); blk++; check_ev(); } if (B.now % 33u == 0) { static uint16_t px[240 * 16]; fg_box_frame(&B); for (unsigned y = 0; y < 240; y += 16) fg_box_band(&B, y, px); } fg_box_idle(&B); } }
 static void btn(unsigned id, int d) { fg_box_button(&B, id, d); run(20); }
 static void tap(unsigned id) { btn(id, 1); btn(id, 0); }
+enum { FBA_NONE, FBA_OPEN, FBA_SAVE, FBA_PASTE, FBA_DEL };   /* (as in fg_box.c) */
 static void white(unsigned i, int d) { fg_box_key(&B, W2K[i], d); run(20); }
 static void wtap(unsigned i) { white(i, 1); white(i, 0); }
 static void black(unsigned i, int d) { fg_box_key(&B, B2K[i], d); run(20); }
@@ -225,28 +226,34 @@ int main(void)
     btn(FB_SAVE, 1); wtap(3); btn(FB_SAVE, 0);
     ok(SLOTN[3] && ((B.slots >> 3) & 1u) && B.proj_slot == 4 && B.page == PG_SLOTS, "SAVE + white key: saves there, marks it and does not go back");
     B.s.bpm = 99; fg_box_enc(&B, FE_K1, 0);
-    btn(FB_SAVE, 1); wtap(3); run(20);
-    ok(B.arm && B.s.bpm == 99, "SAVE + a full one: asks for confirmation");
-    wtap(3); btn(FB_SAVE, 0);
-    ok(!B.arm, "again: saves over it");
-    B.s.bpm = 120;
+    btn(FB_SAVE, 1); wtap(3); btn(FB_SAVE, 0); run(20);
+    ok(!B.hold_what && !B.pdirty, "SAVE + the slot you are in: saves at once, no confirmation");
+    B.s.bpm = 120; B.pdirty = 1;
+    white(3, 1); run(300);
+    ok(B.hold_what == FBA_OPEN && B.s.bpm == 120, "tapping a full one with unsaved changes: asks for a 1 s hold");
+    white(3, 0); run(20);
+    ok(!B.hold_what && B.s.bpm == 120 && B.pdirty, "released early: cancelled, nothing lost");
+    white(3, 1); run(1100); white(3, 0);
+    ok(B.s.bpm == 99 && B.proj_slot == 4 && !B.pdirty, "held 1 s: discards the changes and opens it");
     wtap(3); run(20);
-    ok(B.s.bpm == 120 && B.arm, "tapping a full one: the first tap does not open it");
-    wtap(3); run(20);
-    ok(B.s.bpm == 99 && B.proj_slot == 4 && !B.pdirty, "the second opens it (the one saved over it)");
+    ok(B.s.bpm == 99 && !B.hold_what, "without unsaved changes, one tap just opens it");
     btn(FB_SAVE, 1); wtap(5); btn(FB_SAVE, 0);
+    btn(FB_SAVE, 1); white(3, 1); run(300);
+    ok(B.hold_what == FBA_SAVE, "SAVE + another full slot: asks for a 1 s hold");
+    white(3, 0); btn(FB_SAVE, 0); run(20);
+    ok(!B.hold_what, "(released early)");
     black(BK_COPY, 1); wtap(5); black(BK_COPY, 0);
     black(BK_PASTE, 1); wtap(6); black(BK_PASTE, 0);
     ok(SLOTN[6] && SLOTN[6] == SLOTN[5] && !memcmp(SLOT[6], SLOT[5], SLOTN[5]), "COPY + white key, PASTE + another: copies the slot");
-    black(BK_PASTE, 1); wtap(3); run(20);
-    ok(B.arm && SLOTN[3] != SLOTN[5] + 1u, "PASTE over a full one: asks for confirmation");
-    black(BK_PASTE, 0); run(4300);
-    btn(FB_REC, 1); wtap(6); run(20);
-    ok(SLOTN[6] && B.arm, "REC + blanca: pide confirmar");
-    wtap(6); btn(FB_REC, 0);
-    ok(!SLOTN[6] && !((B.slots >> 6) & 1u) && !B.rec, "again: deletes it (and REC does not turn on)");
-    btn(FB_REC, 1); wtap(5); wtap(5); btn(FB_REC, 0);
-    btn(FB_REC, 1); wtap(3); wtap(3); btn(FB_REC, 0);
+    black(BK_PASTE, 1); white(3, 1); run(300);
+    ok(B.hold_what == FBA_PASTE && SLOTN[3] != SLOTN[5] + 1u, "PASTE over a full one: asks for a 1 s hold");
+    white(3, 0); black(BK_PASTE, 0); run(100);
+    btn(FB_REC, 1); white(6, 1); run(300);
+    ok(SLOTN[6] && B.hold_what == FBA_DEL, "REC + a full one: asks for a 1 s hold");
+    run(900); white(6, 0); btn(FB_REC, 0);
+    ok(!SLOTN[6] && !((B.slots >> 6) & 1u) && !B.rec, "held 1 s: deletes it (and REC does not turn on)");
+    btn(FB_REC, 1); white(5, 1); run(1100); white(5, 0); btn(FB_REC, 0);
+    btn(FB_REC, 1); white(3, 1); run(1100); white(3, 0); btn(FB_REC, 0);
     ok(!SLOTN[3] && B.proj_slot == 0, "delete the slot you are on: there is no current slot any more");
     tap(FB_PLAY); run(50);
     btn(FB_SAVE, 1); wtap(7); btn(FB_SAVE, 0);

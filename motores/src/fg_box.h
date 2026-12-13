@@ -183,6 +183,8 @@ typedef struct fg_box {
     /* SLOTS and PATTERNS: what asks for confirmation (the same white key again with the same gesture). It blinks, and the notice
      * stays while it can be confirmed: up to 4 s after releasing the white key */
     uint8_t arm, arm_i, arm_up;             /* what (FBA_*), on which white key, already released */
+    uint8_t hold_what, hold_i;              /* Projects: what a 1 s hold of a white key will do (FBA_*; 0: nothing) and on which */
+    uint32_t hold_ms;
     uint32_t arm_ms;
     uint8_t proj_slot, pdirty;              /* the project slot (+1; 0: none) and whether it changed since it was opened or saved */
     uint8_t fl_pend, fl_i, fl_src;          /* save, delete or paste a slot by tapping: done on stop (FBA_*) */
