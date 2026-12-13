@@ -75,6 +75,18 @@ static int32_t comb(fg_comb_t *c, int32_t x, int32_t fb, int32_t damp)
     if (++c->pos >= c->len) c->pos = 0;
     return y;
 }
+/* un peine con la lectura movida: d8 = retraso en muestras Q8 (interpolado); escribe sobre todo su buffer */
+static int32_t comb_mod(fg_comb_t *c, int32_t x, int32_t fb, int32_t damp, uint32_t d8)
+{
+    const unsigned N = sizeof c->buf / sizeof c->buf[0];
+    unsigned di = d8 >> 8, f = d8 & 255u;
+    unsigned r0 = c->pos >= di ? c->pos - di : c->pos + N - di, r1 = r0 ? r0 - 1u : N - 1u;
+    int32_t y = c->buf[r0] + (((c->buf[r1] - c->buf[r0]) * (int32_t)f) >> 8);
+    c->lp = y + fg_mul15(c->lp - y, damp);
+    c->buf[c->pos] = (int16_t)fg_clamp16(x + fg_mul15(c->lp, fb));
+    if (++c->pos >= N) c->pos = 0;
+    return y;
+}
 static int32_t allpass(fg_ap_t *a, int32_t x)
 {
     int32_t b = a->buf[a->pos];
@@ -133,9 +145,11 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
         unsigned filt = s->v[FGX_FILT] != 64u && s->ff, sat = s->v[FGX_SAT];
         int32_t drive = 4096 + (int32_t)sat * 150, dk = (int32_t)s->v[FGX_DUCK] * 195;   /* SIDECHAIN 64 = los ~4 dB de siempre */
         int32_t *x = in[t];
+        int32_t cl = s->pgl, cr = s->pgr, csd = s->psd, csr = s->psr;   /* paneo y envíos: del bloque anterior a este */
+        int32_t sl_ = (gl - cl) / (int32_t)n, sr_ = (gr - cr) / (int32_t)n, sds = (sd - csd) / (int32_t)n, srs = (sr - csr) / (int32_t)n;
         unsigned mfull = mg == 32767 && mtarget == 32767;   /* sonando: la pista pasa intacta */
         for (unsigned i = 0; i < n; i++) {
-            g += step; mg += mstep;
+            g += step; mg += mstep; cl += sl_; cr += sr_; csd += sds; csr += srs;
             int32_t y = mfull ? x[i] : (x[i] = fg_mul15(x[i], mg));   /* la pista callada también sale callada por USB */
             if (filt) { fg_svf2(&s->sv, y, s->ff, s->fq); y = s->v[FGX_FILT] < 64u ? s->sv.lo : s->sv.hi; }
             if (sat) y = fg_soft((int32_t)(((int64_t)y * drive) >> 12));
@@ -145,13 +159,13 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
                 s->wd[s->ww & (FGX_WD - 1u)] = (int16_t)fg_clamp16(y);
                 int32_t dly = s->wd[(uint8_t)(s->ww - wdel)];
                 s->ww++;
-                L[i] += fg_mul15(y, gl); R[i] += fg_mul15(y - fg_mul15(y, wg) + fg_mul15(dly, wg), gr);
-            } else { L[i] += fg_mul15(y, gl); R[i] += fg_mul15(y, gr); }
-            if (sd) ds[i] += fg_mul15(y, sd);
-            if (sr) rs[i] += fg_mul15(y, sr);
+                L[i] += fg_mul15(y, cl); R[i] += fg_mul15(y - fg_mul15(y, wg) + fg_mul15(dly, wg), cr);
+            } else { L[i] += fg_mul15(y, cl); R[i] += fg_mul15(y, cr); }
+            if (csd) ds[i] += fg_mul15(y, csd);
+            if (csr) rs[i] += fg_mul15(y, csr);
             int32_t a = y < 0 ? -y : y; if (a > pk) pk = a;
         }
-        s->gain = target; s->mgain = mtarget; s->peak = pk;
+        s->gain = target; s->mgain = mtarget; s->peak = pk; s->pgl = gl; s->pgr = gr; s->psd = sd; s->psr = sr;
     }
 
     /* delay ping-pong sincronizado al tempo */
@@ -170,6 +184,8 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
     if (FG_DLY_HALF) dla = 2 * dla - fg_mul15(dla, dla);
     (void)dla;
     dj_coef(m);
+    unsigned pdl = 1u + (unsigned)m->fx[FGF_RSIZE] * 440u / 127u;   /* (TAMAÑO: el pre-delay crece con el cuarto) */
+    (void)pdl;
     for (unsigned i = 0; i < n; i++) {
         int32_t din = ds[i];
         if (m->perf & FGP_THROW) din += (L[i] + R[i]) >> 1;
@@ -215,7 +231,13 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
         if (m->rph) {
             int32_t x = m->racc >> 1;
             m->racc = 0;
-            for (int c = 0; c < 4; c++) { wl += comb(&m->cl[c], x, rfb, damp); wr += comb(&m->cr[c], x, rfb, damp); }
+            m->rpd[m->rpdw] = (int16_t)fg_clamp16(x);                          /* pre-delay: 0..20 ms con TAMAÑO */
+            x = m->rpd[(m->rpdw - pdl) & 511u]; m->rpdw = (uint16_t)((m->rpdw + 1u) & 511u);
+            m->rlfo += 85000u;                                                 /* ~0.4 Hz */
+            int32_t mo = fg_sin(m->rlfo) * 6, mo2 = fg_sin(m->rlfo + 0x40000000u) * 6;   /* ±6 muestras */
+            wl += comb_mod(&m->cl[0], x, rfb, damp, ((uint32_t)m->cl[0].len << 8) + (uint32_t)(mo >> 7));
+            wr += comb_mod(&m->cr[0], x, rfb, damp, ((uint32_t)m->cr[0].len << 8) + (uint32_t)(mo2 >> 7));
+            for (int c = 1; c < 4; c++) { wl += comb(&m->cl[c], x, rfb, damp); wr += comb(&m->cr[c], x, rfb, damp); }
             for (int a = 0; a < 2; a++) { wl = allpass(&m->al[a], wl); wr = allpass(&m->ar[a], wr); }
             m->rpl = m->rcl; m->rpr = m->rcr; m->rcl = wl; m->rcr = wr;
             wl = m->rpl; wr = m->rpr;
@@ -248,7 +270,9 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
     }
 
     /* bus maestro: filtro DJ, drive, bits, gate, compresor, limitador */
-    int32_t drive = 4096 + (int32_t)m->fx[FGF_DRIVE] * 160;
+    int32_t drive_t = 4096 + (int32_t)m->fx[FGF_DRIVE] * 160;
+    int32_t drive = m->drv ? m->drv : drive_t, dstep = (drive_t - drive) / (int32_t)n;   /* DRIVE: del bloque anterior a este */
+    m->drv = drive_t;
     int32_t pk = 0;
     for (unsigned i = 0; i < n; i++) {
         int32_t l = L[i], r = R[i];
@@ -256,7 +280,8 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
             fg_svf2(&m->fl, l, m->ff, m->fq); fg_svf2(&m->fr, r, m->ff, m->fq);
             l = m->fmode < 0 ? m->fl.lo : m->fl.hi; r = m->fmode < 0 ? m->fr.lo : m->fr.hi;
         }
-        if (m->fx[FGF_DRIVE]) {
+        drive += dstep;
+        if (m->fx[FGF_DRIVE] || drive != drive_t) {
             l = fg_soft((int32_t)(((int64_t)l * drive) >> 12)); r = fg_soft((int32_t)(((int64_t)r * drive) >> 12));
         }
         if (m->perf & FGP_BITS) {
@@ -286,7 +311,7 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
         int32_t gm = (int32_t)(((int64_t)g0 * makeup) >> 12);
         int32_t l = (int32_t)(((int64_t)L[i] * gm) >> 12), r = (int32_t)(((int64_t)R[i] * gm) >> 12);
         l = l * 2 / 3; r = r * 2 / 3;
-        m->dc_l += ((l << 8) - m->dc_l) >> 10; m->dc_r += ((r << 8) - m->dc_r) >> 10;   /* quita el DC (~7 Hz) antes del recorte */
+        m->dc_l += (l * 256 - m->dc_l) >> 10; m->dc_r += (r * 256 - m->dc_r) >> 10;   /* quita el DC (~7 Hz) antes del recorte */
         outl[i] += fg_soft(l - (m->dc_l >> 8)); outr[i] += fg_soft(r - (m->dc_r >> 8));
     }
     m->comp_gain = want;
@@ -352,4 +377,32 @@ void fg_mix_tape(fg_mix_t *m, int32_t *outl, int32_t *outr, unsigned n)
         outl[i] += fg_mul15(l - outl[i], m->xf);
         outr[i] += fg_mul15(r - outr[i], m->xf);
     }
+}
+
+#define LIM_CEIL 31500                                          /* −0.34 dBFS: lo más alto que deja pasar */
+static int32_t lim_need(int32_t pk) { return pk > LIM_CEIL ? (int32_t)(((int64_t)LIM_CEIL << 15) / pk) : 32768; }
+void fg_mix_limit(fg_mix_t *m, int32_t *outl, int32_t *outr, unsigned n)
+{
+    int32_t pk = 0;
+    for (unsigned i = 0; i < n; i++) {
+        int32_t a = outl[i] < 0 ? -outl[i] : outl[i], b = outr[i] < 0 ? -outr[i] : outr[i];
+        if (a > pk) pk = a;
+        if (b > pk) pk = b;
+    }
+    if (!m->lim_g) m->lim_g = 32768;
+    int32_t want = lim_need(pk), w2 = lim_need(m->lim_pk);
+    if (w2 < want) want = w2;                                   /* lo que sale ahora (el bloque anterior) y lo que viene */
+    if (want > m->lim_g) want = m->lim_g + ((want - m->lim_g) >> 4);   /* sube despacio (~50 ms) */
+    if (want > 32768 - 16) want = 32768;
+    int32_t g = m->lim_g, step = (want - g) / (int32_t)n;
+    for (unsigned i = 0; i < n; i++) {
+        unsigned k = (m->lim_w + i) & (FG_BLOCK - 1u);
+        int32_t l = m->lim_l[k], r = m->lim_r[k];
+        m->lim_l[k] = outl[i]; m->lim_r[k] = outr[i];
+        g += step;
+        if (g == 32768) { outl[i] = l; outr[i] = r; }
+        else { outl[i] = (int32_t)(((int64_t)l * g) >> 15); outr[i] = (int32_t)(((int64_t)r * g) >> 15); }
+    }
+    m->lim_w = (uint16_t)((m->lim_w + n) & (FG_BLOCK - 1u));
+    m->lim_g = want; m->lim_pk = pk;
 }

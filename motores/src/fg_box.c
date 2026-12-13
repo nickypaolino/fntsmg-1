@@ -587,6 +587,7 @@ void fg_box_audio(fg_box_t *b, int32_t *out, unsigned n)
     else synth_job(n);
     b->t_wait = on1 ? fg_now() - tw : 0;
     run_group(b, G_MIX, n, r_mix);
+    fg_mix_limit(&b->MX, b->outl, b->outr, n);           /* (después de la cinta: también la limita) */
     for (unsigned i = 0; i < n; i++) { out[2 * i] = fg_clamp16(b->outl[i]); out[2 * i + 1] = fg_clamp16(b->outr[i]); }
     for (unsigned k = 0; k < b->n_noff; k++) note_release(b, b->noff[k][0], b->noff[k][1]);
     b->n_noff = 0;
