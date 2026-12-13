@@ -1,7 +1,7 @@
-/* 0.10 con los motores nuevos (formato 9, 16 motores por pista): abre proyectos v8 (y v7, v6 y respaldos viejos), revisa
- * campo por campo que la canción quedó igual (los motores que salieron pasan a su reemplazo), y que vuelve a guardarse
- * igual. Luego toca cada motor de cada pista y revisa que suene.
- *   ./pruebas.sh v9_test   (lee los archivos de la línea de comandos) */
+/* 0.10 with the new engines (format 9, 16 engines per track): opens v8 projects (and v7, v6 and old backups), checks
+ * field by field that the song came out the same (the engines that were removed become their replacement), and that it saves back
+ * the same. Then it plays every engine of every track and checks that it sounds.
+ *   ./pruebas.sh v9_test   (reads the files given on the command line) */
 #include <stdio.h>
 #include <string.h>
 #include <stddef.h>
@@ -26,14 +26,14 @@ int main(int argc, char **argv)
         unsigned ver = p[4];
         int r = fg_box_unpack(&B, p, n);
         int same = 1;
-        if (ver >= 6 && ver <= 8) {                      /* la canción v8 cruda: lo que debió quedar */
+        if (ver >= 6 && ver <= 8) {                      /* the raw v8 song: what should have remained */
             const uint8_t *s8 = p + 8, *z8 = s8 + offsetof(fbx_song_v8_t, hand);
             fbx_song_t *s = &B.s;
-            unsigned cur = s->cur;                       /* (la canción tiene el sonido del patrón que se ve: model y p de ese) */
+            unsigned cur = s->cur;                       /* (the song has the sound of the pattern in view: model and p of that one) */
             same &= s8[offsetof(fbx_song_v8_t, bpm)] == s->bpm; if (!same) printf("      bpm %u/%u\n", s8[offsetof(fbx_song_v8_t, bpm)], s->bpm);
             same &= !memcmp(z8 + offsetof(fbx_song_v8_t, crow) - offsetof(fbx_song_v8_t, edited), s->crow, 16); if (!same) printf("      crow\n");
             same &= !memcmp(s8 + offsetof(fbx_song_v8_t, mix), s->mix, 32) || cur;
-            if (ver >= 7) for (unsigned t = 0; t < 8; t++) for (unsigned m = 0; m < FBX_NM8; m++)   /* (la v6 cambia los de SAMPLE: migrate_v6) */
+            if (ver >= 7) for (unsigned t = 0; t < 8; t++) for (unsigned m = 0; m < FBX_NM8; m++)   /* (v6 changes the SAMPLE-old ones: migrate_v6) */
                 if (memcmp(z8 + (t * FBX_NM8 + m) * 8, s->edited[t][m], 8)) { same = 0; printf("      edited %u %u\n", t, m); }
             if (memcmp(z8 + offsetof(fbx_song_v8_t, has_edited) - offsetof(fbx_song_v8_t, edited), s->has_edited, 16)) { same = 0; printf("      has_edited\n"); }
             if (ver == 8) same &= !memcmp(z8 + offsetof(fbx_song_v8_t, arp2) - offsetof(fbx_song_v8_t, edited), s->arp2, 32) || cur;
@@ -48,7 +48,7 @@ int main(int argc, char **argv)
         bad += !okk;
         run(200);
     }
-    /* cada motor de cada pista suena: ALGO los recorre en su orden y cada vuelta toca la nota (parado, audition) */
+    /* every engine of every track sounds: ENGINE walks through them in its order and each pass plays the note (stopped, audition) */
     fg_box_init(&B, VMEM, 240, 240, 4, 7); run(300);
     for (unsigned t = 0; t < 8; t++) {
         while (B.sel != t) { fg_box_enc(&B, FE_SELECT, 1); run(100); }

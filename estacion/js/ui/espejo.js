@@ -1,6 +1,6 @@
-// El visual del FM-1 en la Estación: el mismo espejo.wasm de espejo/ (fg_vis en C), alimentado con los golpes y el
-// estado que llegan por SysEx. Dibuja un cuadro de 720×720 a 1 bit y lo copia a cada lienzo que lo pida (la barra,
-// Grabar, el escenario y el lienzo de 1080 que se graba).
+// The FM-1's visual in the Station: the same espejo.wasm from espejo/ (fg_vis in C), fed with the hits and the
+// state that arrive over SysEx. It draws a 720×720 1-bit frame and copies it to every canvas that asks for it (the bar,
+// Record, the stage and the 1080 canvas that gets recorded).
 import { on, E } from '../estado.js';
 
 export const PALETAS = { hueso: [[11, 11, 10], [242, 238, 228]], rojo: [[8, 4, 3], [214, 64, 46]], fosforo: [[3, 16, 9], [124, 255, 138]], negativo: [[242, 238, 228], [11, 11, 10]] };
@@ -31,7 +31,7 @@ export async function cargarEspejo() {
 function golpe(t, m, vel, p) { new Uint8Array(mem.buffer, ex.e_params(), 8).set(p); ex.e_hit(t, m, vel); }
 export function paleta(n) { if (PALETAS[n]) pal = PALETAS[n]; }
 
-/* un lienzo que muestra el espejo; devuelve con qué quitarlo */
+/* a canvas that shows the mirror; returns how to remove it */
 export function mostrarEn(canvas) { destinos.add(canvas); return () => destinos.delete(canvas); }
 export const fuenteEspejo = () => fuente;
 

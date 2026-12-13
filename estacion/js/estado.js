@@ -1,6 +1,6 @@
-// El estado de la Estación y la plática con el FM-1. La app guarda una copia del proyecto (E.pr) y cada cambio va al
-// aparato por el protocolo; lo que el aparato cambia por su lado llega como CAMBIO y se vuelve a leer. Con un 0.8.x
-// (no contesta INFO) solo funciona el espejo.
+// The Station's state and the conversation with the FM-1. The app keeps a copy of the project (E.pr) and each change goes to the
+// device through the protocol; what the device changes on its own arrives as CHANGE and is read again. With a 0.8.x
+// (it doesn't answer INFO) only the mirror works.
 import { Cliente, CMD, OBJ, PAG, Lec } from './proto.js';
 import { transporteReal, TransporteDemo, detectar, sinMidi } from './midi.js';
 import { AparatoDemo } from './aparato-demo.js';
@@ -9,7 +9,7 @@ import { meta, objetivo } from './meta.js';
 import { pref } from './almacen.js';
 
 export const E = {
-  conexion: 'sin',          /* sin, buscando, conectado, demo, espejo, perdido, error */
+  conexion: 'sin',          /* none, searching, connected, demo, mirror, lost, error */
   error: null, info: null, cliente: null, tr: null, pr: null,
   sel: pref('sel') ?? 0, patron: 0, paso: null,
   tocando: false, cur: 0, cola: 255, mute: 0, solo: 0, pos: new Int16Array(8).fill(-1), usados: 0, niveles: new Uint8Array(8),
@@ -79,7 +79,7 @@ function pararEscucha() {
 }
 addEventListener('pagehide', () => pararEscucha());
 
-/* los avisos: el espejo (golpes, estado de cada cuadro) y CAMBIO */
+/* the notices: the mirror (hits, each frame's state) and CHANGE */
 function aviso(cmd, d, propio) {
   if (cmd === CMD.GOLPE) { emit('golpe', d); return; }
   if (cmd === CMD.ESTADO) {
@@ -87,9 +87,9 @@ function aviso(cmd, d, propio) {
     const bpm = d[1] << 7 | d[2], cur = d[4], cola = d[5] === 127 ? 255 : d[5], used = d[6] << 14 | d[7] << 7 | d[8];
     const mute = d[9] << 7 | d[10], solo = d[11] << 7 | d[12];
     for (let t = 0; t < 8; t++) E.niveles[t] = d[19 + t];
-    /* la pista elegida en el aparato: la app la sigue cuando cambia allá */
+    /* the track chosen on the device: the app follows it when it changes there */
     if (d[3] < 8 && d[3] !== E.selAparato) { E.selAparato = d[3]; if (d[3] !== E.sel) elegirPista(d[3]); }
-    /* desde 0.9: el paso de cada pista y si toca (74 bytes); el 0.8 no lo trae y la rejilla se queda sin cabezal */
+    /* since 0.9: each track's step and whether it's due (74 bytes); 0.8 doesn't bring it and the grid is left without a playhead */
     if (d.length >= 68) { for (let t = 0; t < 8; t++) E.pos[t] = d[59 + t] === 127 ? -1 : d[59 + t]; E.tocando = !!d[67]; }
     const cambio = cur !== E.cur || cola !== E.cola || mute !== E.mute || solo !== E.solo || used !== E.usados;
     Object.assign(E, { cur, cola, mute, solo, usados: used, ultimoEstado: performance.now() });
@@ -108,7 +108,7 @@ function aviso(cmd, d, propio) {
   }
 }
 
-/* releer lo que cambió en el aparato, pero no a media ráfaga de la app: el aparato podría ir unos valores atrás */
+/* re-read what changed on the device, but not in the middle of an app burst: the device might be a few values behind */
 function releerPronto() {
   clearTimeout(releerT);
   releerT = setTimeout(() => performance.now() - (E.ultimoEnvio || 0) < 500 ? releerPronto() : releer(), 250);
@@ -125,18 +125,18 @@ export async function releer(inicio = false) {
   finally { E.cargando--; emit('cargando'); }
 }
 
-/* los nombres en el idioma del aparato (META); si no contesta, se quedan los de la tabla local */
+/* the names in the device's language (META); if it doesn't answer, the local table's stay */
 async function nombresDelAparato() {
   const c = E.cliente;
   try {
     const p = await c.meta(0); if (p.length === 8) meta.pistas = p;
     for (let t = 0; t < 8; t++) { const m = await c.meta(1, t); if (m.length) meta.modelos[t] = m; }
-    /* el orden de ALGO de la tabla es el de los motores nuevos (formato 9); un 0.9 los recorre por lugar */
+    /* the ENGINE order in the table is that of the new engines (format 9); a 0.9 walks them by place */
     if ((E.info?.formato ?? 9) < 9) meta.orden = meta.modelos.map(l => l.map((_, i) => i));
     for (let b = 0; b < 4; b++) { const s = await c.meta(5, b); if (Array.isArray(s)) meta.samples[b] = s; }
     emit('meta');
     await nombresPerillas();
-  } catch (e) { /* el 0.9 que no tenga META sigue con la tabla local */ }
+  } catch (e) { /* a 0.9 without META carries on with the local table */ }
 }
 export async function nombresPerillas() {
   if (!conProtocolo() || !E.pr) return;
@@ -150,13 +150,13 @@ export async function nombresPerillas() {
   emit('meta');
 }
 
-/* los nombres de los samples (TUYOS cambia cuando se manda o se borra uno) */
+/* the sample names (YOURS changes when one is sent or deleted) */
 export async function refrescarSamples() {
   if (!conProtocolo()) return;
   try { for (let b = 0; b < 4; b++) { const l = await E.cliente.meta(5, b); if (Array.isArray(l)) meta.samples[b] = l; } emit('meta'); } catch (e) {}
 }
 
-/* ---- mandar cambios: el último valor gana; si uno va en camino, el siguiente espera su turno ---- */
+/* ---- sending changes: the last value wins; if one is on its way, the next waits its turn ---- */
 const enVuelo = new Map();
 function ultimo(clave, fn) {
   const x = enVuelo.get(clave);
@@ -171,7 +171,7 @@ function ultimo(clave, fn) {
   return st.p;
 }
 
-/* una perilla: se ve al instante y se manda; lo que el aparato deje (acotado) es lo que queda */
+/* a knob: it's seen instantly and sent; what the device leaves (bounded) is what stays */
 export function perilla(t, pag, sub, k, v) {
   const g = objetivo(t, pag, sub, k, E.ajustes);
   if (!g || !E.pr) return;
@@ -180,10 +180,10 @@ export function perilla(t, pag, sub, k, v) {
   E.ultimoEnvio = performance.now();
   return ultimo(`p${t}.${pag}.${sub}.${k}`, async () => {
     const q = await E.cliente.perilla(t, pag, sub, k, v);
-    /* solo si el aparato acotó lo que mandamos y nadie lo ha movido después: una respuesta vieja no regresa la perilla */
+    /* only if the device bounded what we sent and nobody has moved it since: an old reply doesn't bring the knob back */
     if (!g.accion && q !== v && g.get(E.pr) === v) { g.set(E.pr, q); emit('perilla', t, pag, sub, k); }
     if (pag === PAG.EDIT && k === 4) { await nombresPerillas(); emit('pista', t); }
-    if (pag === PAG.EDIT && k === 1 && q !== v) emit('pista', t);   /* SAMPLE se movió al lugar con sample más cercano */
+    if (pag === PAG.EDIT && k === 1 && q !== v) emit('pista', t);   /* SAMPLE moved to the nearest place with a sample */
     if (g.accion) await releer();
     else if (pag === PAG.SCL && !sub && k >= 2) { clearTimeout(releerT); releerT = setTimeout(releer, 700); }
   });
@@ -192,7 +192,7 @@ export function idioma(v) {
   E.ajustes.idioma = v; emit('ajustes');
   if (conProtocolo()) return ultimo('idioma', async () => { E.ajustes.idioma = await E.cliente.ajuste(0, v); emit('ajustes'); await nombresDelAparato(); });
 }
-/* un paso entero (lo que la app ya cambió en E.pr) */
+/* a whole step (what the app already changed in E.pr) */
 export function paso(p, t, s) {
   emit('paso', p, t, s);
   if (!conProtocolo()) return;
@@ -209,15 +209,15 @@ export function tocar(on) {
   E.tocando = on; emit('estado', true);
   if (conProtocolo()) return ultimo('play', () => E.cliente.transporte(0, on ? 1 : 0));
 }
-/* HOLD es el SOSTENER de cada sinte (ARP, perilla 4): con o sin arpegiador, las notas siguen sonando al soltar las
-   teclas hasta tocar otra; con REC se graban así sin nada extra. Vive en el proyecto, así que llega con CAMBIO bit 0. */
+/* HOLD is each synth's HOLD (ARP, knob 4): with or without an arpeggiator, the notes keep sounding after the
+   keys are released until another is played; with REC they're recorded like that with nothing extra. It lives in the project, so it arrives with CHANGE bit 0. */
 export const sostenido = t => t >= 4 && !!E.pr?.song[off.arp(t, 3)];
 export function hold(t, on) { const r = perilla(t, PAG.ARP, 0, 3, on ? 1 : 0); emit('hold'); return r; }
 export function patron(n) {
   E.patron = n;
   if (!E.tocando) { E.cur = n; if (E.pr) E.pr.song[F.cur] = n; } else E.cola = n;
   emit('estado', true);
-  /* en la 0.10 el sonido es de cada patrón: parado, el cambio es inmediato y hay que releer (el CAMBIO es propio) */
+  /* in 0.10 the sound belongs to each pattern: stopped, the change is immediate and has to be re-read (the CHANGE is our own) */
   if (conProtocolo()) return ultimo('pat', async () => { await E.cliente.transporte(1, n); if (!E.tocando && E.pr?.ver >= 8) { await new Promise(r => setTimeout(r, 120)); await releer(); } });
 }
 export function mutes(m, s) {
@@ -226,7 +226,7 @@ export function mutes(m, s) {
 }
 export function elegirPista(t) { E.sel = t; pref('sel', t); emit('sel'); }
 
-/* parar para escribir la flash: lo pregunta la interfaz antes de mandar ranuras, banco o samples */
+/* stop to write the flash: the interface asks before sending slots, bank or samples */
 export const pedirParar = { fn: async () => true };
 export async function asegurarParado() {
   if (!E.tocando) return true;

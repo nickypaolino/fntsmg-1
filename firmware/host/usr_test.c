@@ -1,5 +1,5 @@
-/* TUYOS en una flash de mentiras (NOR: programar solo baja bits): escribir, reemplazar, borrar, llenar el registro
- * y cortar la corriente en cada operación de un reemplazo: siempre queda el viejo o el nuevo, entero */
+/* YOURS on a fake flash (NOR: programming only lowers bits): write, replace, delete, fill the log
+ * and cut the power at each operation of a replacement: either the old one or the new one always remains, whole */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -29,7 +29,7 @@ int main(void)
 {
     int bad = 0;
     for (int w = 0; w < 3; w++) for (int i = 0; i < 60000; i++) D[w][i] = (uint8_t)rand();
-    memset(F, 0xFF, sizeof F); uint32_t m = 0x31555746u; memcpy(F + BASE, &m, 4);   /* (lo que deja la migración) */
+    memset(F, 0xFF, sizeof F); uint32_t m = 0x31555746u; memcpy(F + BASE, &m, 4);   /* (what the migration leaves) */
     fg_usr_init(&IO);
     printf("zona %u B, libre %u B\n", fg_usr_total(), fg_usr_free());
     bad += put(0, 0, 36000) != 0; bad += put(5, 1, 20000) != 0;
@@ -37,12 +37,12 @@ int main(void)
     printf("tras reiniciar: 0 %s, 5 %s, libre %u\n", is(0, 0, 36000) ? "bien" : "MAL", is(5, 1, 20000) ? "bien" : "MAL", fg_usr_free());
     bad += !is(0, 0, 36000) + !is(5, 1, 20000);
     int r = put(9, 2, 140000); printf("uno que no cabe: %d (NO_CABE = %d)\n", r, FGU_NO_CABE); bad += r != FGU_NO_CABE;
-    for (int i = 0; i < 100; i++) if (put(3, i & 1, 9000)) { printf("vuelta %d falló\n", i); bad++; break; }   /* llena el registro: se reescribe */
+    for (int i = 0; i < 100; i++) if (put(3, i & 1, 9000)) { printf("vuelta %d falló\n", i); bad++; break; }   /* fill the log: it's rewritten */
     fg_usr_init(&IO);
     printf("100 reemplazos: 3 %s, 0 %s, 5 %s\n", is(3, 1, 9000) ? "bien" : "MAL", is(0, 0, 36000) ? "bien" : "MAL", is(5, 1, 20000) ? "bien" : "MAL");
     bad += !is(3, 1, 9000) + !is(0, 0, 36000) + !is(5, 1, 20000);
     bad += fg_usr_delete(5) != 0; fg_usr_init(&IO); bad += (fg_usr_mask >> 5 & 1u) != 0;
-    /* cortes en un reemplazo del 0 */
+    /* cuts in a replacement of 0 */
     static uint8_t snap[0x100000]; memcpy(snap, F, sizeof F);
     cut = -1; ops = 0; cut = 100000; put(0, 2, 30000); long total = ops; cut = -1;
     int fails = 0;

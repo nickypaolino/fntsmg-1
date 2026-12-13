@@ -1,6 +1,6 @@
-// Samples: arrastras audio, lo recortas, eliges tasa y normalizado, y la Estación lo convierte aquí mismo al formato
-// del aparato (mono, ADPCM IMA en bloques de 64, como gen_samples.py). El medidor cuenta en sectores de 4 KB, que es
-// como el FM-1 aparta la zona. Se manda parado (la flash solo se escribe sin tocar) y se guarda una copia en la compu.
+// Samples: you drag audio in, trim it, choose rate and normalization, and the Station converts it right here to the device's format
+// (mono, IMA ADPCM in blocks of 64, like gen_samples.py). The meter counts in 4 KB sectors, which is
+// how the FM-1 sets the zone aside. It's sent while stopped (the flash is only written when nothing is playing) and a copy is saved on the computer.
 import { h, icono, aviso, explicar, preguntar, bajarArchivo, kb } from './util.js';
 import { t, cuenta } from '../i18n.js';
 import { E, on, conProtocolo, asegurarParado, refrescarSamples, perilla as mandar, OBJ } from '../estado.js';
@@ -13,7 +13,7 @@ import * as alm from '../almacen.js';
 const TASAS = [44100, 32000, 22050, 16000, 11025], SECTOR = 4096, LUGARES = 32;
 const khz = r => ({ 44100: '44.1', 32000: '32', 22050: '22', 16000: '16', 11025: '11' })[r] ?? (r / 1000).toFixed(1);
 let raiz, items = [], lista = null, listaErr = null, ac = null, sonando = null, ultimo = null;
-/* las texturas que antes venían en el banco TEXTURAS (rev. 8): se eligen y se mandan a TUYOS */
+/* the textures that used to come in the TEXTURES bank (rev. 8): they're chosen and sent to YOURS */
 let fab = null, elegidas = new Set(), fabProg = 0;
 const audio = () => (ac ||= new (globalThis.AudioContext || globalThis.webkitAudioContext)());
 
@@ -93,7 +93,7 @@ async function leerFab() {
   try { fab = await (await fetch('texturas/texturas.json')).json(); } catch (e) { fab = []; }
   dibujar();
 }
-/* los WAV de fábrica ya vienen recortados, en mono de 16 bits y a su tasa: van tal cual, sin normalizar */
+/* the factory WAVs already come trimmed, in 16-bit mono and at their rate: they go as they are, without normalizing */
 async function pcmFab(x) {
   const v = new DataView(await (await fetch('texturas/' + x.archivo)).arrayBuffer());
   let i = 12;
@@ -220,7 +220,7 @@ function dibujarOnda(caja, it) {
   arrastrar(ms, 'ini'); arrastrar(me, 'fin');
 }
 
-/* probarlo ya: la pista elegida pasa a SAMPLE y su perilla SAMPLE al lugar 96 + n (TUYOS n) */
+/* try it now: the chosen track switches to SAMPLE and its SAMPLE knob goes to place 96 + n (YOURS n) */
 function botonProbar(indice, nombre) {
   const tk = E.sel;
   return h('button.btn.g.mini', { disabled: !E.pr, onclick: async () => {

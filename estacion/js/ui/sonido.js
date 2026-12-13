@@ -1,5 +1,5 @@
-// Sonido: el motor de cada pista con sus 8 perillas (EDIT), los presets de fábrica, los dos LFO, el ARP de los sintes
-// y el banco de sonidos del usuario (el mismo para todos los proyectos): renombrar, borrar, usar en la pista y guardar.
+// Sound: each track's engine with its 8 knobs (EDIT), the factory presets, the two LFOs, the synths' ARP
+// and the user's sound bank (the same for all projects): rename, delete, use on the track and save.
 import { h, icono, perilla, KCOL, aviso, explicar, preguntar, pedirTexto } from './util.js';
 import { botonHold } from './secuencia.js';
 import { t } from '../i18n.js';
@@ -10,7 +10,7 @@ import { PAG } from '../proto.js';
 
 let raiz, banco = null, bancoErr = null, presetsAp = {};
 
-/* los presets en el orden de la perilla PRESET del aparato (EDITADO, INICIAL, fábrica, banco): los da META tipo 4 */
+/* the presets in the order of the device's PRESET knob (EDITED, INITIAL, factory, bank): META type 4 provides them */
 function listaPresets(tk, m) {
   if (!conProtocolo()) return presets(tk, m).map(p => p.nombre);
   const k = tk + ',' + m;
@@ -62,7 +62,7 @@ function dibujar() {
     motor, h('div.dos', {}, lfo, ...(arp ? [arp] : [])), panelBanco(tk, m));
 }
 
-/* ---- SAMPLE: el sample se elige con la perilla SAMPLE (página 0, perilla 1), por su lugar fijo de META 5 ---- */
+/* ---- SAMPLE: the sample is chosen with the SAMPLE knob (page 0, knob 1), by its fixed place from META 5 ---- */
 function elegirSample(tk, m) {
   const v = E.pr.song[off.p(tk, m, 1)], actual = sampleEn(v)?.lugar;
   const bancos = BANCOS.map((nb, b) => ({ nb, l: meta.samples[b] || [] }));
@@ -74,7 +74,7 @@ function elegirSample(tk, m) {
         : h('span.muted.chico', {}, b === 3 ? t('son.tuyosVacio') : '–'))));
 }
 
-/* ---- banco del usuario ---- */
+/* ---- user bank ---- */
 async function leerBanco() {
   if (!conProtocolo()) { banco = null; return; }
   try { const b = await E.cliente.leerObjeto(OBJ.BANCO, 0); banco = desempacar(b); bancoErr = null; }
@@ -118,7 +118,7 @@ function panelBanco(tk, m) {
 async function usar(b, tk) {
   try {
     await mandar(tk, PAG.EDIT, 0, 4, b.modelo);
-    /* el aparato pone los sonidos del banco al final de la lista de PRESET: cargarlo así trae también su NIVEL */
+    /* the device puts the bank's sounds at the end of the PRESET list: loading it that way brings its LEVEL too */
     const l = await E.cliente.meta(4, tk, b.modelo).catch(() => []), i = l.lastIndexOf(b.nombre);
     if (i >= 0) await mandar(tk, PAG.EDIT, 0, 5, i);
     else for (let k = 0; k < 7; k++) await mandar(tk, PAG.EDIT, k >> 2, k & 3, b.p[k]);

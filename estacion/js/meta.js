@@ -1,18 +1,18 @@
-// Qué hace cada perilla en cada página (lo mismo que target() y tfmt() de fg_box.c, con la numeración v7 del
-// PROTOCOLO): nombre, rango, dónde vive en el proyecto y cómo se lee el valor. Lo usan la interfaz y el aparato de
-// demostración, así los dos mueven los mismos bytes. Con el aparato conectado, los nombres de META reemplazan a éstos.
+// What each knob does on each page (the same as target() and tfmt() in fg_box.c, with the PROTOCOLO v7
+// numbering): name, range, where it lives in the project and how the value is read. The interface and the demo
+// device use it, so both move the same bytes. With the device connected, META's names replace these.
 import D from './meta-datos.js';
 import { F, off, NS } from './proyecto.js';
 import { PAG } from './proto.js';
 
 export const esSinte = t => t >= 4;
 export const SAMPLE_M = t => esSinte(t) ? 8 : 2;
-/* rev. 2: AFINACIÓN es la 0 (en los sintes, la nota) y SAMPLE la 1; la 8.ª de p es NIVEL y la 8.ª de EDIT es AZAR (azar[]) */
+/* rev. 2: TUNING is 0 (on synths, the note) and SAMPLE is 1; the 8th of p is LEVEL and the 8th of EDIT is RANDOM (azar[]) */
 const SAMPLE_K = ['AFINACIÓN', 'SAMPLE', 'PUNTO INICIO', 'CAÍDA', 'FILTRO', 'DEGRADAR', 'MODO', 'AZAR'];
-/* dónde empieza cada banco en la perilla SAMPLE: BOMBOS 0–23, SNARES 24–47, TEXTURAS 48–95, TUYOS 96–127 */
+/* where each bank starts on the SAMPLE knob: KICKS 0–23, SNARES 24–47, TEXTURES 48–95, YOURS 96–127 */
 export const LUGAR0 = [0, 24, 48, 96];
 export const BANCOS = ['BOMBOS', 'SNARES', 'TEXTURAS', 'TUYOS'];
-/* el banco de un lugar de la perilla SAMPLE: es lo que dice la perilla en vez de «SAMPLE» */
+/* the bank of a place on the SAMPLE knob: it's what the knob says instead of "SAMPLE" */
 export const bancoDe = v => BANCOS[LUGAR0.filter(l => l <= v).length - 1];
 const NOTAS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FMR = ['×.5', '×1', '×1.41', '×2', '×2.76', '×3', '×3.5', '×5.19', '×7.13'];
@@ -23,15 +23,15 @@ const RELOJ = ['NO', 'ENTRA', 'SALE', 'ENTRA Y SALE'], NOTASCC = ['NO', 'ENTRAN'
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
 
-/* lo que el aparato contesta con META: aquí empieza con la tabla local y se pisa con lo que llegue */
+/* what the device answers with META: here it starts with the local table and is overwritten by what arrives */
 export const meta = {
   pistas: [...D.pistas],
-  modelos: D.modelos.map(l => [...l]),             /* por lugar (el índice de model); los que salieron, vacíos */
-  orden: D.orden.map(l => [...l]),                 /* el orden en que ALGO los recorre (PROTOCOLO 6.2, v9) */
+  modelos: D.modelos.map(l => [...l]),             /* by place (the model index); the ones that were removed, empty */
+  orden: D.orden.map(l => [...l]),                 /* the order in which ENGINE walks through them (PROTOCOLO 6.2, v9) */
   condiciones: [...D.condiciones], escalas: [...D.escalas], formas: [...D.formas], performance: [...D.performance],
-  samples: D.samples.map((l, b) => l.map((nombre, i) => ({ lugar: LUGAR0[b] + i, nombre }))).concat([[]]),   /* por banco: {lugar, nombre} */
-  perillasDe: {},                                  /* 't,m' -> 8 nombres, de META tipo 2 */
-  rangosDe: {},                                    /* 't,m' -> 8 [mínimo, máximo] */
+  samples: D.samples.map((l, b) => l.map((nombre, i) => ({ lugar: LUGAR0[b] + i, nombre }))).concat([[]]),   /* per bank: {place, name} */
+  perillasDe: {},                                  /* 't,m' -> 8 names, from META type 2 */
+  rangosDe: {},                                    /* 't,m' -> 8 [minimum, maximum] */
 };
 export function perillasMotor(t, m) {
   const k = meta.perillasDe[t + ',' + m];
@@ -44,19 +44,19 @@ export function presets(t, m) {
   if (m === SAMPLE_M(t)) return [];
   return (esSinte(t) ? D.presetsSinte[m] : D.presetsPerc[t][m]) || [];
 }
-/* los motores que se pueden elegir, en el orden del aparato: [lugar, nombre] */
+/* the engines that can be chosen, in the device's order: [place, name] */
 export const motoresEnOrden = t => meta.orden[t].filter(m => meta.modelos[t][m]).map(m => [m, meta.modelos[t][m]]);
-/* rev. 8: APLAUSO, CUERDAS y TEXTURA salieron; el aparato cambia cada uno por su reemplazo (PROTOCOLO 6.2, v9) */
+/* rev. 8: CLAP, STRINGS and TEXTURE were removed; the device replaces each one with its replacement (PROTOCOLO 6.2, v9) */
 export const reemplazo = (t, m) => t === 1 && m === 1 ? 4 : esSinte(t) && (m === 3 || m === 4) ? 11 : m;
 export const todosLosSamples = () => meta.samples.flat();
-/* el sample de un lugar; si está vacío, el más cercano hacia abajo (como el aparato), si no hacia arriba */
+/* the sample of a place; if it's empty, the nearest one below (like the device), otherwise above */
 export function sampleEn(v) { const l = todosLosSamples().sort((a, b) => a.lugar - b.lugar); return [...l].reverse().find(x => x.lugar <= v) || l[0] || null; }
 export function rangoMotor(t, m, i) { const r = meta.rangosDe[t + ',' + m]?.[i]; if (r) return r; return m === SAMPLE_M(t) && i === 0 && !esSinte(t) ? [40, 88] : [0, 127]; }
 
 export function nota(v) { const m = 24 + (v * 61 >> 7); return NOTAS[m % 12] + (Math.floor(m / 12) - 1); }
-/* el valor de una perilla del motor, como lo escribe la pantalla (rel: un lock de NOTA, 64 = sin mover) */
+/* the value of an engine knob, as the screen writes it (rel: a NOTE lock, 64 = unmoved) */
 export function fmtMotor(t, m, i, v, rel = false) {
-  if (i === 7) return String(v);                  /* NIVEL (un lock de la 8.ª); el AZAR de EDIT tiene su propio texto */
+  if (i === 7) return String(v);                  /* LEVEL (a lock of the 8th); EDIT's RANDOM has its own text */
   if (m === SAMPLE_M(t)) {
     if (i === 0) return esSinte(t) ? (rel ? (v === 64 ? '0 ST' : sg(v - 64) + ' ST') : nota(v)) : (v === 64 ? '0 ST' : sg(v - 64) + ' ST');
     if (i === 1) { const x = sampleEn(v); return x ? x.nombre : 'NO HAY'; }
@@ -84,12 +84,12 @@ const fmtMix = (t, i, v) => {
 const fmtFx = (i, v) => i === 0 ? DT[v * 8 >> 7] : i === 5 ? (v < 61 ? 'GRAVE ' + (64 - v) : v > 67 ? 'AGUDO ' + (v - 64) : 'ABIERTO') : String(v);
 const hz = v => (0.05 * 2 ** (v * 9 / 127)).toFixed(2) + ' HZ';
 
-/* pista actual del patrón que suena */
+/* current track of the pattern that's playing */
 const trk = (pr, t) => pr.pats[pr.song[F.cur] % 16][t];
 const byte = (o, mi = 0, ma = 127, fmt = String) => ({ min: mi, max: ma, get: pr => pr.song[o], set: (pr, v) => { pr.song[o] = v; }, fmt });
 const sbyte = (o, mi, ma, fmt) => ({ min: mi, max: ma, get: pr => { const v = pr.song[o]; return v > 127 ? v - 256 : v; }, set: (pr, v) => { pr.song[o] = v & 255; }, fmt });
 
-/* la perilla k (0..3) de la página pag, subpágina sub, con la pista t elegida; k = 4 ALGO (modelo), 5 PRESET */
+/* knob k (0..3) of page pag, subpage sub, with track t chosen; k = 4 ENGINE (model), 5 PRESET */
 export function objetivo(t, pag, sub, k, ajustes = { idioma: 0 }) {
   let g = null;
   const S = s => s;
@@ -153,13 +153,13 @@ export function objetivo(t, pag, sub, k, ajustes = { idioma: 0 }) {
     }
     case PAG.ARP: {
       if (!esSinte(t)) return null;
-      if (sub) {                                   /* 0.10: DURACIÓN, REPETIR, PROBABILIDAD, ACENTO (arp2) */
+      if (sub) {                                   /* 0.10: GATE, REPEAT, PROBABILITY, ACCENT (arp2) */
         const MA = [127, 3, 100, 3], L = ['DURACIÓN', 'REPETIR', '% AZAR', 'ACENTO'];
         return { nombre: L[k], ...byte(off.arp2(t, k), 0, MA[k]),
           fmt: k === 0 ? v => (v === 64 ? 100 : 12 + (v * 176 / 127 | 0)) + '%' : k === 1 ? v => '×' + (v + 1) : k === 2 ? v => v + '%' : v => v ? 'CADA ' + (v + 1) : 'NO' };
       }
       if (k === 0) {
-        /* en 0.10 MODO 0 es NO (el arpegiador apagado) y 1..5 los modos; en el proyecto siguen arp[t][0] 0..4 y el bit de arp_on */
+        /* in 0.10 MODE 0 is OFF (the arpeggiator off) and 1..5 the modes; in the project they stay arp[t][0] 0..4 and the arp_on bit */
         const v8 = pr => pr.ver >= 8;
         return { nombre: 'MODO', min: 0, max: 5, rangoDe: pr => v8(pr) ? [0, 5] : [0, 4],
           get: pr => v8(pr) ? (pr.song[F.arp_on] >> t & 1 ? pr.song[off.arp(t, 0)] + 1 : 0) : pr.song[off.arp(t, 0)],
@@ -172,14 +172,14 @@ export function objetivo(t, pag, sub, k, ajustes = { idioma: 0 }) {
   }
   return S(g);
 }
-/* los nombres y textos de una perilla ya resueltos contra el proyecto */
+/* a knob's names and texts already resolved against the project */
 export function resolver(g, pr) {
   if (!g) return null;
   const r = g.rangoDe?.(pr);
   return { ...g, nombre: g.nombreDe ? g.nombreDe(pr) : g.nombre, fmt: g.fmtDe ? g.fmtDe(pr) : g.fmt, ...(r ? { min: r[0], max: r[1] } : {}) };
 }
 
-/* EUCLÍDEO > 0: los pasos los reparte Bjorklund (como el aparato: los locks de los pasos que quedan se respetan) */
+/* EUCLIDEAN > 0: the steps are distributed by Bjorklund (like the device: the locks of the remaining steps are respected) */
 export function euclides(pr, t) {
   const p = pr.song[F.cur] % 16, n = pr.song[off.eu(p, t, 0)], rot = pr.song[off.eu(p, t, 1)], tr = pr.pats[p][t];
   if (!n) return;
@@ -188,7 +188,7 @@ export function euclides(pr, t) {
   for (let i = 0; i < L; i++) { const s = tr.st[(i + rot) % L]; s.v = (i * k) % L < k ? (s.v || 1) : 0; }
 }
 
-/* qué guarda cada lock de un paso: 0..7 perillas del motor, 8..11 mezcla */
+/* what each step lock stores: 0..7 engine knobs, 8..11 mix */
 export function nombreLock(pr, t, i) { return i === 7 ? 'NIVEL' : i < 8 ? perillasMotor(t, pr.song[F.model + t])[i] : D.mezcla[i - 8]; }
 export function fmtLock(pr, t, i, v) { return i < 8 ? fmtMotor(t, pr.song[F.model + t], i, v, esSinte(t) && i === 0) : fmtMix(t, i - 8, v); }
 export function baseLock(pr, t, i) { return i < 8 ? (esSinte(t) && i === 0 ? 64 : pr.song[off.p(t, pr.song[F.model + t], i)]) : pr.song[off.mix(t, i - 8)]; }

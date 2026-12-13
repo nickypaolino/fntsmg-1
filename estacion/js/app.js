@@ -1,5 +1,5 @@
-// La Estación: el armazón (secciones, conexión, avisos, tema e idioma). Cada sección es un módulo con montar(el)
-// que devuelve con qué desmontarse.
+// The Station: the frame (sections, connection, notices, theme and language). Each section is a module with mount(el)
+// that returns how to unmount itself.
 import { h, icono, aviso, explicar, preguntar, $, ESTILOS, estiloPerilla } from './ui/util.js';
 import { t, idiomaApp, ponerIdioma, IDIOMAS } from './i18n.js';
 import { E, on, conectar, desconectar, detectar, sinMidi, hayProyecto, pedirParar } from './estado.js';
@@ -61,13 +61,13 @@ function ir(id) {
   main.append(el);
   desmontar = mod.montar(el);
 }
-/* cuando llega o se va el proyecto, las secciones que lo piden se vuelven a montar */
+/* when the project arrives or goes away, the sections that need it are mounted again */
 function refrescar() {
   const pide = SECCIONES.find(s => s[0] === actual)?.[2];
   if (pide && !!desmontar !== hayProyecto()) { const s = actual; actual = null; ir(s); }
 }
 
-/* ---- sin conectar: la bienvenida (como «Help me connect» de Components) ---- */
+/* ---- not connected: the welcome (like Components' "Help me connect") ---- */
 function bienvenida() {
   const d = detectar(), r = sinMidi(d), buscando = E.conexion === 'buscando' || E.cargando > 0;
   const pasos = h('ol', {}, h('li', {}, t('bien.paso1')), h('li', {}, t('bien.paso2')), h('li', {}, t('bien.paso3')));
@@ -111,12 +111,12 @@ async function inicio() {
   on('proyecto', refrescar);
   on('falla', err => aviso(explicar(err), { mal: true }));
   on('grabando', () => { const d = $('.mirror .rec-dot'); if (d) d.hidden = !grabar.grabando(); });
-  /* el rótulo del espejo dice si llega señal */
+  /* the mirror's label says whether a signal is arriving */
   setInterval(() => { const r = $('.mirror .rotulo'); if (r) r.textContent = performance.now() - E.ultimoEstado < 3000 ? t('app.espejo') : t('app.sinSenal'); }, 1000);
   addEventListener('hashchange', () => ir(location.hash.slice(1)));
   ir(location.hash.slice(1) || 'secuencia');
   memoria = await alm.guardaEnMemoria(); if (memoria) pintarConexion();
-  /* volver como se quedó: la demo arranca sola; el aparato, solo si ya hay permiso de MIDI (si no, el navegador preguntaría sin que nadie tocara nada) */
+  /* come back as it was left: the demo starts by itself; the device, only if MIDI permission is already there (otherwise the browser would ask without anyone touching anything) */
   const modo = alm.pref('modo');
   if (modo === 'demo') conectar('demo');
   else if (modo === 'aparato' && !sinMidi()) {

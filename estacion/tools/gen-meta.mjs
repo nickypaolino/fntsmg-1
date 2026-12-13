@@ -1,17 +1,17 @@
-// La tabla local de nombres de la Estación, sacada de las tablas del firmware (motores/src). La app la usa sin aparato
-// y mientras el META del aparato no llega; con el aparato, los nombres de META mandan. Cuando exista fg_meta, esto
-// lo lee de ahí. Uso: node estacion/tools/gen-meta.mjs [carpeta del firmware]  ->  estacion/js/meta-datos.js
+// The Station's local name table, taken from the firmware tables (motores/src). The app uses it without a device
+// and until the device's META arrives; with the device, META's names rule. When fg_meta exists, this
+// reads it from there. Usage: node estacion/tools/gen-meta.mjs [firmware folder]  ->  estacion/js/meta-datos.js
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const AQUI = join(dirname(fileURLToPath(import.meta.url)), '..');
-const R = process.argv[2] || join(AQUI, '..');  // de dónde se leen las tablas; se escribe siempre en esta estacion/
+const R = process.argv[2] || join(AQUI, '..');  // where the tables are read from; it always writes into this estacion/ 
 const box = readFileSync(join(R, 'motores/src/fg_box.c'), 'utf8');
 const pre = readFileSync(join(R, 'motores/src/fg_presets.h'), 'utf8');
 const smp = readFileSync(join(R, 'motores/src/fg_samples.c'), 'utf8');
 
-/* un inicializador de C ({…} con cadenas y números) a JSON */
+/* a C initializer ({…} with strings and numbers) to JSON */
 function llaves(src, name) {
   const at = src.search(new RegExp(`\\b${name}\\b[^=;]*=\\s*\\{`));
   if (at < 0) throw new Error('no está ' + name);
@@ -21,7 +21,7 @@ function llaves(src, name) {
 }
 function init(src, name) {
   const body = llaves(src, name).replace(/\{/g, '[').replace(/\}/g, ']');
-  /* los identificadores (máscaras de C) no hacen falta aquí: valen 0; de las cadenas solo se quita el \1 (no se traduce) */
+  /* the identifiers (C masks) aren't needed here: they're worth 0; from the strings only the \1 is removed (it isn't translated) */
   const json = body.split(/("(?:[^"\\]|\\.)*")/).map((s, k) => k % 2 ? s.replace(/\\1/g, '') : s.replace(/[A-Za-z_]\w*/g, '0').replace(/(\d+)u\b/g, '$1')).join('');
   return JSON.parse(json.replace(/,\s*\]/g, ']'));
 }
@@ -46,7 +46,7 @@ const modelos = lugares((t, m) => orden[t].includes(m) ? (t < 4 ? MN[t][m] : YN[
 const perillas = lugares((t, m) => { const c = CAND[t][m] ?? 255; return c === 254 ? PD[2][1] : c !== 255 ? LAB[c].slice(0, 7) : t >= 4 ? PY[m] : PD[t][m]; });
 
 const presets = n => init(pre, n).map(([nombre, p]) => ({ nombre, p }));
-const samples = n => [...smp.match(new RegExp(`${n}\\[\\] = \\{(.*)\\};`))[1].matchAll(/"([^"]*)"\}/g)].map(m => m[1]).slice(0, +(smp.match(new RegExp(`${n}_N = (\\d+)`)) || [0, 999])[1]);   /* un banco vacío trae un relleno: cuenta _N */
+const samples = n => [...smp.match(new RegExp(`${n}\\[\\] = \\{(.*)\\};`))[1].matchAll(/"([^"]*)"\}/g)].map(m => m[1]).slice(0, +(smp.match(new RegExp(`${n}_N = (\\d+)`)) || [0, 999])[1]);   /* an empty bank brings a filler: count _N */
 
 const M = {
   pistas: init(box, 'TN'),

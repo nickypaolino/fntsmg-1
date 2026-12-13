@@ -1,4 +1,4 @@
-// Prueba de la capa de datos sin navegador: el cliente contra el FM-1 de demostración, por el protocolo completo.
+// Test of the data layer without a browser: the client against the demo FM-1, through the whole protocol.
 // Uso: node estacion/tools/prueba.mjs
 import assert from 'node:assert/strict';
 import { Cliente, OBJ, PAG, pack7, unpack7, crc32 } from '../js/proto.js';
@@ -10,13 +10,13 @@ import { codificar, decodificar } from '../js/adpcm.js';
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 
-/* empaque 7 en 8 y CRC */
+/* 7-in-8 packing and CRC */
 const rnd = Uint8Array.from({ length: 512 }, () => Math.random() * 256 | 0);
 ok(pack7(rnd).length === 586, '512 empacados = 586');
 ok(unpack7(pack7(rnd)).every((v, i) => v === rnd[i]), 'pack7 ida y vuelta');
 ok(crc32(new TextEncoder().encode('123456789')) === 0xCBF43926, 'crc32 de zlib');
 
-/* registro de paso */
+/* step record */
 const s = pasoVacio(); s.v = 2; s.c = 3; s.p = 40; s.r = 3; s.u = -5; s.lk[0] = 70; s.lk[9] = 10; s.au = [[1, 90], [6, 3]];
 const [s2] = leerRegistro(registro(s), 0);
 ok(JSON.stringify({ ...s2, lk: [...s2.lk] }) === JSON.stringify({ ...s, lk: [...s.lk] }), 'registro ida y vuelta');
@@ -39,7 +39,7 @@ ok(a.length === Math.ceil(1000 / 64) * 36, 'ADPCM: 36 bytes por bloque');
 const y = decodificar(a, 1000), err = x.reduce((m, v, i) => i < 128 ? m : Math.max(m, Math.abs(v - y[i])), 0);
 ok(err < 3000, 'ADPCM decodifica cerca: ' + err);
 
-/* el protocolo contra el aparato de demostración */
+/* the protocol against the demo device */
 const ap = new AparatoDemo(); await ap.iniciar();
 const tr = new TransporteDemo(ap), c = new Cliente(tr); await tr.conectar();
 const info = await c.info();
@@ -65,7 +65,7 @@ const pi = await c.leerPista(0, 2);
 ok(pi.bytes.at(-1) === 0xFF && pi.golpes === 0 && pi.rotar === 0 && pi.bytes[0] >= 1, 'PISTA leer: euclidiano primero, pista empacada al final');
 const pb = await c.leerObjeto(OBJ.PROYECTO, 0);
 const lp = unpack(pb); ok(lp.pats[0][2].st[5].r === 3 && lp.song[F.bpm] === 200, 'traslado: proyecto leído con el paso nuevo');
-/* sonido por patrón (0.10): el patrón 2 tiene el sinte A en DUB */
+/* sound per pattern (0.10): pattern 2 has synth A on DUB */
 await c.transporte(1, 1); ok((await c.perillas(4, PAG.EDIT, 0)).length === 4 && unpack(await c.leerObjeto(OBJ.PROYECTO, 0)).song[F.model + 4] === 6, 'al entrar al patrón 2 su sonido pasa a la canción');
 await c.transporte(1, 0);
 ok((await c.perilla(4, PAG.ARP, 0, 0, 3)) === 3 && unpack(await c.leerObjeto(OBJ.PROYECTO, 0)).song[F.arp_on] >> 4 & 1, 'ARP MODO 3 prende el arpegiador');

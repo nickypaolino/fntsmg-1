@@ -1,6 +1,6 @@
-// Lo que la Estación guarda en esta computadora (IndexedDB): el FM-1 de demostración, los respaldos y una copia de
-// cada sample mandado al aparato (para devolverlos después de reinstalar). Si el navegador no deja guardar (ventana
-// privada, almacenamiento bloqueado), todo sigue funcionando en la memoria y la interfaz lo dice.
+// What the Station stores on this computer (IndexedDB): the demo FM-1, the backups and a copy of
+// each sample sent to the device (to give them back after reinstalling). If the browser won't let it store (private
+// window, blocked storage), everything keeps working in memory and the interface says so.
 
 let db = null, falla = false;
 const mem = new Map();
@@ -32,7 +32,7 @@ export async function claves(prefijo = '') {
   return [...mem.keys()].filter(x => String(x).startsWith(prefijo));
 }
 
-/* preferencias chicas de esta persona en este navegador (idioma de la app, tema, pista elegida) */
+/* small preferences of this person in this browser (app language, theme, chosen track) */
 export function pref(k, v) {
   try { if (v === undefined) return JSON.parse(localStorage.getItem('estacion.' + k)); localStorage.setItem('estacion.' + k, JSON.stringify(v)); } catch (e) {}
   return v ?? null;

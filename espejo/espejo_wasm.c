@@ -1,5 +1,5 @@
-/* El visual de FNTSMG-1 en grande: fg_vis (el mismo C del aparato) a 720×720, con 8 cuadros de historia. La página
- * (index.html) le da los golpes y el estado que el FM-1 manda por SysEx, y lee el cuadro a 1 bit de e_out(). */
+/* BobOS's visual, big: fg_vis (the same C as the device) at 720×720, with 8 history frames. The page
+ * (index.html) gives it the hits and the state the FM-1 sends over SysEx, and reads the 1-bit frame from e_out(). */
 #include "fg_vis.h"
 
 #define VW 720

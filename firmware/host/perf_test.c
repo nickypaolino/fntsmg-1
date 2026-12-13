@@ -1,4 +1,4 @@
-/* cuánto cambia cada FX de performance el audio del patrón de fábrica (diferencia contra sin FX, en dB) */
+/* how much each performance FX changes the factory pattern's audio (difference against no FX, in dB) */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -22,10 +22,10 @@ int main(void)
         setup(); fg_box_button(&B, FB_PLAY, 1); fg_box_button(&B, FB_PLAY, 0);
         static int16_t pre[FG_SR / 2 * 2];
         { static int32_t x[2 * FG_BLOCK]; for (unsigned i = 0; i + FG_BLOCK <= FG_SR / 2; i += FG_BLOCK) { B.now += 3; fg_box_tick(&B, B.now); fg_box_audio(&B, x, FG_BLOCK); } (void)pre; }
-        fg_box_key(&B, W2K[f], 1);                        /* sostenido todo el rato */
+        fg_box_key(&B, W2K[f], 1);                        /* held the whole time */
         render(cur);
         fg_box_key(&B, W2K[f], 0);
-        /* (la referencia también empieza medio segundo después) */
+        /* (the reference also starts half a second later) */
         static int16_t r2[NS * 2];
         setup(); fg_box_button(&B, FB_PLAY, 1); fg_box_button(&B, FB_PLAY, 0);
         { static int32_t x[2 * FG_BLOCK]; for (unsigned i = 0; i + FG_BLOCK <= FG_SR / 2; i += FG_BLOCK) { B.now += 3; fg_box_tick(&B, B.now); fg_box_audio(&B, x, FG_BLOCK); } }

@@ -1,5 +1,5 @@
-// El protocolo SysEx del FNTSMG-1 (PROTOCOLO.md v1): números, empaque 7 en 8, CRC y un cliente que pregunta de uno
-// en uno, repite con el mismo id si no hay respuesta y reparte los avisos. No sabe de qué transporte viene cada byte.
+// BobOS's SysEx protocol (PROTOCOLO.md v1): numbers, 7-in-8 packing, CRC and a client that asks one
+// at a time, repeats with the same id if there's no answer and hands out the notices. It doesn't know which transport each byte came from.
 
 export const CAB = [0xF0, 0x7D, 0x46, 0x47];
 export const CMD = { GOLPE: 0x01, ESTADO: 0x02, INFO: 0x10, ESCUCHA: 0x11, CAMBIO: 0x12, META: 0x13, ABRIR: 0x20, LEER: 0x21,
@@ -10,7 +10,7 @@ export const EST = ['BIEN', 'NO_ENTIENDO', 'FUERA', 'OCUPADO', 'TOCANDO', 'NO_CA
 export const OBJ = { PROYECTO: 0, BANCO: 1, RANURA: 2, AUTO: 3, SAMPLE: 4 };
 export const PAG = { EDIT: 0, ENV: 1, FX: 2, SCL: 3, LFO: 4, GLO: 5, CADENA: 6, ARP: 7 };
 
-/* ---- empaque 7 en 8 (ed_unpack7 de Felucca) ---- */
+/* ---- 7-in-8 packing (Felucca's ed_unpack7) ---- */
 export function pack7(b) {
   const o = [];
   for (let i = 0; i < b.length; i += 7) {
@@ -32,13 +32,13 @@ export function unpack7(b, from = 0, to = b.length) {
 }
 export const packedLen = n => n + Math.ceil(n / 7);
 
-/* ---- CRC-32 de zlib ---- */
+/* ---- zlib CRC-32 ---- */
 const CRCT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 export function crc32(b, c = 0) { c = ~c >>> 0; for (let i = 0; i < b.length; i++) c = CRCT[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; }
 
 const te = new TextEncoder(), td = new TextDecoder();
 
-/* ---- escribir y leer los campos de un mensaje ---- */
+/* ---- writing and reading a message's fields ---- */
 export class Esc {
   constructor() { this.b = []; }
   u7(v) { this.b.push(v & 0x7F); return this; }
@@ -58,11 +58,11 @@ export class Lec {
   s14() { return this.u14() - 8192; }
   u21() { return this.u7() | this.u7() << 7 | this.u7() << 14; }
   u32() { let v = 0; for (let i = 0; i < 5; i++) v += this.u7() * 2 ** (7 * i); return v >>> 0; }
-  /* lo que queda del mensaje, desempacado */
+  /* what's left of the message, unpacked */
   resto() { const o = unpack7(this.b, this.i); this.i = this.b.length; return o; }
-  /* un nombre con su largo antes (u7) y luego empacado: ocupa largo + ⌈largo / 7⌉ bytes */
+  /* a name with its length before it (u7) and then packed: it takes length + ⌈length / 7⌉ bytes */
   nombre() { const n = this.u7(), m = packedLen(n), o = unpack7(this.b, this.i, this.i + m); this.i += m; return td.decode(o.subarray(0, n)); }
-  /* una lista de textos terminados en 0 dentro de un solo bloque */
+  /* a list of 0-terminated texts inside a single block */
   textos() { return td.decode(this.resto()).split('\0').filter((s, i, a) => i < a.length - 1 || s); }
 }
 export const textoPlano = b => td.decode(b);
@@ -70,7 +70,7 @@ export const textoPlano = b => td.decode(b);
 export function mensaje(cmd, id, datos = []) { return Uint8Array.from([...CAB, cmd, id & 0x7F, ...datos, 0xF7]); }
 export function esNuestro(d) { return d.length >= 6 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x46 && d[3] === 0x47; }
 
-/* lo que trae META según su tipo, ya desempacado (el demo arma lo mismo con armarMeta) */
+/* what META brings according to its type, already unpacked (the demo builds the same with armarMeta) */
 export function leerMeta(tipo, b) {
   let i = 0;
   const z = () => { const j = b.indexOf(0, i), k = j < 0 ? b.length : j, s = td.decode(b.subarray(i, k)); i = k + 1; return s; };
@@ -95,7 +95,7 @@ export class ErrorAparato extends Error {
   constructor(cmd, estado, lec) { super(EST[estado] || 'ESTADO ' + estado); this.cmd = cmd; this.estado = estado; this.codigo = EST[estado]; this.lec = lec; }
 }
 
-/* ---- el cliente ---- */
+/* ---- the client ---- */
 export class Cliente {
   constructor(transporte) {
     this.t = transporte;
@@ -113,7 +113,7 @@ export class Cliente {
     if (cmd === CMD.GOLPE || cmd === CMD.ESTADO) { for (const f of this.avisos) f(cmd, d.subarray(5, d.length - 1)); return; }
     const id = d[5];
     if (id === 0 && cmd === CMD.CAMBIO) {
-      const l = new Lec(d.subarray(0, d.length - 1), 7);   /* F0 7D 46 47 12 00 estado contador… (el aviso también trae estado) */
+      const l = new Lec(d.subarray(0, d.length - 1), 7);   /* F0 7D 46 47 12 00 state counter… (the notice also brings the state) */
       const a = { contador: l.u14(), que: l.u14(), patron: l.u7(), pistas: l.u7() };
       const propio = a.contador === this.contador;
       this.contador = a.contador;
@@ -123,7 +123,7 @@ export class Cliente {
     const e = this.espera;
     if (e && e.cmd === cmd && e.id === id) { this.espera = null; clearTimeout(e.timer); e.ok(new Lec(d.subarray(0, d.length - 1), 7), d[6]); }
   }
-  /* una pregunta y su respuesta; en orden, de una en una */
+  /* a question and its answer; in order, one at a time */
   pedir(cmd, datos = [], { intentos = 3, ms = 1000 } = {}) {
     const p = this.cola.then(() => new Promise((ok, mal) => {
       this.id = this.id % 127 + 1;
@@ -140,7 +140,7 @@ export class Cliente {
     this.cola = p.catch(() => {});
     return p;
   }
-  /* respuestas que traen el contador de cambios: se apunta, así el CAMBIO propio no se relee */
+  /* answers that bring the change counter: it's noted, so our own CHANGE isn't re-read */
   async cambio(cmd, datos) { const l = await this.pedir(cmd, datos); this.contador = l.u14(); return this.contador; }
 
   async info() {
@@ -153,25 +153,25 @@ export class Cliente {
     return i;
   }
   escucha(que) { return this.pedir(CMD.ESCUCHA, [que], { intentos: 1, ms: 1500 }).catch(() => {}); }
-  /* META (rev. 2): la respuesta entera es un solo bloque empacado; textos terminados en 0, números en binario */
+  /* META (rev. 2): the whole answer is a single packed block; 0-terminated texts, binary numbers */
   async meta(tipo, ...args) {
     const e = new Esc().u7(tipo);
     args.forEach((a, i) => tipo === 3 && i === 4 ? e.s14(a) : e.u7(a));
     const b = (await this.pedir(CMD.META, e.b)).resto();
     return leerMeta(tipo, b);
   }
-  /* una perilla: si la respuesta no llega, otra vez a los 300 ms (el aparato repite su respuesta si ya la hizo): girar no se traba 1 s */
+  /* a knob: if the answer doesn't arrive, again at 300 ms (the device repeats its answer if it already made it): turning doesn't hang for 1 s */
   async perilla(t, pag, sub, k, v) { const l = await this.pedir(CMD.PERILLA, new Esc().u7(t).u7(pag).u7(sub).u7(k).s14(v).b, { intentos: 5, ms: 300 }); const q = l.s14(); this.contador = l.u14(); return q; }
   async perillas(t, pag, sub) { const l = await this.pedir(CMD.PERILLAS, [t, pag, sub]); return [l.s14(), l.s14(), l.s14(), l.s14()]; }
   paso(p, t, s, registro) { return this.cambio(CMD.PASO, new Esc().u7(p).u7(t).u7(s).bloque(registro).b); }
-  /* golpes y rotar del euclidiano y después la pista empacada */
+  /* hits and rotation of the euclidean, and then the packed track */
   async leerPista(p, t) {
     const l = await this.pedir(CMD.PISTA, [p, t, 0]);
     const golpes = l.u7(), rotar = l.u7();
     return { golpes, rotar, bytes: l.resto() };
   }
   escribirPista(p, t, bytes) { return this.cambio(CMD.PISTA, new Esc().u7(p).u7(t).u7(1).bloque(bytes).b); }
-  /* qué: 0 tocar, 1 patrón, 2 mute y 3 solo (máscaras de 8 en 2 bytes) */
+  /* what: 0 play, 1 pattern, 2 mute and 3 solo (8-bit masks in 2 bytes) */
   transporte(que, v) { return this.cambio(CMD.TRANSPORTE, que === 2 || que === 3 ? [que, v & 0x7F, (v >> 7) & 1] : [que, v]); }
   nombre(lugar, s) { return this.cambio(CMD.NOMBRE, new Esc().u7(lugar).texto(s.slice(0, 10), false).b); }
   borrar(obj, idx) { return this.cambio(CMD.BORRAR, [obj, idx]); }
@@ -186,12 +186,12 @@ export class Cliente {
     }
     const n = l.u7(); return l.textos().slice(0, n);
   }
-  /* traslados: leer un objeto entero, o escribirlo, con progreso 0..1 */
+  /* transfers: read a whole object, or write it, with progress 0..1 */
   leerObjeto(obj, idx = 0, prog) { return this._traslado(() => this._leer(obj, idx, prog)); }
   escribirObjeto(obj, idx, bytes, op = {}, prog) { return this._traslado(() => this._escribir(obj, idx, bytes, op, prog)); }
-  /* un traslado a la vez (regla 4): sin esto, releer el proyecto mientras se lista un banco abre dos y el aparato contesta OCUPADO */
+  /* one transfer at a time (rule 4): without this, re-reading the project while a bank is listed opens two and the device answers BUSY */
   _traslado(fn) { const p = (this.tras || Promise.resolve()).then(fn); this.tras = p.catch(() => {}); return p; }
-  /* ABRIR con paciencia: OCUPADO también es el aparato guardando por su lado (autoguardado, SAVE) */
+  /* OPEN with patience: BUSY is also the device saving on its own (autosave, SAVE) */
   async _abrir(datos) {
     for (let n = 0; ; n++) {
       try { return await this.pedir(CMD.ABRIR, datos); }
@@ -217,7 +217,7 @@ export class Cliente {
   async _escribir(obj, idx, bytes, { nombre, extra } = {}, prog) {
     const e = new Esc().u7(obj).u7(idx).u7(1).u21(bytes.length).u32(crc32(bytes));
     if (extra) e.b.push(...extra);
-    if (nombre != null) e.texto(nombre);            /* lo empacado va al final: el nombre después del extra */
+    if (nombre != null) e.texto(nombre);            /* the packed part goes at the end: the name after the extra */
     await this._abrir(e.b);
     let cerrado = false;
     try {

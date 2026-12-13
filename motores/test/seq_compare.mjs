@@ -1,11 +1,11 @@
-// Prueba de regresión del secuenciador: corre fg_seq compilado a WASM (test/seq.wasm) con patrones y comandos fijos
-// (los mismos de siempre: azar con semilla, cadenas, mutes, swing, LFO, perf...) y compara la lista de eventos, muestra
-// por muestra, con la grabada en test/seq_golden.json.gz.
-//   node test/seq_compare.mjs              (después de ./build.sh)
-//   node test/seq_compare.mjs --update     (graba la referencia: solo cuando un cambio del secuenciador es a propósito)
-//   node test/seq_compare.mjs --wasm X     (corre otro seq.wasm, p. ej. para grabar la referencia con otro build)
-// Antes comparaba contra el secuenciador en JS de caja/worklet.js; ese JS ya no existe (la caja corre el firmware en
-// C), así que la referencia es la salida grabada del C. La actual salió del fg_seq.c/.h del autor (upstream 742f133).
+// Sequencer regression test: runs fg_seq compiled to WASM (test/seq.wasm) with fixed patterns and commands
+// (the same as always: seeded random, chains, mutes, swing, LFO, perf...) and compares the event list, sample
+// by sample, with the one recorded in test/seq_golden.json.gz.
+//   node test/seq_compare.mjs              (after ./build.sh)
+//   node test/seq_compare.mjs --update     (records the reference: only when a sequencer change is deliberate)
+//   node test/seq_compare.mjs --wasm X     (runs another seq.wasm, e.g. to record the reference with another build)
+// It used to compare against the JS sequencer in caja/worklet.js; that JS no longer exists (the box runs the firmware in
+// C), so the reference is the C's recorded output. The current one came from the author's fg_seq.c/.h (upstream 742f133).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
@@ -20,7 +20,7 @@ const SR = 44118, SEED = 0x2545F491;
 
 const xorshift = s => () => { let x = s; x = (x ^ (x << 13)) >>> 0; x = (x ^ (x >>> 17)) >>> 0; x = (x ^ (x << 5)) >>> 0; s = x; return x; };
 
-// ---------- patrones de prueba (estructura del worklet) ----------
+// ---------- test patterns (worklet structure) ----------
 function makePats(seed) {
   const R = xorshift(seed), u = () => R() / 4294967296, ri = (a, b) => a + Math.floor(u() * (b - a + 1));
   const pats = [];
@@ -149,7 +149,7 @@ async function runC(pats, cmds, blocks, ahead) {
 function mask(a) { return a.reduce((m, v, i) => m | (v ? 1 << i : 0), 0); }
 function locks(m, b) { const o = []; for (let i = 0; i < 8; i++) if (m & (1 << i)) o.push(i + ':' + b[i]); return o.join(','); }
 
-// el LFO: valor vigente por pista (t, parámetro) al final de cada bloque
+// the LFO: the current value per track (t, parameter) at the end of each block 
 function lfoTrack(lfo, blocks) {
   const ends = []; let acc = 0; for (const n of blocks) ends.push(acc += n);
   const out = []; let k = 0; const cur = {};
@@ -168,7 +168,7 @@ async function run(name, blocks, ahead, golden) {
   const n = Math.max(ref.rec.length, c.rec.length);
   for (let i = 0; i < n && bad < 12; i++) if (ref.rec[i] !== c.rec[i]) { if (!bad) console.log(`  primera diferencia en el evento ${i}:`); console.log(`    ref: ${ref.rec[i]}\n    c:   ${c.rec[i]}`); bad++; }
   const kinds = {}; for (const r of c.rec) { const k = r.split(' ')[1]; kinds[k] = (kinds[k] || 0) + 1; }
-  // el LFO: el mismo C, así que tiene que ser idéntico (valor vigente por pista al final de cada bloque)
+  // the LFO: the same C, so it has to be identical (current value per track at the end of each block) 
   const a = lfoTrack(ref.lfo, blocks), b = lfoTrack(c.lfo, blocks);
   let lfoBad = 0;
   for (let i = 0; i < a.length; i++) if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) lfoBad++;

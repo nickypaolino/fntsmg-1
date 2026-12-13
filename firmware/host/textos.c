@@ -1,8 +1,8 @@
-/* Cada texto de la pantalla con la captura donde sale (para la página de revisión de textos).
- * Recorre pistas, motores, páginas, perillas de punta a punta, presets y las vistas de patrones, cadena y ranuras;
- * la primera vez que se dibuja un texto guarda la pantalla y el rectángulo. Escribe out/textos/NNN.ppm y
- * out/textos/textos.tsv (clave, como se ve, captura, x, y, w, h, qué se estaba haciendo).
- *   cc -DFG_TEXT_LOG ... textos.c (ver textos.sh) */
+/* Each screen text with the capture where it appears (for the text review page).
+ * Walks through tracks, engines, pages, knobs end to end, presets and the patterns, chain and slots views;
+ * the first time a text is drawn it saves the screen and the rectangle. Writes out/textos/NNN.ppm and
+ * out/textos/textos.tsv (key, as seen, capture, x, y, w, h, what was being done).
+ *   cc -DFG_TEXT_LOG ... textos.c (see textos.sh) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,10 +27,10 @@ static int s_write(unsigned slot, const void *d, uint32_t n) { if (n > sizeof SL
 static int s_read(unsigned slot, void *d, uint32_t cap, uint32_t *n) { if (!SLOTN[slot] || SLOTN[slot] > cap) return -1; memcpy(d, SLOT[slot], SLOTN[slot]); *n = SLOTN[slot]; return 0; }
 static int s_has(unsigned slot) { return SLOTN[slot] != 0; }
 
-/* ---- el registro: textos vistos (clave = el texto en español con los números como #) ---- */
+/* ---- the log: texts seen (key = the source text with the numbers as #) ---- */
 #define NSEEN 8192
 static char seen[NSEEN][112];
-static char scope[48];                     /* las perillas y los presets se juntan por motor y perilla; lo demás, una vez */
+static char scope[48];                     /* the knobs and presets are grouped by engine and knob; the rest, once */
 static int nseen;
 typedef struct { char key[112], shown[64]; int x, y, w, h; } hit_t;
 static hit_t fr[256];
@@ -76,7 +76,7 @@ static void save_screen(int n)
     FILE *f = fopen(fn, "wb");
     fprintf(f, "P6\n240 240\n255\n"); fwrite(rgb, 1, sizeof rgb, f); fclose(f);
 }
-/* un cuadro: si salió algún texto nuevo, guarda la pantalla y cada texto nuevo con su rectángulo */
+/* a frame: if any new text came out, it saves the screen and each new text with its rectangle */
 static void frame(void)
 {
     nfr = 0; logging = 1;
@@ -125,7 +125,7 @@ static void setctx(const char *what)
 {
     snprintf(ctx, sizeof ctx, "%s\t%u\t%u\t%u\t%u", what, B.page, B.pn, B.sel, B.s.model[B.sel]);
 }
-/* cada perilla de la página de ahora, de abajo hasta arriba */
+/* each knob of the current page, from bottom to top */
 static void sweep_knobs(const char *what)
 {
     for (unsigned k = 0; k < 4; k++) {
@@ -137,7 +137,7 @@ static void sweep_knobs(const char *what)
         fg_lang = FG_ES;
     }
 }
-/* abre la página (con sus dos vueltas) y gira todo */
+/* opens the page (with its two pages) and turns everything */
 static void page(unsigned pg)
 {
     for (unsigned sub = 0; sub < NPN[pg]; sub++) {
@@ -166,9 +166,9 @@ int main(int argc, char **argv)
     run(3000);
     setctx("PLAY"); tap(FB_PLAY); run(1500);
 
-    /* motores: cada pista, cada motor, EDIT (las 2 vueltas), PRESET de punta a punta y ARP en los sintes */
+    /* engines: each track, each engine, EDIT (both pages), PRESET end to end and ARP on the synths */
     for (unsigned t = 0; t < 8; t++) {
-        if (t > 4) break;                                  /* (las 4 pistas de sinte dicen lo mismo) */
+        if (t > 4) break;                                  /* (the 4 synth tracks say the same) */
         track(t);
         unsigned m0 = B.s.model[t];
         for (unsigned k = 0; k < 20; k++) {
@@ -182,14 +182,14 @@ int main(int argc, char **argv)
         }
         btn(FB_HOME, 1); tap(FB_EDIT); btn(FB_HOME, 0); setctx("HOME + EDIT (sonido al azar)"); run(600);
     }
-    /* páginas que no dependen del motor, en un tambor y en un sinte */
+    /* pages that don't depend on the engine, on a drum and on a synth */
     unsigned tt[2] = {0, 4};
     for (unsigned i = 0; i < 2; i++) {
         track(tt[i]);
         page(PG_ENV); page(PG_FX); page(PG_SCL); page(PG_LFO);
     }
     page(PG_GLO);
-    /* SEQ: pasos y la página PASO con un paso sostenido */
+    /* SEQ: steps and the STEP page with a held step */
     track(0);
     setctx("SEQ (pasos)"); tap(FB_SEQ); run(600);
     for (unsigned i = 0; i < 16; i += 4) step(i);
@@ -248,7 +248,7 @@ int main(int argc, char **argv)
     setctx("HOME + OCT- / OCT+ (deshacer/rehacer)"); btn(FB_HOME, 1); tap(FB_OCTDN); tap(FB_OCTUP); btn(FB_HOME, 0); run(800);
     setctx("HOME + SCL (ritmo al azar)"); btn(FB_HOME, 1); tap(FB_SCL); btn(FB_HOME, 0); run(800);
     setctx("OCT- / OCT+"); tap(FB_OCTDN); run(300); tap(FB_OCTUP); run(300);
-    /* 0.10: guardar y borrar con SAVE/REC + blanca, ranuras, vaciar patrón, avisos, reposo, batería */
+    /* 0.10: save and delete with SAVE/REC + white key, slots, clear pattern, notices, idle, battery */
     track(0);
     setctx("SAVE (ranuras, tocando)"); tap(FB_SAVE); run(2500);
     setctx("SAVE + blanca tocando (se guarda al parar)"); btn(FB_SAVE, 1); step(3); btn(FB_SAVE, 0); run(300); run(2500);

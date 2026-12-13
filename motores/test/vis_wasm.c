@@ -1,4 +1,4 @@
-/* Puente WASM de fg_vis para la web: 240×240, 8 cuadros de historia, cuadro entero a 1 bit en OUT. */
+/* fg_vis WASM bridge for the web: 240×240, 8 history frames, whole 1-bit frame in OUT. */
 #include <emscripten.h>
 #include "fg_vis.h"
 

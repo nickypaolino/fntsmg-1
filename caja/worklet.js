@@ -1,6 +1,6 @@
-// La caja: el firmware del FM-1 (caja/fntsmg1.wasm) corriendo en el hilo de audio.
-// Cada process() es un bloque de 128, igual que el I2S del aparato. Cada 11 bloques (~32 ms) manda a la página
-// las bandas de pantalla que cambiaron y las luces; cuando el aparato guarda, manda la ranura para guardarla.
+// The box: the FM-1's firmware (caja/fntsmg1.wasm) running on the audio thread.
+// Each process() is a block of 128, like the device's I2S. Every 11 blocks (~32 ms) it sends the page
+// the screen bands that changed and the lights; when the device saves, it sends the slot so it can be stored.
 class Caja extends AudioWorkletProcessor {
   constructor() {
     super();

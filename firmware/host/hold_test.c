@@ -1,4 +1,4 @@
-/* SOSTENER sin ARP: lo que se suelta sigue sonando; una nota nueva suelta lo de antes; apagarlo lo calla */
+/* HOLD without ARP: what's released keeps sounding; a new note releases the earlier ones; turning it off silences it */
 #include <stdio.h>
 #include <string.h>
 #include "fg_box.h"
@@ -16,7 +16,7 @@ int main(void)
     fg_box_init(&B, VMEM, 240, 240, 4, 1); fg_box_boot(&B); run(3000);
     while (B.sel != 4) { fg_box_enc(&B, FE_SELECT, 1); run(10); }
     if (B.seqmode) { fg_box_button(&B, FB_SEQ, 1); fg_box_button(&B, FB_SEQ, 0); }
-    B.s.model[4] = FGY_SH;                               /* (SH: una voz por nota; CUERDAS junta el acorde en una) */
+    B.s.model[4] = FGY_SH;                               /* (SH: one voice per note; STRINGS gathers the chord into one) */
     { extern void fg_box_enc(fg_box_t *, unsigned, int); }
     fg_box_enc(&B, FE_ALGO, 1); fg_box_enc(&B, FE_ALGO, -1); run(50);
     fg_box_button(&B, FB_ARP, 1); fg_box_button(&B, FB_ARP, 0); run(100);

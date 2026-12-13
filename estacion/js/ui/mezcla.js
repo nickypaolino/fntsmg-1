@@ -1,5 +1,5 @@
-// Mezcla y GLO: una tira por pista (ENV, las dos páginas, con mute, solo y nivel), los efectos globales (FX), los
-// ajustes globales (GLO: tempo, swing, raíz, escala, mutes, RELOJ, IDIOMA del aparato, MIDI) y la CADENA.
+// Mix and GLO: a strip per track (ENV, both pages, with mute, solo and level), the global effects (FX), the
+// global settings (GLO: tempo, swing, root, scale, mutes, CLOCK, the device's LANGUAGE, MIDI) and the CHAIN.
 import { h, perilla, KCOL } from './util.js';
 import { t } from '../i18n.js';
 import { E, on, perilla as mandar, mutes, idioma, hayProyecto, elegirPista } from '../estado.js';
@@ -10,7 +10,7 @@ import { PAG } from '../proto.js';
 
 let raiz, medidores = [], raf = 0, verMas = pref('mezMas') ?? false;
 
-/* un fader (vertical) o un deslizador de paneo (horizontal, con el centro marcado): se arrastra, rueda o flechas */
+/* a (vertical) fader or a (horizontal) pan slider with the center marked: dragged, with the wheel or arrows */
 function deslizador({ nombre, min, max, valor, fmt, alCambiar, vertical = false, centro = null }) {
   const lleno = h('i.lleno'), perno = h('i.perno'), vl = h('span.vl', {}, fmt(valor));
   const pista = h('div.pista', {}, ...(centro != null ? [h('i.centro')] : []), lleno, perno);
@@ -61,7 +61,7 @@ function dibujar() {
   raiz.replaceChildren(); medidores = [];
   if (!hayProyecto()) return;
   const s = E.pr.song;
-  /* una tira por pista, como un mezclador: el volumen en fader, el paneo de lado a lado, los envíos en perillas chicas */
+  /* a strip per track, like a mixer: volume on a fader, pan side to side, sends on small knobs */
   const tiras = h('div.tiras', {}, ...Array.from({ length: 8 }, (_, tk) => {
     const med = h('i'); medidores[tk] = med;
     const vol = resolver(objetivo(tk, PAG.ENV, 0, 0), E.pr), pan = resolver(objetivo(tk, PAG.ENV, 0, 1), E.pr);

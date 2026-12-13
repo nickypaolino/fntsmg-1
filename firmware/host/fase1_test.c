@@ -1,6 +1,6 @@
-/* 0.10, fase 1: el sonido de cada patrón (cambia justo al empezar el patrón, se guarda y se migra), los toques
- * nuevos (un toque abre encima, otro la segunda página, mantener borra, HOME + botón), COPIAR / PEGAR, los FX
- * enganchados y el FILL (editar como suena y el automático) */
+/* 0.10, phase 1: each pattern's sound (it changes right when the pattern starts, is saved and migrated), the new
+ * taps (one tap opens on top, another the second page, hold clears, HOME + button), COPY / PASTE, the latched FX
+ * and the FILL (edit as it sounds and the automatic one) */
 #include <stdio.h>
 #include <string.h>
 #include "fg_box.h"
@@ -42,7 +42,7 @@ int main(void)
     B.store_write = s_write; B.store_read = s_read; B.store_has = s_has;
     fg_box_init(&B, VMEM, 240, 240, 4, 1); fg_box_boot(&B); run(3000);
 
-    /* ---- el sonido de cada patrón ---- */
+    /* ---- each pattern's sound ---- */
     while (B.sel != 4) { fg_box_enc(&B, FE_SELECT, 1); run(5); }
     unsigned m0 = B.s.model[4];
     to_pat(1);
@@ -51,14 +51,14 @@ int main(void)
     unsigned m1 = B.s.model[4];
     tap(FB_ENV); fg_box_enc(&B, FE_K1, -10); run(20);
     unsigned vol1 = B.s.mix[4][0];
-    tap(FB_SEQ); run(20);                                                /* (de la mezcla a los pasos) */
-    wtap(0); wtap(4); run(20);                                           /* (pasos: el patrón 1 ya tiene algo) */
+    tap(FB_SEQ); run(20);                                                /* (from the mix to the steps) */
+    wtap(0); wtap(4); run(20);                                           /* (steps: pattern 1 already has something) */
     to_pat(0);
     ok(B.s.model[4] == m0 && B.a_model[4] == m0 && B.Q.model[4] == m0, "el patrón 0 regresa con su motor (canción, motor y secuenciador)");
     ok(B.s.mix[4][0] != vol1, "y con su volumen");
     to_pat(1);
     ok(B.s.model[4] == m1 && B.a_model[4] == m1 && B.s.mix[4][0] == vol1, "el patrón 1 regresa con el suyo");
-    /* tocando: el cambio cae en el primer paso del patrón nuevo */
+    /* playing: the change lands on the first step of the new pattern */
     tap(FB_PLAY); run(300);
     kit_blk = step0_blk = -1;
     to_pat(0);
@@ -67,7 +67,7 @@ int main(void)
     ok(kit_blk >= 0 && kit_blk == step0_blk && kit_at == step0_at, "tocando, el sonido cambia en la muestra del primer paso del patrón nuevo");
     ok(B.a_model[4] == m0, "y el motor quedó el del patrón 0");
     tap(FB_PLAY); run(100);
-    /* guardar y abrir: los dos sonidos */
+    /* save and open: both sounds */
     uint8_t buf[16384];
     uint32_t n = fg_box_pack(&B, buf, sizeof buf);
     printf("      proyecto v8: %u bytes (la ranura aguanta %u)\n", n, FBX_PROJ_MAX);
@@ -163,8 +163,8 @@ int main(void)
     black(9, 1); black(5, 1); black(5, 0); black(9, 0);
     black(10, 1); black(7, 1); black(7, 0); black(10, 0);
     ok(!memcmp(&B.Q.pat[B.s.cur].tr[7], tr, sizeof *tr), "COPIAR + pista, PEGAR + otra pista");
-    /* FX: tocarlo abre su página (al soltarlo); sostenerlo + blanca = el efecto mientras se sostiene la blanca;
-     * soltar FX antes que la blanca lo deja puesto; FX + esa blanca lo quita */
+    /* FX: tapping it opens its page (on release); holding it + white key = the effect while the white key is held;
+     * releasing FX before the white key leaves it on; FX + that white key removes it */
     tap(FB_SEQ); if (B.page == PG_PASO) tap(FB_SEQ);
     tap(FB_FX); run(20);
     ok(B.page == PG_FX && B.seqmode, "FX abre su página y las blancas siguen siendo pasos");
@@ -187,12 +187,12 @@ int main(void)
     tap(FB_SEQ); run(20);
     tr = &B.Q.pat[B.s.cur].tr[5];
     fg_seq_clear_track(tr); tr->st[0].v = 1;
-    wtap(4); run(20);                                                    /* prender en el fill: solo en el fill */
-    wtap(0); run(20);                                                    /* apagar en el fill: solo fuera de él */
+    wtap(4); run(20);                                                    /* turning on in the fill: only in the fill */
+    wtap(0); run(20);                                                    /* turning off in the fill: only outside it */
     ok(tr->st[4].v && tr->st[4].c == FG_COND_FILL && tr->st[0].v && tr->st[0].c == FG_COND_NOFILL, "con FILL, lo que se prende es de fill y lo que se apaga, sin fill");
     btn(FB_FX, 1); wtap(FBX_PERF_FILL); btn(FB_FX, 0); run(50);
     ok(!B.Q.fill, "FILL otra vez: fuera");
-    /* el automático: un patrón sin pasos de fill; la caja redobla */
+    /* the automatic one: a pattern without fill steps; the snare rolls */
     to_pat(9);
     for (unsigned t = 0; t < 8; t++) fg_seq_clear_track(&B.Q.pat[9].tr[t]);
     B.Q.pat[9].tr[0].st[0].v = 1;
@@ -209,7 +209,7 @@ int main(void)
     btn(FB_REC, 1); run(1100); btn(FB_REC, 0);
     ok(B.Q.pat[B.s.cur].tr[B.sel].st[6].au[0] == FG_NONE && B.rec == rec, "REC 1 s: borra la automatización (y no prende REC)");
     tap(FB_REC); ok(B.rec != rec, "REC tocado: prende o apaga"); tap(FB_REC);
-    /* REC abre TOCAR; apagar REC no lo cierra; solo SEQ regresa a pasos */
+    /* REC opens PLAY; turning REC off doesn't close it; only SEQ returns to steps */
     tap(FB_SEQ); if (B.page == PG_PASO) tap(FB_SEQ);
     B.rec = 0; tap(FB_REC);
     ok(B.rec && !B.seqmode && B.page == PG_EDIT, "REC: entra a TOCAR (las blancas son notas)");
@@ -257,7 +257,7 @@ int main(void)
     ok(B.page == PG_EDIT, "SAVE otra vez: de regreso");
     { uint32_t n = 0; static uint8_t buf[16384]; B.proj_slot = 8; B.pdirty = 1; n = fg_box_pack(&B, buf, sizeof buf); B.proj_slot = 0; B.pdirty = 0;
       fg_box_unpack(&B, buf, n); ok(B.proj_slot == 8 && B.pdirty == 1, "el autoguardado recuerda la ranura y si hay cambios"); }
-    /* lock de mezcla: sostener un paso, tocar ENV sin soltarlo y girar */
+    /* mix lock: hold a step, tap ENV without releasing it and turn */
     {
         if (B.page == PG_PASO) tap(FB_SEQ);
         if (!B.seqmode) tap(FB_SEQ);

@@ -1,6 +1,6 @@
-/* Puente para probar la Estación contra el fg_box real: lee SysEx en hex por stdin (uno por línea),
- * se los da a fg_box_sysex y escribe cada respuesta en hex por stdout. Plataforma igual que host/proto_test.c.
- * «t ms» deja correr el aparato ese tiempo; «k perilla pasos» gira una perilla del aparato; el espejo (golpes y ESTADO) sale igual que las respuestas. */
+/* Bridge for testing the Station against the real fg_box: reads SysEx in hex from stdin (one per line),
+ * hands them to fg_box_sysex and writes each answer in hex to stdout. Same platform as host/proto_test.c.
+ * "t ms" lets the device run for that long; "k knob steps" turns a device knob; the mirror (hits and STATE) comes out like the answers. */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -28,8 +28,8 @@ static void tick(unsigned ms)
     static int32_t o[2 * FG_BLOCK]; static uint8_t m[128];
     for (unsigned i = 0; i < ms; i++) {
         B.now++; fg_box_tick(&B, B.now); if (B.now % 3 == 0) fg_box_audio(&B, o, FG_BLOCK); fg_box_idle(&B);
-        unsigned n; while ((n = fg_box_mirror(&B, m, 0))) out(m, n);              /* los golpes */
-        if (B.now % 33 == 0 && (n = fg_box_mirror(&B, m, 1))) out(m, n);   /* el estado, uno por cuadro */
+        unsigned n; while ((n = fg_box_mirror(&B, m, 0))) out(m, n);              /* the hits */
+        if (B.now % 33 == 0 && (n = fg_box_mirror(&B, m, 1))) out(m, n);   /* the state, one per frame */
     }
 }
 int main(void)
@@ -41,7 +41,7 @@ int main(void)
     static char L[8192]; static uint8_t M[4096];
     while (fgets(L, sizeof L, stdin)) {
         if (L[0] == 't') { tick((unsigned)atoi(L + 2)); printf("--\n"); continue; }
-        if (L[0] == 'k') { int e = 0, st = 0; sscanf(L + 2, "%d %d", &e, &st); fg_box_enc(&B, (unsigned)e, st); tick(150); printf("--\n"); continue; }   /* «k perilla pasos»: la persona gira una perilla del aparato */
+        if (L[0] == 'k') { int e = 0, st = 0; sscanf(L + 2, "%d %d", &e, &st); fg_box_enc(&B, (unsigned)e, st); tick(150); printf("--\n"); continue; }   /* "k knob steps": the person turns a device knob */
         unsigned n = 0; for (char *c = L; c[0] && c[1] && c[0] != '\n'; c += 2) { unsigned v; sscanf(c, "%2x", &v); M[n++] = (uint8_t)v; }
         if (n >= 6 && M[0] == 0xF0) fg_box_sysex(&B, M + 4, n - 5);
         tick(2);

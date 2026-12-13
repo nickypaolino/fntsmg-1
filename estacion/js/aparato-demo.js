@@ -1,7 +1,7 @@
-// Un FNTSMG-1 inventado que vive en la página y contesta PROTOCOLO.md v1 byte por byte: así el modo sin aparato pasa
-// por el mismo cliente, los mismos traslados y los mismos errores que el de verdad. Toca un ritmo (golpes y estado del
-// espejo), guarda sus ranuras, banco y samples en esta computadora y se porta como el aparato en lo que importa:
-// la flash solo se escribe parado, un traslado a la vez, la misma orden repetida no se aplica dos veces.
+// An invented BobOS that lives in the page and answers PROTOCOLO.md v1 byte by byte: so the no-device mode goes
+// through the same client, the same transfers and the same errors as the real one. It plays a rhythm (hits and mirror
+// state), saves its slots, bank and samples on this computer and behaves like the device in what matters:
+// the flash is only written while stopped, one transfer at a time, the same repeated command isn't applied twice.
 import { CMD, OBJ, PAG, Esc, Lec, unpack7, crc32, mensaje, armarMeta } from './proto.js';
 import { proyectoVacio, pack, unpack, packPista, unpackPista, leerRegistro, F, off, NS, kitTomar, kitPoner } from './proyecto.js';
 import { meta, objetivo, perillasMotor, presets, SAMPLE_M, esSinte, sampleEn, resolver, reemplazo } from './meta.js';
@@ -10,7 +10,7 @@ import * as alm from './almacen.js';
 const RANURA = 8192 - 12, ZONA = 136 * 1024, SECTOR = 4096;
 const r = () => Math.random();
 
-/* la demo es una 0.10 con los motores nuevos: abre cualquier versión, la guarda en v9 y cambia los motores que salieron */
+/* the demo is a 0.10 with the new engines: it opens any version, saves it as v9 and swaps the engines that were removed */
 function abrir(b) {
   const pr = unpack(b);
   pr.ver = 9;
@@ -22,7 +22,7 @@ export class AparatoDemo {
   constructor() {
     this.salida = null;
     this.pr = proyectoVacio();
-    this.ranuras = Array(17).fill(null);          /* 16 proyectos + el autoguardado */
+    this.ranuras = Array(17).fill(null);          /* 16 projects + the autosave */
     this.banco = [];                               /* {pista, modelo, nombre, p[8]} */
     this.samples = Array(32).fill(null);           /* {nombre, datos, tasa, muestras, raiz, lazo, lazoIni, lazoFin} */
     this.ajustes = { idioma: 0 };
@@ -64,7 +64,7 @@ export class AparatoDemo {
       this.cambios = 0; this._pp = 0;
     }, 100);
   }
-  /* entrar a un patrón: su sonido pasa a la canción; uno vacío sin sonido propio toma el del que suena (kit_inherit) */
+  /* entering a pattern: its sound goes to the song; an empty one without its own sound takes the one that's playing (kit_inherit) */
   _entrar(n) {
     const pr = this.pr, cur = pr.song[F.cur] % 16;
     pr.kits[cur] = kitTomar(pr.song);
@@ -73,7 +73,7 @@ export class AparatoDemo {
   }
   _libre() { return ZONA - this.samples.reduce((a, s) => a + (s ? Math.ceil(s.datos.length / SECTOR) * SECTOR : 0), 0); }
 
-  /* ---------------- el protocolo ---------------- */
+  /* ---------------- the protocol ---------------- */
   recibir(d) {
     if (d[0] === 0xB0 + 15 && d[1] === 119) { if (d[2]) { this.escucha |= 1; this.escuchaHasta = performance.now() + 3000; } return; }
     if (d.length < 7 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x46 || d[3] !== 0x47) return;
@@ -107,14 +107,14 @@ export class AparatoDemo {
         if (!g || t > (pag === PAG.CADENA ? 15 : 7)) throw 2;
         const gr = resolver(g, pr);
         let q = Math.max(gr.min, Math.min(gr.max, v));
-        /* la perilla SAMPLE solo acepta lugares con sample: el más cercano hacia abajo (o hacia arriba) */
+        /* the SAMPLE knob only accepts places with a sample: the nearest one below (or above) */
         if (pag === PAG.EDIT && sub === 0 && k === 1 && pr.song[F.model + t] === SAMPLE_M(t)) q = sampleEn(q)?.lugar ?? q;
-        /* ALGO recibe el lugar; uno que salió se cambia por su reemplazo */
+        /* ENGINE receives the place; one that was removed is replaced by its replacement */
         if (pag === PAG.EDIT && k === 4) q = reemplazo(t, q);
         g.set(pr, q);
         if (pag === PAG.GLO && sub === 1 && k === 2) { this._cambio(128); this._guardar(); }
         else this._cambio(pag === PAG.SCL ? 2 : 1, pr.song[F.cur], 1 << t);
-        /* el sonido que se edita es del patrón que suena (0.10) */
+        /* the sound being edited belongs to the pattern that's playing (0.10) */
         if ([PAG.EDIT, PAG.ENV, PAG.LFO, PAG.ARP].includes(pag) || (pag === PAG.SCL && sub)) pr.kitOwn |= 1 << (pr.song[F.cur] % 16);
         this.sel = t & 7;
         return [0, e.s14(g.accion ? q : g.get(pr)).u14(this.cont)];
@@ -228,7 +228,7 @@ export class AparatoDemo {
     if ((o === OBJ.RANURA || o === OBJ.PROYECTO) && largo > RANURA) { throw Object.assign(new Error(), { datos: new Esc().u21(RANURA), valueOf: () => 5 }); }
     if (o === OBJ.SAMPLE) {
       if (i > 31) throw 2;
-      t.tasa = l.u21(); t.muestras = l.u21(); t.raiz = l.u7(); t.lazo = l.u7(); t.lazoIni = l.u21(); t.lazoFin = l.u21(); t.nombre = new TextDecoder().decode(unpack7(l.b, l.i)).replace(/\0.*$/s, '');   /* el nombre va al final, empacado */
+      t.tasa = l.u21(); t.muestras = l.u21(); t.raiz = l.u7(); t.lazo = l.u7(); t.lazoIni = l.u21(); t.lazoFin = l.u21(); t.nombre = new TextDecoder().decode(unpack7(l.b, l.i)).replace(/\0.*$/s, '');   /* the name goes at the end, packed */
       const viejo = this.samples[i] ? Math.ceil(this.samples[i].datos.length / SECTOR) * SECTOR : 0, cabe = this._libre() + viejo;
       if (Math.ceil(largo / SECTOR) * SECTOR > cabe) throw Object.assign(new Error(), { datos: new Esc().u21(cabe), valueOf: () => 5 });
     }
@@ -256,7 +256,7 @@ export class AparatoDemo {
     for (let k = 0; k < n; k++) { const b = d.subarray(2 + k * 21, 23 + k * 21); const z = b.indexOf(0, 2); o.push({ pista: b[0], modelo: b[1], nombre: new TextDecoder().decode(b.subarray(2, z < 0 || z > 12 ? 12 : z)), p: [...b.subarray(13, 21)] }); }
     return o;
   }
-  /* META (rev. 2): un solo bloque empacado */
+  /* META (rev. 2): a single packed block */
   _meta(l, e) {
     const tipo = l.u7(), pr = this.pr;
     let d;
@@ -277,10 +277,10 @@ export class AparatoDemo {
   }
   _tuyos() { meta.samples[3] = this.samples.map((s, i) => s && { lugar: 96 + i, nombre: s.nombre }).filter(Boolean); }
 
-  /* ---------------- el secuenciador de mentiras ---------------- */
+  /* ---------------- the fake sequencer ---------------- */
   _reloj() {
     if (!this.tocando) return;
-    const now = performance.now(), dt = 60000 / this.pr.song[F.bpm] / 8;   /* un tick = 1/32 */
+    const now = performance.now(), dt = 60000 / this.pr.song[F.bpm] / 8;   /* one tick = 1/32 */
     while (now - this.t0 >= dt) { this.t0 += dt; this._tick(); }
   }
   _tick() {
@@ -314,7 +314,7 @@ export class AparatoDemo {
       used >> 14 & 127, used >> 7 & 127, used & 127, this.mute >> 7, this.mute & 127, this.solo >> 7, this.solo & 127, 0, 0, 0, 0, 0, 0];
     for (let t = 0; t < 8; t++) a.push(Math.min(127, this.nivel[t] * 127 | 0));
     for (let t = 0; t < 8; t++) for (let i = 0; i < 4; i++) a.push(pr.song[off.mix(t, i)] & 127);
-    /* desde 0.9: al final, el paso de cada pista (127 = parada) y si toca (74 bytes de F0 a F7) */
+    /* since 0.9: at the end, each track's step (127 = stopped) and whether it's due (74 bytes from F0 to F7) */
     for (let t = 0; t < 8; t++) a.push(this.tocando && this.pos[t] >= 0 ? this.pos[t] : 127);
     a.push(this.tocando ? 1 : 0);
     this._sale(Uint8Array.from([0xF0, 0x7D, 0x46, 0x47, 2, ...a, 0xF7]));
@@ -322,7 +322,7 @@ export class AparatoDemo {
   _usados() { let u = 0; this.pr.pats.forEach((pt, i) => { if (pt.some(tr => tr.st.some(s => s.v))) u |= 1 << i; }); return u; }
 }
 
-/* el proyecto con el que arranca la demostración: un ritmo con locks, probabilidad y automatización */
+/* the project the demo starts with: a rhythm with locks, probability and automation */
 export function ejemplo() {
   const pr = proyectoVacio(), s = pr.song;
   s[F.bpm] = 124; s[F.swing] = 12;
@@ -344,11 +344,11 @@ export function ejemplo() {
   P[5].len = 32;
   P[6].st[2].v = 1; P[6].st[9].v = 1; P[6].st[9].p = 70; P[6].st[13].v = 1; P[6].st[13].lk[9] = 30;
   P[7].st[0].v = 1; P[7].len = 32; P[7].spd = 0;
-  /* el patrón 2 es una variación */
+  /* pattern 2 is a variation */
   pr.pats[1] = pr.pats[0].map(tr => ({ len: tr.len, spd: tr.spd, st: tr.st.map(x => ({ ...x, lk: Uint8Array.from(x.lk), au: x.au.map(a => [...a]) })) }));
   [2, 6, 10, 14].forEach(i => pr.pats[1][0].st[i].v = i === 14 ? 1 : 0);
   pr.pats[1][1].st[7].v = 1; pr.pats[1][1].st[7].r = 2;
-  /* el sonido es de cada patrón: el 2 suena con el sinte A en DUB y la caja más abierta */
+  /* the sound belongs to each pattern: 2 sounds with synth A on DUB and the snare more open */
   pr.kits = pr.kits.map(() => kitTomar(s));
   const s2 = s.slice(); s2[F.model + 4] = 6; s2[off.mix2(1, 0)] = 90; pr.kits[1] = kitTomar(s2);
   pr.kitOwn = 3;

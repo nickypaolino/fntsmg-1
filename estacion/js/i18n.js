@@ -1,5 +1,5 @@
-// Los textos de la Estación en español, inglés y portugués. Los nombres del aparato (pistas, motores, perillas, presets)
-// no van aquí: los da el FM-1 en su idioma (META), y los de motores y presets no se traducen nunca.
+// The Station's texts in Spanish, English and Portuguese. The device's names (tracks, engines, knobs, presets)
+// don't go here: the FM-1 provides them in its language (META), and engine and preset names are never translated.
 import { pref } from './almacen.js';
 
 export const IDIOMAS = [['es', 'Español'], ['en', 'English'], ['pt', 'Português']];
@@ -267,6 +267,6 @@ export function t(k, v) {
   if (v) s = s.replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
   return s;
 }
-/* «1 sample», «2 samples»: k es la clave en singular; el plural lleva una s */
+/* "1 sample", "2 samples": k is the singular key; the plural takes an s */
 export const cuenta = (n, k) => t(n === 1 ? k : k + 's', { n });
 export const fecha = ms => new Date(ms).toLocaleString({ es: 'es-MX', en: 'en-US', pt: 'pt-BR' }[lang], { dateStyle: 'medium', timeStyle: 'short' });

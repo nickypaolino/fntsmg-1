@@ -1,5 +1,5 @@
-/* Puente de prueba: fg_seq compilado a WASM para compararlo contra caja/worklet.js (test/seq_compare.mjs).
- * Cada evento sale aplanado en 20 enteros: at kind t s a b v flags vel mask len lk0..lk7 _ */
+/* Test bridge: fg_seq compiled to WASM to compare it against caja/worklet.js (test/seq_compare.mjs).
+ * Each event comes out flattened into 20 integers: at kind t s a b v flags vel mask len lk0..lk7 _ */
 #include <emscripten.h>
 #include "fg_seq.h"
 

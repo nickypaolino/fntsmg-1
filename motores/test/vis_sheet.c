@@ -1,5 +1,5 @@
-/* Hoja de contacto de fg_vis (nativo): cada motor, la mezcla, los patrones y los efectos, en un PGM.
- *   cc -O2 -Isrc test/vis_sheet.c src/fg_vis.c -o /tmp/vis_sheet && /tmp/vis_sheet hoja.pgm */
+/* Contact sheet of fg_vis (native): each engine, the mix, the patterns and the effects, in a PGM.
+ *   cc -O2 -Isrc test/vis_sheet.c src/fg_vis.c -o /tmp/vis_sheet && /tmp/vis_sheet sheet.pgm */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -21,7 +21,7 @@ static void shot(fg_vis_t *V, int cell)
             sheet[cy + y0 + r][cx + x] = (band[r * (W / 8) + x / 8] >> (7 - x % 8)) & 1 ? 235 : (x == 0 || y0 + r == 0 ? 90 : 12);
     }
 }
-/* un cuadro completo, como en el aparato: frame + todas las bandas (la historia se graba en las bandas) */
+/* a whole frame, as on the device: frame + all the bands (the history is recorded in the bands) */
 static void frame(fg_vis_t *V, fg_vis_ui_t *ui)
 {
     static uint8_t band[FG_VIS_BAND * 128];
@@ -56,7 +56,7 @@ int main(int argc, char **argv)
         run(&V, &ui, TM[i][0], TM[i][1], pp, TM[i][2]);
         shot(&V, cell++);
     }
-    /* un compás con todo sonando, sin efectos y luego con cada efecto */
+    /* a bar with everything sounding, without effects and then with each effect */
     const uint32_t FX[] = {0, FGP_LP, FGP_HP, FGP_BITS, FGP_THROW, FGP_RISER, FGP_STUT16, FGP_REV};
     for (int f = 0; f < 8; f++) {
         fg_vis_init(&V, mem, W, W, 8, 99);
@@ -77,7 +77,7 @@ int main(int argc, char **argv)
     ui.view = FG_VIEW_PAT; ui.cur = 5; ui.queued = 9; ui.used = 0x3F; ui.now_ms = 180;
     for (int k = 0; k < 10; k++) fg_vis_frame(&V, &ui);
     shot(&V, cell++);
-    /* lo mismo a 128×64 (el OLED del Move): que el tamaño configurable no se salga de la memoria */
+    /* the same at 128×64 (the Move's OLED): so the configurable size doesn't overrun memory */
     {
         static fg_vis_t M;
         void *mm = malloc(fg_vis_size(128, 64, 4));

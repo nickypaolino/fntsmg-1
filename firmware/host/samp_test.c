@@ -1,4 +1,4 @@
-/* SAMPLE: reversa = adelante al revés, LAZO sigue, AFINA +12 dura la mitad, las 8 pistas suenan a la vez */
+/* SAMPLE: reverse = forward backwards, LOOP carries on, TUNE +12 lasts half as long, all 8 tracks sound at once */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -43,7 +43,7 @@ int main(void)
     long nc = render(p, A, 400000, 0, 0);
     int steps = 0; for (long i = 1; i < 2000 && i < nc; i++) steps += A[i] != A[i - 1];
     printf("CRUJIDO 100: %d cambios en 2000 muestras (sin: ~2000) %s\n", steps, steps < 400 ? "bien" : "MAL"); bad += steps >= 400;
-    /* las 8 pistas en SAMPLE, un golpe en cada paso */
+    /* all 8 tracks on SAMPLE, a hit on each step */
     fg_box_init(&B, VMEM, 240, 240, 4, 1234);
     fg_box_boot(&B);
     for (int t = 0; t < 8; t++) {
@@ -61,7 +61,7 @@ int main(void)
         while (acc >= FG_BLOCK) { acc -= FG_BLOCK; fg_box_audio(&B, out, FG_BLOCK); for (int t = 0; t < 8; t++) for (int i = 0; i < FG_BLOCK; i++) if (fabs(B.trk[t][i]) > pk[t]) pk[t] = fabs(B.trk[t][i]); }
         fg_box_idle(&B);
     }
-    {   /* PRESET en SAMPLE recorre también los samples */
+    {   /* PRESET on SAMPLE also walks through the samples */
         unsigned t0 = B.sel; while (B.sel != 4) fg_box_enc(&B, FE_SELECT, 1);
         printf("PRESET en el sinte A (SAMPLE):");
         int found = 0;

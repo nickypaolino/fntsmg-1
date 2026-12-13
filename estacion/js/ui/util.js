@@ -1,4 +1,4 @@
-// Piezas chicas de la interfaz: crear nodos, íconos SVG, la perilla, avisos y preguntas.
+// Small interface pieces: creating nodes, SVG icons, the knob, notices and questions.
 import { t } from '../i18n.js';
 
 export function h(tag, at = {}, ...hijos) {
@@ -37,13 +37,13 @@ export function icono(n, cls = 'i') {
   return s;
 }
 
-/* ---- la perilla: arrastre vertical (o rueda, o flechas), doble clic la regresa ---- */
+/* ---- the knob: vertical drag (or wheel, or arrows), double click resets it ---- */
 const ARC = 270, R0 = -135;
 const polar = (a, r = 22) => [28 + r * Math.sin(a * Math.PI / 180), 28 - r * Math.cos(a * Math.PI / 180)];
 function arco(a0, a1, r = 22) { const [x0, y0] = polar(a0, r), [x1, y1] = polar(a1, r); return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; }
 
-/* tres maneras de dibujar la misma perilla (Cris elige): anillo (girar arrastrando), barra (deslizar de lado a lado, como
-   los parámetros de Ableton) y columna (un fader chico, como la mezcla). Todas se arrastran, ruedan y responden a flechas. */
+/* three ways to draw the same knob (Cris picks): ring (turn by dragging), bar (slide side to side, like
+   Ableton's parameters) and column (a small fader, like the mix). All of them drag, scroll and respond to arrows. */
 export const ESTILOS = ['anillo', 'barra', 'columna'];
 export const estiloPerilla = () => { try { const v = JSON.parse(localStorage.getItem('estacion.perilla')); return ESTILOS.includes(v) ? v : 'anillo'; } catch (e) { return 'anillo'; } };
 
@@ -90,8 +90,8 @@ export function perilla({ nombre = '', min = 0, max = 127, valor = 0, color = 'v
   k.pintar();
   if (desactivada) return k;
   const mover = v => { v = Math.max(k.min, Math.min(k.max, Math.round(v))); if (v === k.v && k.estado !== 'base') return; k.v = v; if (k.estado === 'base' && alQuitar) k.estado = 'lock'; k.pintar(); alCambiar?.(v); };
-  /* anillo: relativo (arrastrar hacia arriba o a la derecha sube); la distancia para todo el recorrido depende de cuántos
-     valores tiene, así VELOCIDAD (3 valores) no pide 180 px. Barra y columna: el valor está donde está el dedo. */
+  /* ring: relative (dragging up or to the right raises); the distance for the whole travel depends on how many
+     values it has, so SPEED (3 values) doesn't ask for 180 px. Bar and column: the value is where the finger is. */
   let x0 = 0, y0 = 0, v0 = 0, acc = 0, id = null;
   const absoluto = e => { const r = el.querySelector('.pista').getBoundingClientRect(); return k.min + (k.max - k.min) * (estilo === 'barra' ? (e.clientX - r.left) / r.width : (r.bottom - e.clientY) / r.height); };
   el.addEventListener('pointerdown', e => {
@@ -118,7 +118,7 @@ export function perilla({ nombre = '', min = 0, max = 127, valor = 0, color = 'v
   return k;
 }
 
-/* ---- avisos que se van solos ---- */
+/* ---- notices that go away on their own ---- */
 export function aviso(texto, { mal = false, accion = null, ms = 4200 } = {}) {
   let c = $('.avisos'); if (!c) { c = h('div.avisos', { role: 'status', 'aria-live': 'polite' }); document.body.append(c); }
   const a = h('div.aviso' + (mal ? '.mal' : ''), {}, h('span', { style: { flex: 1 } }, texto));
@@ -126,7 +126,7 @@ export function aviso(texto, { mal = false, accion = null, ms = 4200 } = {}) {
   c.append(a);
   setTimeout(() => a.remove(), accion ? ms * 2 : ms);
 }
-/* el texto en palabras de un error del aparato o del navegador */
+/* the text in words of a device or browser error */
 export function explicar(err) {
   const c = err?.codigo || err?.message;
   const k = 'err.' + c;

@@ -1,7 +1,7 @@
-/* 0.9 (formato 7, un solo sonido) -> 0.10 (formato 8, un sonido por patrón). Se compila dos veces:
- *   con el C de la 0.9 (-DVIEJO): arma un proyecto y escribe out/v7.bin;
- *   con el de ahora: abre out/v7.bin y los autoguardados reales que se den, y revisa que todos los patrones
- *   suenen con el sonido que tenía el proyecto, que vuelva a guardarse igual y que quepa */
+/* 0.9 (format 7, a single sound) -> 0.10 (format 8, a sound per pattern). Compiled twice:
+ *   with the 0.9 C (-DVIEJO): builds a project and writes out/v7.bin;
+ *   with the current one: opens out/v7.bin and any real autosaves given, and checks that every pattern
+ *   sounds with the sound the project had, that it saves back the same and that it fits */
 #include <stdio.h>
 #include <string.h>
 #include "fg_box.h"
@@ -28,7 +28,7 @@ int main(int argc, char **argv)
         FILE *f = fopen(argv[a], "rb"); if (!f) { printf("no está %s\n", argv[a]); bad++; continue; }
         uint32_t n = (uint32_t)fread(buf, 1, sizeof buf, f); fclose(f);
         const uint8_t *p = buf;
-        if (n > 12 && !memcmp(buf, "FGS1", 4)) { p += 12; n -= 12; }     /* (la cabecera de la ranura) */
+        if (n > 12 && !memcmp(buf, "FGS1", 4)) { p += 12; n -= 12; }     /* (the slot's header) */
         unsigned ver = p[4];
         int r = fg_box_unpack(&B, p, n);
         unsigned same = 1; fbx_kit_t k;

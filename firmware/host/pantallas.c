@@ -1,8 +1,8 @@
-/* Cada pantalla del aparato, una captura por estado, con los textos que tiene (para la página de revisión de pantallas).
- * Recorre pistas, motores, páginas, perillas de punta a punta, presets y las vistas de patrones, cadena y ranuras;
- * la primera vez que se dibuja un texto guarda la pantalla y el rectángulo. Escribe out/textos/NNN.ppm y
- * out/textos/textos.tsv (clave, como se ve, captura, x, y, w, h, qué se estaba haciendo).
- *   cc -DFG_TEXT_LOG ... textos.c (ver textos.sh) */
+/* Each screen of the device, one capture per state, with the texts it has (for the screen review page).
+ * Walks through tracks, engines, pages, knobs end to end, presets and the patterns, chain and slots views;
+ * the first time a text is drawn it saves the screen and the rectangle. Writes out/textos/NNN.ppm and
+ * out/textos/textos.tsv (key, as seen, capture, x, y, w, h, what was being done).
+ *   cc -DFG_TEXT_LOG ... textos.c (see textos.sh) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +28,7 @@ static int s_read(unsigned slot, void *d, uint32_t cap, uint32_t *n) { if (!SLOT
 static int s_has(unsigned slot) { return SLOTN[slot] != 0; }
 
 
-/* ---- el registro: los textos del cuadro que se fotografía ---- */
+/* ---- the log: the texts of the frame being photographed ---- */
 typedef struct { char key[112], shown[64]; int x, y, w, h; } hit_t;
 static hit_t fr[256];
 static int nfr, logging;
@@ -69,7 +69,7 @@ static void save_screen(int n)
     fprintf(f, "P6\n240 240\n255\n"); fwrite(rgb, 1, sizeof rgb, f); fclose(f);
 }
 static void frame(void) { static uint16_t px[240 * 16]; memset(B.band_sum, 0, sizeof B.band_sum); fg_box_frame(&B); for (unsigned y = 0; y < 240; y += 16) fg_box_band(&B, y, px); }
-/* la foto: grupo | pantalla | estado, con cada texto y su rectángulo */
+/* the photo: group | screen | state, with each text and its rectangle */
 static void snap(const char *estado)
 {
     nfr = 0; logging = 1;
@@ -110,7 +110,7 @@ static const unsigned PGB[PG_N] = {FB_EDIT, FB_ENV, FB_FX, FB_SCL, FB_LFO, FB_GL
 static const unsigned NPN[PG_N] = {2, 2, 2, 2, 2, 3, 1, 2, 1, 1, 1};
 static const char *const PGN[PG_N] = {"EDIT", "ENV", "FX", "SCL", "LFO", "GLO", "CADENA", "ARP", "PASO", "PATRONES", "RANURAS"};
 static void track(unsigned t) { while (B.sel != t) enc(FE_SELECT, 1); run(200); }
-/* las perillas de la página de ahora: una foto con cada una girada */
+/* the current page's knobs: a photo with each one turned */
 static void knobs(int amt)
 {
     for (unsigned k = 0; k < 4; k++) {
@@ -148,7 +148,7 @@ int main(int argc, char **argv)
     tap(FB_PLAY); run(1500);
     at("Inicio", "Visual (HOME)"); snap("tocando");
 
-    /* motores: cada pista, cada motor, EDIT con sus dos vueltas y el PRESET */
+    /* engines: each track, each engine, EDIT with its two pages and the PRESET */
     for (unsigned t = 0; t < 5; t++) {
         track(t);
         unsigned m0 = B.s.model[t];
@@ -171,14 +171,14 @@ int main(int argc, char **argv)
         }
     }
     btn(FB_HOME, 1); tap(FB_EDIT); btn(FB_HOME, 0); ov("Botones y combinaciones", "HOME + EDIT", "sonido al azar"); calm();
-    /* páginas: en el bombo y en un sinte */
+    /* pages: on the kick and on a synth */
     track(0);
     page(PG_ENV, "Páginas", ""); page(PG_FX, "Páginas", ""); page(PG_SCL, "Páginas", " · tambor"); page(PG_LFO, "Páginas", "");
     page(PG_GLO, "Páginas", "");
     track(4);
     page(PG_SCL, "Páginas", " · sinte"); page(PG_ARP, "Páginas", "");
     track(0); tap(FB_ARP); ov("Avisos", "ARP en un tambor", "aviso"); calm(); tap(FB_HOME); run(300);
-    /* SEQ y PASO */
+    /* SEQ and STEP */
     tap(FB_SEQ); run(300); for (unsigned i = 0; i < 16; i += 4) step(i);
     at("Secuenciador", "SEQ: pasos"); run(300); snap("las blancas son pasos");
     tap(FB_SEQ); run(1500); at("Secuenciador", "PASO"); snap("sin paso sostenido");
@@ -190,7 +190,7 @@ int main(int argc, char **argv)
     black(8, 1); run(100); ov("Secuenciador", "MUTE", "sosteniendo"); black(8, 0); run(1500);
     black(9, 1); run(100); ov("Secuenciador", "COPIAR sin nada", "sosteniendo"); black(9, 0); run(1500);
     tap(FB_SEQ); run(300); tap(FB_HOME); run(1500);
-    /* FX de las 16 teclas */
+    /* FX of the 16 keys */
     btn(FB_FX, 1);
     for (unsigned i = 0; i < 16; i++) {
         if (!(B.down >> FB_FX & 1u)) btn(FB_FX, 1);
@@ -225,7 +225,7 @@ int main(int argc, char **argv)
     tap(FB_SAVE); ov("Ranuras (guardar)", "SAVE parado", "autoguardado"); run(1500); tap(FB_SAVE); run(1500);
     tap(FB_SAVE); run(1500); step(7); ov("Ranuras (guardar)", "Proyecto nuevo", "ranura vacía: pregunta"); step(7); ov("Ranuras (guardar)", "Proyecto nuevo", "otra vez: de cero"); run(2500);
     tap(FB_HOME); run(1500);
-    /* botones sostenidos y combinaciones */
+    /* held buttons and combinations */
     btn(FB_REC, 1); run(1100); ov("Botones y combinaciones", "Mantener REC", "1 segundo"); btn(FB_REC, 0); calm();
     unsigned lp[7] = {FB_EDIT, FB_SCL, FB_ENV, FB_FX, FB_LFO, FB_GLO, FB_ARP};
     const char *ln[7] = {"Mantener EDIT", "Mantener SCL", "Mantener ENV", "Mantener FX", "Mantener LFO", "Mantener GLO", "Mantener ARP"};
@@ -235,7 +235,7 @@ int main(int argc, char **argv)
     btn(FB_HOME, 1); tap(FB_OCTDN); ov("Botones y combinaciones", "HOME + OCT−", "deshacer"); tap(FB_OCTUP); ov("Botones y combinaciones", "HOME + OCT+", "rehacer"); btn(FB_HOME, 0); calm();
     btn(FB_HOME, 1); tap(FB_SCL); ov("Botones y combinaciones", "HOME + SCL", "ritmo al azar"); btn(FB_HOME, 0); calm();
     tap(FB_OCTDN); ov("Botones y combinaciones", "OCT− / OCT+", "octava"); tap(FB_OCTUP); calm();
-    /* parado: reposo y batería */
+    /* stopped: idle and battery */
     tap(FB_HOME); run(300); track(0); tap(FB_EDIT); run(3000); at("Inicio", "Franja de ubicación"); snap("en EDIT");
     tap(FB_HOME); run(300);
     at("Arranque y reposo", "Reposo"); run(6000); snap("parado sin tocar"); run(2100); snap("otro golpe");

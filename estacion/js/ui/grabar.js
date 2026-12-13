@@ -1,6 +1,6 @@
-// Grabar: el visual a 1080×1080 con el audio USB del FM-1 («FNTSMG-1», antes «Felucca»; estéreo 44.1 kHz) en un solo video. El audio se
-// pide sin cancelación de eco, sin supresión de ruido y sin control de ganancia: así llega igual que sale del aparato.
-// MP4 si el navegador lo graba, si no WebM. El modo escenario es el visual a pantalla completa con el botón de grabar.
+// Record: the visual at 1080×1080 with the FM-1's USB audio ("FNTSMG-1", formerly "Felucca"; stereo 44.1 kHz) in a single video. The audio is
+// requested without echo cancellation, noise suppression or gain control: so it arrives just as it leaves the device.
+// MP4 if the browser records it, otherwise WebM. Stage mode is the visual full screen with the record button.
 import { h, icono, aviso, bajarArchivo, preguntar } from './util.js';
 import { t } from '../i18n.js';
 import { E, on, emit } from '../estado.js';
@@ -23,7 +23,7 @@ export function montar(el) {
   return () => { offs.forEach(f => f()); cancelAnimationFrame(medT); };
 }
 
-/* Chrome solo da los nombres de las entradas cuando ya hay permiso de micrófono: si ya lo hay, se busca sola (FNTSMG-1 o Felucca) */
+/* Chrome only gives the inputs' names once there's microphone permission: if there already is, it searches on its own (FNTSMG-1 or Felucca) */
 async function arrancarAudio() {
   if (stream || elegida === 'nada' || !navigator.mediaDevices?.enumerateDevices) return;
   let ok = false;
@@ -31,7 +31,7 @@ async function arrancarAudio() {
   if (ok) buscarFm(false);
 }
 const RAZON = { NotAllowedError: 'rec.sinPermiso', SecurityError: 'rec.sinPermiso', NotReadableError: 'rec.ocupada', AbortError: 'rec.ocupada', NotFoundError: 'rec.noFm', OverconstrainedError: 'rec.noFm' };
-/* pide permiso (con cualquier entrada), lista las entradas y abre la del FM-1 */
+/* asks permission (with any input), lists the inputs and opens the FM-1's */
 async function buscarFm(pedir = true) {
   if (!navigator.mediaDevices?.getUserMedia) { audioMal = 'rec.sinMedios'; dibujar(); return; }
   buscando = true; audioMal = null; dibujar();
@@ -80,7 +80,7 @@ export function empezar() {
     G.tomas.unshift({ blob, url: URL.createObjectURL(blob), nombre: `fntsmg-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`, dur: (performance.now() - G.t0) / 1000, audio: !!stream });
     clearInterval(G.fondo); G.quitar?.(); G.lienzo = null; G.rec = null; emit('grabando');
   };
-  /* con la pestaña escondida el navegador frena requestAnimationFrame: el cuadro se sigue dibujando con un reloj */
+  /* with the tab hidden the browser throttles requestAnimationFrame: the frame keeps being drawn with a clock */
   G.fondo = setInterval(() => { if (document.hidden) forzarCuadro(performance.now()); }, 33);
   G.rec.start(1000); G.t0 = performance.now(); emit('grabando');
 }
@@ -124,7 +124,7 @@ function dibujar() {
           h('div.paletas', { role: 'group' }, ...Object.keys(PALETAS).map(p => h('button', { title: p, 'aria-label': p, 'aria-pressed': p === palAct, style: { background: `rgb(${PALETAS[p][1]})` }, onclick: () => { paleta(p); pref('paleta', p); dibujar(); } })))),
         h('p.muted.chico', {}, f ? t('rec.formato', { f: f.startsWith('video/mp4') ? 'MP4' : 'WebM' }) : t('rec.sinGrabador')),
         !E.tr ? h('p.muted.chico', {}, t('rec.sinAparato')) : null)),
-    h('section.panel', {}, h('h3', {}, t('rec.liveTitulo')), h('p.muted.chico', {}, t('rec.liveTxt')),   /* la plantilla de Live, siempre a la mano */
+    h('section.panel', {}, h('h3', {}, t('rec.liveTitulo')), h('p.muted.chico', {}, t('rec.liveTxt')),   /* the Live template, always at hand */
       h('ol.pasos-live', {}, ...[1, 2, 3, 4].map(k => h('li.chico', {}, t('rec.live' + k)))),
       h('div', {}, h('a.btn.g.mini', { href: '/fm1/descargas/FNTSMG-1.als', download: 'FNTSMG-1.als' }, icono('bajar'), t('rec.liveBajar')))),
     ...(G.tomas.length ? [h('section.panel', {}, h('h3', {}, t('rec.tomas')), h('div.lista', {}, ...G.tomas.map(x => h('div', {},
@@ -133,7 +133,7 @@ function dibujar() {
       h('button.btn.mini', { onclick: () => bajarArchivo(x.nombre, x.blob) }, icono('bajar'), t('rec.bajar'))))))] : []));
 }
 
-/* ---- escenario: el visual a pantalla completa ---- */
+/* ---- stage: the visual full screen ---- */
 export function escenario() {
   const c = h('canvas', { width: 1080, height: 1080 }), quitar = mostrarEn(c);
   const btn = h('button.btn.rec', {}), reloj = h('span.reloj', { style: { color: '#F2EEE4' } });

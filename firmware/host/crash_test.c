@@ -1,7 +1,7 @@
-/* Busca el crash del issue #3 (FELUCCA CRASH en reposo, 0.10.1): la caja con la memoria del visual del FM-1 (exacta,
- * 1 cuadro de historia, como fgbox.c), horas simuladas en reposo y con botones, teclas y perillas al azar.
- * Con ASan/UBSan (pruebas.sh crash_test): cualquier lectura o escritura fuera de su lugar para la prueba.
- *   ./out/crash_test [semilla] [minutos] */
+/* Looks for the crash of issue #3 (FELUCCA CRASH at idle, 0.10.1): the box with the FM-1's visual memory (exact,
+ * 1 history frame, like fgbox.c), simulated hours at idle and with random buttons, keys and knobs.
+ * With ASan/UBSan (pruebas.sh crash_test): any read or write out of place stops the test.
+ *   ./out/crash_test [seed] [minutes] */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,9 +38,9 @@ int main(int argc, char **argv)
 {
     uint32_t seed = argc > 1 ? (uint32_t)strtoul(argv[1], 0, 0) : 1u, mins = argc > 2 ? (uint32_t)strtoul(argv[2], 0, 0) : 20u;
     rng = seed * 2654435761u | 1u;
-    size_t vn = 28800u + 8640u + 1u * 7200u + 64u;                /* = fgx_vis de fgbox.c (FGX_VIS_HIST 1) */
+    size_t vn = 28800u + 8640u + 1u * 7200u + 64u;                /* = fgx_vis of fgbox.c (FGX_VIS_HIST 1) */
     uint8_t *vmem = malloc(vn);
-    px = malloc(240u * 16u * sizeof *px);                          /* (exacto: ASan ve un pixel de más) */
+    px = malloc(240u * 16u * sizeof *px);                          /* (exact: ASan sees one extra pixel) */
     B.store_write = s_write; B.store_read = s_read; B.store_has = s_has;
     fg_box_init(&B, vmem, 240, 240, 1, seed);
     fg_box_boot(&B);

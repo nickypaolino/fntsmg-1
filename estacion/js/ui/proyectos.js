@@ -1,6 +1,6 @@
-// Proyectos: las 16 ranuras del aparato y el autoguardado; abrir una, guardar lo que suena en otra, bajarla o subirla
-// como archivo. El respaldo completo (banco, ranuras y samples) se guarda en esta computadora y se puede bajar como
-// archivo .fntsmg; devolverlo escribe todo de regreso (por ejemplo, después de reinstalar el firmware).
+// Projects: the device's 16 slots and the autosave; open one, save what's playing into another, download it or upload it
+// as a file. The full backup (bank, slots and samples) is stored on this computer and can be downloaded as a
+// .fntsmg file; giving it back writes everything back (for example, after reinstalling the firmware).
 import { h, icono, aviso, explicar, preguntar, bajarArchivo, kb } from './util.js';
 import { t, fecha, cuenta } from '../i18n.js';
 import { E, on, conProtocolo, asegurarParado, releer, OBJ } from '../estado.js';
@@ -27,7 +27,7 @@ async function leerRespaldos() {
   dibujar();
 }
 
-/* un trabajo largo con su barra; uno a la vez */
+/* a long job with its bar; one at a time */
 async function trabajo(texto, fn) {
   if (tarea) return;
   tarea = { texto, p: 0 }; dibujar();

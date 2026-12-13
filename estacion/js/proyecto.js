@@ -1,22 +1,22 @@
-// El proyecto del FNTSMG-1 en la Estación (PROTOCOLO.md §6): la canción se guarda tal cual, como los bytes de
-// fbx_song_t (así lo que la app no entiende viaja intacto) y los patrones como objetos de pasos. pack() y unpack()
-// son el formato de una ranura sin su cabecera. Entiende la v7 (0.9), la v8 y la v9 (0.10); escribe la misma que leyó.
-// En la v8 y la v9 el sonido es de cada patrón: la canción trae el del patrón que suena y los 16 van al final (§6.5).
-// Adentro la canción siempre tiene el acomodo de la v9 (16 motores por pista); la v7 y la v8 se convierten al leer y
-// al escribir, así el resto de la app usa una sola tabla.
+// BobOS's project in the Station (PROTOCOLO.md §6): the song is kept as is, as the bytes of
+// fbx_song_t (so what the app doesn't understand travels intact) and the patterns as step objects. pack() and unpack()
+// are a slot's format without its header. It understands v7 (0.9), v8 and v9 (0.10); it writes the same one it read.
+// In v8 and v9 the sound belongs to each pattern: the song brings the one of the pattern that's playing and all 16 go at the end (§6.5).
+// Inside, the song always has the v9 layout (16 engines per track); v7 and v8 are converted on read and
+// on write, so the rest of the app uses a single table.
 
 export const NP = 16, NT = 8, NS = 32, NM = 16, NONE = 255;
 export const SONG = 6724, SONG_V8 = 6084, SONG_V7 = 6052, KIT = 273;
-const HAND = 1390, HAND_END = 5486;            /* v9: viajan 0..1389 y 5486..6723 */
-const NM8 = 11, HAND8 = 1070, HAND_END8 = 5166; /* v7 y v8: 11 motores por pista */
+const HAND = 1390, HAND_END = 5486;            /* v9: 0..1389 and 5486..6723 travel */
+const NM8 = 11, HAND8 = 1070, HAND_END8 = 5166; /* v7 and v8: 11 engines per track */
 
-/* dónde vive cada campo de la canción (bytes desde el inicio de fbx_song_t, v9) */
+/* where each song field lives (bytes from the start of fbx_song_t, v9) */
 export const F = {
   model: 0, p: 8, mix: 1032, fx: 1064, lfo: 1072, azar: 1104, bpm: 1112, swing: 1113, scale: 1114, muteq: 1115, cur: 1116, transp: 1117,
   eu: 1118, has_hand: 1374, hand: HAND, edited: HAND_END, has_edited: 6510, crow: 6526, crep: 6542, chain_on: 6558, reloj: 6559,
   mclk_out: 6560, mnotes: 6561, mix2: 6562, scl2: 6594, lfo2: 6626, arp: 6658, arp_on: 6690, arp2: 6691,
 };
-/* de la canción v7/v8 (p y edited de [8][11][8]) a la de adentro, y de regreso */
+/* from the v7/v8 song (p and edited of [8][11][8]) to the inner one, and back */
 function aV9(v, n) {
   const s = new Uint8Array(SONG);
   s.set(v.subarray(0, 8), 0);
@@ -53,10 +53,10 @@ const soloGolpe = s => s.v && !s.c && s.p === 100 && s.r === 1 && !s.u && s.lk.e
 
 export function proyectoVacio() {
   const s = new Uint8Array(SONG);
-  /* los mismos valores con los que arranca el aparato (fg_box_init) en lo que importa para leerlo */
+  /* the same values the device starts with (fg_box_init) in what matters for reading it */
   for (let t = 0; t < NT; t++) {
     s[off.mix(t, 0)] = 100; s[off.mix(t, 1)] = 64; s[off.mix2(t, 0)] = 64; s[off.scl2(t, 1)] = 64;
-    for (let m = 0; m < NM; m++) for (let i = 0; i < 8; i++) s[off.p(t, m, i)] = 64;   /* la 8.ª es NIVEL: 64 = tal cual */
+    for (let m = 0; m < NM; m++) for (let i = 0; i < 8; i++) s[off.p(t, m, i)] = 64;   /* the 8th is LEVEL: 64 = as is */
   }
   [4, 50, 70, 70, 60, 64, 0, 30].forEach((v, i) => s[F.fx + i] = v);
   s[F.bpm] = 124; s[F.swing] = 0;
@@ -66,7 +66,7 @@ export function proyectoVacio() {
   return { ver: 9, song: s, pats: Array.from({ length: NP }, () => Array.from({ length: NT }, pistaVacia)), upre: new Uint8Array(0), kits: Array.from({ length: NP }, () => k.slice()), kitOwn: 0 };
 }
 
-/* ---- un registro de paso (§6.3), desde las banderas ---- */
+/* ---- a step record (§6.3), from the flags ---- */
 export function registro(s) {
   const o = [];
   let fl = 0;
@@ -95,7 +95,7 @@ export function leerRegistro(b, i) {
   return [s, i];
 }
 
-/* ---- una pista (§6.3) ---- */
+/* ---- a track (§6.3) ---- */
 export function packPista(tr) {
   const o = [tr.len, tr.spd];
   let g = 0, a = 0;
@@ -118,7 +118,7 @@ export function unpackPista(b, i) {
   return [tr, i + 1];
 }
 
-/* ---- el sonido de un patrón (fbx_kit_t, 273 bytes, §6.5): de la canción y de regreso (kit_take / kit_put) ---- */
+/* ---- a pattern's sound (fbx_kit_t, 273 bytes, §6.5): from the song and back (kit_take / kit_put) ---- */
 export function kitTomar(s) {
   const k = new Uint8Array(KIT);
   k.set(s.subarray(F.model, F.model + 8), 0);
@@ -135,7 +135,7 @@ export function kitPoner(s, k) {
   s.set(k.subarray(168, 200), F.lfo2); s.set(k.subarray(200, 232), F.scl2); s.set(k.subarray(232, 240), F.azar);
   s.set(k.subarray(240, 256), off.arp(4, 0)); s.set(k.subarray(256, 272), off.arp2(4, 0)); s[F.arp_on] = k[272];
 }
-/* un registro: 0 igual al anterior, 1 mapa de 35 bytes + lo que cambia, 2 entero (la misma regla que kit_enc) */
+/* a record: 0 same as the previous, 1 map of 35 bytes + what changes, 2 whole (the same rule as kit_enc) */
 function kitCodificar(ref, k, o) {
   const nb = Math.ceil(KIT / 8); let nd = 0;
   for (let i = 0; i < KIT; i++) nd += ref[i] !== k[i];
@@ -153,7 +153,7 @@ function kitLeer(ref, b, i) {
   return [k, i];
 }
 
-/* ---- el proyecto entero (§6) ---- */
+/* ---- the whole project (§6) ---- */
 export function pack(pr) {
   const ver = pr.ver >= 9 ? 9 : pr.ver >= 8 ? 8 : 7, v8 = ver >= 8, s = pr.song;
   const n = ver === 9 ? SONG : ver === 8 ? SONG_V8 : SONG_V7, o = [0x46, 0x47, 0x42, 0x31, ver, NP, n & 255, n >> 8];
@@ -164,7 +164,7 @@ export function pack(pr) {
   o.push(pr.upre.length / 21, ...pr.upre);
   for (let p = 0; p < NP; p++) for (let t = 0; t < NT; t++) o.push(...packPista(pr.pats[p][t]));
   if (v8) {
-    /* lo que se edita es del patrón que suena: su sonido es el de la canción */
+    /* what's edited belongs to the pattern that's playing: its sound is the song's */
     const cur = s[F.cur] % NP; pr.kits[cur] = kitTomar(s);
     o.push(pr.kitOwn & 255, pr.kitOwn >> 8);
     let ref = kitTomar(s);
@@ -185,7 +185,7 @@ export function unpack(b) {
     pr.song.set(b.subarray(i, i + h0), 0); i += h0;
     pr.song.set(b.subarray(i, i + sz - h1), h1); i += sz - h1;
   } else {
-    /* lo de proyectoVacio queda en los motores 11..15, que una canción vieja no trae */
+    /* what's in proyectoVacio stays in engines 11..15, which an old song doesn't bring */
     const v = deV9(pr.song, sz);
     v.set(b.subarray(i, i + h0), 0); i += h0;
     v.set(b.subarray(i, i + sz - h1), h1); i += sz - h1;
@@ -202,12 +202,12 @@ export function unpack(b) {
     pr.kitOwn = b[i] | b[i + 1] << 8; i += 2;
     let ref = kitTomar(s);
     for (let p = 0; p < NP; p++) { const [k, j] = kitLeer(ref, b, i); pr.kits[p] = k; ref = k; i = j; }
-    if (i < b.length) pr.resto = b.slice(i);   /* 0.10: A5, la ranura y si tenía cambios; no se usa aquí, pero vuelve tal cual */
+    if (i < b.length) pr.resto = b.slice(i);   /* 0.10: A5, the slot and whether it had changes; it isn't used here, but it comes back as is */
   } else { const k = kitTomar(s); pr.kits = pr.kits.map(() => k.slice()); }
   return pr;
 }
 export const sonidoPorPatron = pr => pr.ver >= 8;
-/* la versión de un proyecto en bytes, sin abrirlo (las ranuras viejas llegan en v6) */
+/* a project's version in bytes, without opening it (old slots arrive as v6) */
 export const versionDe = b => b.length >= 8 && b[0] === 0x46 && b[1] === 0x47 ? b[4] : 0;
 export const clonar = pr => unpack(pack(pr));
 export const pistasUsadas = pr => pr.pats.map(pt => pt.some(tr => tr.st.some(pasoTieneAlgo)));

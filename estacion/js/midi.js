@@ -1,10 +1,10 @@
-// Cómo llegan los bytes al FM-1. Una sola forma para todos (conectar, enviar, onMensaje, onEstado) y tres caminos:
-//   WebMIDI  Chrome y Edge en computadora, Chrome en Android.
-//   puente   la app nativa de iPad (Capacitor + un plugin de CoreMIDI), porque Safari no tiene WebMIDI. El plugin
-//            se llama FntsmgMidi y da: conectar() -> {nombre}, enviar({datos: number[]}), desconectar(), y los
-//            eventos 'mensaje' {datos: number[]} (un SysEx completo, F0..F7) y 'estado' {conectado: boolean}.
-//   demo     un FM-1 inventado dentro de la página (aparato-demo.js), que contesta el mismo protocolo.
-// El resto de la app no sabe cuál está usando.
+// How the bytes reach the FM-1. One interface for all (connect, send, onMessage, onState) and three paths:
+//   WebMIDI  Chrome and Edge on a computer, Chrome on Android.
+//   bridge   the native iPad app (Capacitor + a CoreMIDI plugin), because Safari has no WebMIDI. The plugin
+//            is called FntsmgMidi and provides: connect() -> {name}, send({data: number[]}), disconnect(), and the
+//            events 'message' {data: number[]} (a complete SysEx, F0..F7) and 'state' {connected: boolean}.
+//   demo     an invented FM-1 inside the page (aparato-demo.js), which answers the same protocol.
+// The rest of the app doesn't know which one is in use.
 
 const PUERTO = /felucca|fntsmg|bobos|fm-?1|m-?vave/i;
 
@@ -17,7 +17,7 @@ export function detectar() {
   return { webmidi, puente, ios, navegador, android: /Android/.test(ua), seguro: globalThis.isSecureContext !== false };
 }
 
-/* la razón por la que no se puede conectar, para explicarla en palabras (null: sí se puede) */
+/* the reason it can't connect, to explain it in words (null: it can) */
 export function sinMidi(d = detectar()) {
   if (d.puente || d.webmidi) return d.seguro ? null : 'inseguro';
   if (d.ios) return 'ios';
@@ -48,7 +48,7 @@ export class TransporteWebMIDI {
     return ahora;
   }
   enviar(b) { if (!this.out) throw Object.assign(new Error('NO_APARATO'), { codigo: 'NO_APARATO' }); this.out.send(b); }
-  /* la página del espejo de 0.8.x pide el visual con CC 119 en el canal 16 */
+  /* the 0.8.x mirror page asks for the visual with CC 119 on channel 16 */
   cc(ch, n, v) { try { this.out?.send([0xB0 | (ch - 1), n, v]); } catch (e) {} }
   desconectar() { if (this.in) this.in.onmidimessage = null; if (this.acc) this.acc.onstatechange = null; this.in = this.out = null; }
 }
@@ -70,7 +70,7 @@ export class TransportePuente {
 export class TransporteDemo {
   constructor(aparato) { this.tipo = 'demo'; this.nombre = 'BobOS (demostración)'; this.a = aparato; this.onMensaje = () => {}; this.onEstado = () => {}; }
   async conectar() { this.a.salida = d => this.onMensaje(d); }
-  /* como el USB: la respuesta llega después, nunca en la misma vuelta */
+  /* like USB: the reply arrives later, never in the same turn */
   enviar(b) { const c = Uint8Array.from(b); setTimeout(() => this.a.recibir(c), 2); }
   cc() {}
   desconectar() { this.a.salida = null; }

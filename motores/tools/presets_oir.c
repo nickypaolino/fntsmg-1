@@ -1,9 +1,9 @@
-/* Escucha los presets en la Mac: lee de stdin una línea por preset ("K|S|M|P|Y modelo p0..p7"), toca un golpe (percusión)
- * o una nota sostenida 1 s (sintes; con "3" al final, tres notas como acorde) y escribe por preset:
- *   pico_db rms_db (de sus 50 ms más fuertes) largo_ms (hasta −50 dB del pico) brillo_hz lk_db (sonoridad con
- *   ponderación K, como LUFS: los 400 ms más fuertes; compara motores distintos sin que gane el transitorio)
- * Con un directorio de argumento guarda además NNN.wav (mono 44.1 kHz).
- * Lo usa motores/tools/presets.py para nivelar el NIVEL y avisar de presets mudos, que truenan o repetidos.
+/* Listens to the presets on the Mac: reads one line per preset from stdin ("K|S|M|P|Y model p0..p7"), plays a hit (percussion)
+ * or a note held for 1 s (synths; with "3" at the end, three notes as a chord) and writes per preset:
+ *   peak_db rms_db (of its loudest 50 ms) length_ms (down to −50 dB from the peak) brightness_hz lk_db (loudness with
+ *   K-weighting, like LUFS: the loudest 400 ms; compares different engines without the transient winning)
+ * With a directory argument it also saves NNN.wav (mono 44.1 kHz).
+ * Used by motores/tools/presets.py to level the LEVEL and flag presets that are silent, clip or are duplicates.
  *   cc -O2 -Isrc -o /tmp/presets_oir tools/presets_oir.c src/fg_{kick,snare,metal,perc,synth,smp,samples,tables}.c -lm */
 #include <stdio.h>
 #include <string.h>
@@ -17,9 +17,9 @@
 
 #define SR 44100
 #define LEN (SR * 3)
-static int32_t buf[LEN + FG_BLOCK];   /* (+ un bloque: el último bloque se pasa de LEN, y antes pisaba la TABLA de fg_cand.c) */
+static int32_t buf[LEN + FG_BLOCK];   /* (+ one block: the last block goes over LEN, and it used to overwrite the TABLE in fg_cand.c) */
 static fg_kick_t K; static fg_snare_t SN; static fg_metal_t MT; static fg_perc_t PC; static fg_synth_t SY; static fgy_eco_t E;
-static fg_cand_t CA;   /* C y Z: los motores nuevos (fg_cand.c), de percusión y de sinte */
+static fg_cand_t CA;   /* C and Z: the new engines (fg_cand.c), percussion and synth */
 
 static void wav(const char *fn, int n)
 {
@@ -63,17 +63,17 @@ int main(int argc, char **argv)
             if (synth) fg_synth_render(&SY, o, FG_BLOCK);
             if (kind == 'C' || cs) fg_cand_render(&CA, o, FG_BLOCK);
         }
-        double pk = 0, best = 0, cross = 0; int W = SR / 20, a0 = 0;            /* lo fuerte = los 50 ms más fuertes */
+        double pk = 0, best = 0, cross = 0; int W = SR / 20, a0 = 0;            /* loud = the loudest 50 ms */
         for (int i = 0; i < len; i++) { double a = fabs((double)buf[i]); if (a > pk) pk = a; }
         for (int s0 = 0; s0 + W <= len; s0 += W / 2) {
             double ss = 0; for (int i = s0; i < s0 + W; i++) ss += (double)buf[i] * buf[i];
             if (ss > best) { best = ss; a0 = s0; }
         }
         int a1 = a0 + W;
-        for (int i = a0 + 1; i < a1; i++) if ((buf[i - 1] < 0) != (buf[i] < 0)) cross++;   /* cruces por cero: idea del brillo */
-        int end = 0; double th = pk * 0.00316;                                                 /* −50 dB del pico */
+        for (int i = a0 + 1; i < a1; i++) if ((buf[i - 1] < 0) != (buf[i] < 0)) cross++;   /* zero crossings: an idea of the brightness */
+        int end = 0; double th = pk * 0.00316;                                                 /* −50 dB from the peak */
         for (int i = 0; i < len; i++) if (fabs((double)buf[i]) > th) end = i;
-        double lkw = -120;                                                                     /* ponderación K (BS.1770) */
+        double lkw = -120;                                                                     /* K-weighting (BS.1770) */
         {
             const double PI = 3.14159265358979, fs = SR;
             double K = tan(PI * 1681.974450955533 / fs), Q = 0.7071752369554196, Vh = pow(10, 3.999843853973347 / 20), Vb = pow(Vh, 0.4996667741545416);

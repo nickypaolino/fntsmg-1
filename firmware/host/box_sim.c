@@ -1,6 +1,6 @@
-/* Las pantallas de la 0.10 en la Mac (las mismas funciones de dibujo del FM-1): capturas PNG de cada vista y página.
- * pantalla (PPM 240×240) y el audio (WAV), y revisa el guardado (empacar -> abrir -> mismo proyecto).
- *   firmware/host/build.sh   (escribe firmware/host/out/) */
+/* The 0.10 screens on the Mac (the same drawing functions as the FM-1): PNG captures of each view and page,
+ * the screen (PPM 240×240) and the audio (WAV), and it checks saving (pack -> open -> same project).
+ *   firmware/host/build.sh   (writes firmware/host/out/) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +34,7 @@ static void wav_hdr(uint32_t n)
     fseek(wav, 0, SEEK_END);
 }
 
-/* avanza el tiempo: audio cada 128 muestras, interfaz cada ms, pantalla cada 33 ms */
+/* advances time: audio every 128 samples, interface every ms, screen every 33 ms */
 static void run(uint32_t ms)
 {
     static int32_t out[2 * FG_BLOCK];
@@ -59,7 +59,7 @@ static void shot(const char *name)
 {
     static uint16_t px[240 * 16];
     static uint8_t rgb[240 * 240 * 3];
-    memset(B.band_sum, 0, sizeof B.band_sum);            /* (todas las bandas: las que no cambiaron no se pintan) */
+    memset(B.band_sum, 0, sizeof B.band_sum);            /* (all the bands: the ones that didn't change aren't painted) */
     fg_box_frame(&B);
     for (unsigned y = 0; y < 240; y += 16) {
         fg_box_band(&B, y, px);
@@ -78,7 +78,7 @@ static void shot(const char *name)
     printf("%-14s botones %04x teclas %07x  página %d  sel %d  patrón %d\n", name, bt, ky, B.page, B.sel, B.s.cur);
 }
 
-/* blanca i (0..15) y negra i (0..10) -> tecla física */
+/* white key i (0..15) and black key i (0..10) -> physical key */
 static const uint8_t W2K[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 static const uint8_t B2K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 static void btn(unsigned id, int down) { fg_box_button(&B, id, down); run(20); }
@@ -111,7 +111,7 @@ int main(int argc, char **argv)
     white(4, 1); enc(FE_K1, 3); run(50); shot("paso-condicion"); white(4, 0); run(1500);
     tap(FB_SEQ); run(1500);
     tap(FB_HOME); run(100); tap(FB_HOME); run(100);
-    step(2); run(300); shot("patrones");                                /* (el 3 en la cola, parpadeando) */
+    step(2); run(300); shot("patrones");                                /* (the 3 in the queue, blinking) */
     run(4000); shot("patrones-2");
     tap(FB_HOME); run(1500);
     btn(FB_HOME, 1); tap(FB_SEQ); btn(FB_HOME, 0); run(100); shot("cadena");
@@ -138,7 +138,7 @@ int main(int argc, char **argv)
     btn(FB_REC, 1); step(0); run(100); shot("patrones-vaciar"); step(0); run(100); shot("patrones-vacio"); btn(FB_REC, 0); run(2500);
     tap(FB_HOME); run(100);
     tap(FB_GLO); tap(FB_GLO); tap(FB_GLO); run(100); shot("glo-pag3"); enc(FE_K1, 1); shot("glo-avisos"); enc(FE_K1, -1); run(3000);
-    /* mantener para inicializar: aviso con barra, hecho con cómo deshacer, y soltar antes cancela */
+    /* hold to initialize: notice with a bar, done with how to undo, and releasing early cancels */
     btn(FB_SCL, 1); run(800); shot("mantener-aviso"); run(900); shot("mantener-hecho"); btn(FB_SCL, 0); run(3000);
     btn(FB_ENV, 1); run(700); btn(FB_ENV, 0); shot("mantener-cancelado"); run(3000);
     tap(FB_EDIT); run(3000); shot("franja");

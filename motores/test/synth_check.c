@@ -1,6 +1,6 @@
-/* Revisión sin oídos de un motor de sinte: para cada perilla, render con 0 / 64 / 127 y cuánto cambia el espectro
- * (energía en 6 bandas), el pico y el RMS. Una perilla que no mueve nada sale con dif < 3 dB.
- *   cc -O2 -Isrc test/synth_check.c src/fg_synth.c src/fg_tables.c && ./a.out MODELO [wav] */
+/* Earless check of a synth engine: for each knob, a render at 0 / 64 / 127 and how much the spectrum changes
+ * (energy in 6 bands), the peak and the RMS. A knob that moves nothing comes out with diff < 3 dB.
+ *   cc -O2 -Isrc test/synth_check.c src/fg_synth.c src/fg_tables.c && ./a.out MODEL [wav] */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -16,13 +16,13 @@ static void render(unsigned m, const uint8_t *p)
     for (unsigned i = 0; i < 8; i++) fg_synth_param(&S, m, i, p[i]);
     int32_t out[FG_BLOCK];
     for (unsigned k = 0, at = 0; at < N; k++) {
-        if (k % 64 == 0) fg_synth_trig(&S, 100, 0, 0, 44118 / 4);   /* una nota cada 186 ms, de 250 ms */
+        if (k % 64 == 0) fg_synth_trig(&S, 100, 0, 0, 44118 / 4);   /* a note every 186 ms, 250 ms long */
         for (int i = 0; i < FG_BLOCK; i++) out[i] = 0;
         fg_synth_render(&S, out, FG_BLOCK);
         for (int i = 0; i < FG_BLOCK && at < N; i++) buf[at++] = out[i] / 32768.0f;
     }
 }
-/* energía por banda con filtros de un polo en cascada (barato y suficiente para comparar) */
+/* energy per band with cascaded one-pole filters (cheap and enough for comparing) */
 static void bands(double e[6])
 {
     static const double fc[6] = {80, 250, 800, 2500, 6000, 12000};

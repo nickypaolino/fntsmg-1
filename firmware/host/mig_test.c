@@ -1,6 +1,6 @@
-/* MUESTRA (0.8) -> SAMPLE (0.9): el mismo proyecto suena parecido. Se compila dos veces:
- *   con los motores de la 0.8 (-DVIEJO): arma un proyecto con MUESTRA en el bombo y la caja, con locks, lo toca y
- *   escribe out/v6.bin y el nivel de cada golpe; con los de la 0.9: abre out/v6.bin, lo toca y compara. */
+/* SAMPLE-old (0.8) -> SAMPLE (0.9): the same project sounds alike. Compiled twice:
+ *   with the 0.8 engines (-DVIEJO): builds a project with SAMPLE-old on the kick and snare, with locks, plays it and
+ *   writes out/v6.bin and each hit's level; with the 0.9 ones: opens out/v6.bin, plays it and compares. */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -18,7 +18,7 @@ static void play(void)
     static int32_t out[2 * FG_BLOCK];
     uint32_t now = 0; double acc = 0; long smp = 0;
     fg_box_button(&B, FB_PLAY, 1); fg_box_button(&B, FB_PLAY, 0);
-    long per = (long)(FG_SR * 60.0 / B.s.bpm / 4.0);            /* muestras por paso */
+    long per = (long)(FG_SR * 60.0 / B.s.bpm / 4.0);            /* samples per step */
     double sq[2][16] = {{0}};
     long cnt[2][16] = {{0}};
     for (; now < 2000; now++) {
@@ -48,7 +48,7 @@ int main(void)
     for (int t = 0; t < 8; t++) for (int i = 0; i < 32; i++) B.Q.pat[0].tr[t].st[i].v = 0;
     for (int i = 0; i < 16; i += 4) B.Q.pat[0].tr[0].st[i].v = 1;
     B.Q.pat[0].tr[1].st[4].v = 1; B.Q.pat[0].tr[1].st[12].v = 1;
-    B.Q.pat[0].tr[0].st[8].lk[0] = 50; B.Q.pat[0].tr[0].st[8].lk[2] = 60;    /* TONO y CAÍDA */
+    B.Q.pat[0].tr[0].st[8].lk[0] = 50; B.Q.pat[0].tr[0].st[8].lk[2] = 60;    /* PITCH and DECAY */
     B.Q.pat[0].tr[1].st[12].lk[3] = 60;                                       /* FILTRO */
     B.Q.pat[0].tr[0].len = 16; B.Q.pat[0].tr[1].len = 16;
     uint32_t n = fg_box_pack(&B, BUF, sizeof BUF);

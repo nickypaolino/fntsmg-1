@@ -1,6 +1,6 @@
-// ADPCM IMA por bloques de 64 muestras, el mismo formato de firmware/tools/gen_samples.py y motores/src/fg_smp.c:
-// cada bloque son 36 bytes, 4 de cabecera (la muestra anterior en 16 bits con signo, el índice del paso y un relleno)
-// y 32 de nibbles (el primero en los 4 bits bajos). La cabecera deja empezar o tocar al revés desde cualquier bloque.
+// IMA ADPCM in blocks of 64 samples, the same format as firmware/tools/gen_samples.py and motores/src/fg_smp.c:
+// each block is 36 bytes, 4 of header (the previous sample as signed 16 bits, the step index and a pad)
+// and 32 of nibbles (the first in the low 4 bits). The header lets playback start or run backwards from any block.
 
 const STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130,
   143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282,
@@ -10,7 +10,7 @@ const IDX = [-1, -1, -1, -1, 2, 4, 6, 8];
 export const BLK = 64, BLK_BYTES = 36;
 export const bytesPara = muestras => Math.ceil(muestras / BLK) * BLK_BYTES;
 
-/* x: Int16Array (o números en rango int16) -> Uint8Array */
+/* x: Int16Array (or numbers in int16 range) -> Uint8Array */
 export function codificar(x) {
   const nb = Math.ceil(x.length / BLK), out = new Uint8Array(nb * BLK_BYTES);
   let prev = 0, idx = 0, o = 0;
@@ -37,7 +37,7 @@ export function codificar(x) {
   return out;
 }
 
-/* para oír y dibujar lo que va a sonar en el aparato */
+/* to hear and draw what will sound on the device */
 export function decodificar(a, n = (a.length / BLK_BYTES) * BLK) {
   const y = new Int16Array(n);
   let pred = 0, idx = 0;

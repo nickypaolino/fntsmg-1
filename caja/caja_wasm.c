@@ -1,6 +1,6 @@
-/* La caja en el navegador: el firmware del FM-1 tal cual (fg_box), corriendo en un AudioWorklet.
- * Cada bloque de audio avanza el reloj de la interfaz; la pantalla sale por bandas de 240×16 (RGB565)
- * y solo las que cambiaron. Las ranuras viven en memoria; la página las guarda en el navegador.
+/* The box in the browser: the FM-1's firmware as is (fg_box), running in an AudioWorklet.
+ * Each audio block advances the interface clock; the screen comes out in 240×16 bands (RGB565)
+ * and only the ones that changed. The slots live in memory; the page saves them in the browser.
  *   caja/build.sh  ->  caja/fntsmg1.wasm */
 #include <string.h>
 #include "fg_box.h"
@@ -36,12 +36,12 @@ static int s_read(unsigned s, void *d, uint32_t cap, uint32_t *n)
 }
 static int s_has(unsigned s) { return s < NSLOT && SLOTN[s] != 0; }
 
-/* antes de cj_boot: la página copia lo guardado en cj_slot(i) y avisa el largo */
+/* before cj_boot: the page copies what was saved into cj_slot(i) and gives the length */
 uint8_t *cj_slot(unsigned s) { return s < NSLOT ? SLOT[s] : 0; }
 uint32_t cj_slot_len(unsigned s) { return s < NSLOT ? SLOTN[s] : 0; }
 void cj_set_slot_len(unsigned s, uint32_t n) { if (s < NSLOT && n <= SLOT_CAP) SLOTN[s] = n; }
 unsigned cj_nslots(void) { return NSLOT; }
-/* qué ranuras escribió el aparato desde la última vez (y se borra) */
+/* which slots the device wrote since last time (and it's cleared) */
 uint32_t cj_dirty(void) { uint32_t d = dirty; dirty = 0; return d; }
 
 void cj_init(uint32_t seed)
@@ -54,7 +54,7 @@ void cj_boot(void) { fg_box_boot(&B); }
 float *cj_left(void) { return L; }
 float *cj_right(void) { return R; }
 
-/* un bloque de 128: interfaz al día (1 ms a la vez, como el loop del FM-1) y audio */
+/* a block of 128: interface up to date (1 ms at a time, like the FM-1's loop) and audio */
 void cj_block(void)
 {
     ms_acc += FG_BLOCK * 1000u;
@@ -74,7 +74,7 @@ void cj_button(unsigned id, int down) { fg_box_button(&B, id, down); }
 void cj_key(unsigned k, int down) { fg_box_key(&B, k, down); }
 void cj_enc(unsigned role, int steps) { fg_box_enc(&B, role, steps); }
 
-/* la pantalla: cj_frame una vez por cuadro y luego cj_band(y) por banda (1 = cambió y quedó en cj_px) */
+/* the screen: cj_frame once per frame and then cj_band(y) per band (1 = it changed and is in cj_px) */
 void cj_frame(void) { fg_box_frame(&B); }
 void cj_repaint(void) { memset(B.band_sum, 0, sizeof B.band_sum); }
 int cj_band(unsigned y0) { return fg_box_band(&B, y0, BAND); }

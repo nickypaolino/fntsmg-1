@@ -1,10 +1,10 @@
-// Laboratorio: corre los motores en C (WASM), la mezcladora y un secuenciador de 16 pasos con exactitud
-// de muestra. 8 pistas: 0 bombo, 1 caja, 2 metal, 3 perc, 4..7 sintes.
-// Locks por paso: 0..7 parámetros del motor, 8..11 mezcla (volumen, paneo, delay, reverb).
+// Lab: runs the engines in C (WASM), the mixer and a 16-step sequencer with sample
+// accuracy. 8 tracks: 0 kick, 1 snare, 2 metal, 3 perc, 4..7 synths.
+// Locks per step: 0..7 engine parameters, 8..11 mix (volume, pan, delay, reverb).
 const NOOP = new Proxy({}, { get: () => () => 0 });
 const IMPORTS = new Proxy({}, { get: () => NOOP });
 const T = 8, MIXN = 4;
-// locks relativos: la NOTA del paso se mueve con la NOTA de la pista; CORTE de chops recorre las rebanadas
+// relative locks: the step's NOTE moves with the track's NOTE; chops' CUTOFF walks through the slices
 function relNote(base, lk) { const sb = Math.floor(base * 61 / 128), s = Math.max(0, Math.min(60, sb + lk - 64)); return Math.min(127, Math.ceil(s * 128 / 61)); }
 function relTrans(base, lk) { const sb = Math.floor(base * 49 / 128) - 24, s = Math.max(-24, Math.min(24, sb + lk - 64)); return Math.min(127, Math.ceil((s + 24) * 128 / 49)); }
 function relSlice(base, lk) { const sb = Math.floor(base * 16 / 128), s = ((sb + lk - 64) % 16 + 16) % 16; return s * 8 + 4; }
@@ -81,7 +81,7 @@ class Lab extends AudioWorkletProcessor {
   }
   tempo() { if (this.ex) this.ex.lab_tempo(Math.round(this.base())); }
   timeOf(j) { let t = this.nextAt; for (let q = 0; q < j; q++) t += this.dur(this.k + q); return t; }
-  // el paso que suena: normal, en reversa o repitiendo los últimos pasos
+  // the step that sounds: normal, reversed or repeating the last steps
   stepIndex() {
     const rep = this.seq.rep8 ? 2 : this.seq.rep4 ? 4 : 0;
     if (rep && this.repK >= 0) { const s = ((this.repA - rep + (this.repK % rep)) % 16 + 16) % 16; this.repK++; return s; }
@@ -120,7 +120,7 @@ class Lab extends AudioWorkletProcessor {
     this.tr.forEach((tr, t) => {
       const a = tr.auto[s]; if (a) for (const i in a) this.ex.lab_param(t, tr.model, +i, a[i]);
       const lk = tr.locks[s] || {};
-      // locks de mezcla: valen este paso; si no hay, la pista regresa a su mezcla
+      // mix locks: they apply for this step; if there are none, the track returns to its mix
       for (let i = 0; i < MIXN; i++) {
         const v = lk[8 + i];
         if (v != null) { this.ex.lab_mix(t, i, v); tr.mixLocked |= 1 << i; }
@@ -141,7 +141,7 @@ class Lab extends AudioWorkletProcessor {
     const ev = [], end = this.clock + n;
     if (this.playing) {
       if (this.nextAt < end) ev.push({ at: this.nextAt, kind: 'step' });
-      this.tr.forEach((tr, t) => {           // subidas de la anticipación para los pasos que vienen
+      this.tr.forEach((tr, t) => {           // lookahead bumps for the steps that are coming
         const ahead = this.ex.lab_ahead(t); if (!ahead) return;
         const L = Math.round(ahead * this.base());
         for (let j = 0; j <= ahead + 1; j++) {
@@ -174,7 +174,7 @@ class Lab extends AudioWorkletProcessor {
     }
     this.renderTo(L, R, o, n - o);
     this.clock += n;
-    if (++this.blocks % 4 === 0) {           // niveles por pista, para que el visual crezca con el volumen
+    if (++this.blocks % 4 === 0) {           // levels per track, so the visual grows with the volume
       const lv = new Int32Array(this.ex.memory.buffer, this.ex.lab_levels(), T), rows = [];
       for (let t = 4; t < 8; t++) rows.push(this.ex.lab_row(t));
       this.port.postMessage({ type: 'levels', lv: Array.from(lv, x => x / 32768), rows });

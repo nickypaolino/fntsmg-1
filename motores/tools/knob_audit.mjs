@@ -1,6 +1,6 @@
-// Auditoría de perillas: ¿cuánto cambia el sonido cada perilla de punta a punta?
-// Para cada motor/modelo/perilla rinde golpes con la perilla en 0, 32, 64, 96 y 127 (las demás en su valor
-// inicial) y compara un "retrato" del sonido: energía en 6 bandas x 4 tramos de tiempo, en dB.
+// Knob audit: how much does each knob change the sound from end to end?
+// For each engine/model/knob it renders hits with the knob at 0, 32, 64, 96 and 127 (the others at their
+// initial value) and compares a "portrait" of the sound: energy in 6 bands x 4 time stretches, in dB.
 // Uso: node tools/knob_audit.mjs lab/motores.wasm
 import fs from 'fs';
 const bytes = fs.readFileSync(process.argv[2]);
@@ -30,7 +30,7 @@ const MOTORES = [
     ['FM', ['NOTA', 'RAZÓN', 'ÍNDICE', 'FEEDBACK', 'GOLPE', 'CAÍDA', 'RUGIDO', 'NIVEL']],
     ['Acorde', ['NOTA', 'TIPO', 'ABRE', 'FORMA', 'CORTE', 'ENV', 'CAÍDA', 'NIVEL']]] },
 ];
-// sample de prueba para CHOPS: un break de 2 compases a 124 hecho con ruido y senos (22 050 Hz)
+// test sample for CHOPS: a 2-bar break at 124 made with noise and sines (22,050 Hz)
 function testSample() {
   const sr = 22050, len = Math.round(sr * 60 / 124 * 8), a = new Int16Array(len); let seed = 7;
   const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296 * 2 - 1; };
@@ -68,7 +68,7 @@ function render(e, m, defaults, i, v) {
 function portrait({ sig, t0, pre }) {
   const v = [];
   for (const f of FILT) {
-    // dos pasabandas en cascada (4.º orden): con uno solo, una fundamental grave y fuerte se cuela a todas las bandas
+    // two cascaded band-passes (4th order): with only one, a loud low fundamental leaks into all the bands 
     let y = Float32Array.from(sig);
     for (let pass = 0; pass < 2; pass++) { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; const z = new Float32Array(y.length);
       for (let n = 0; n < y.length; n++) { const x = y[n], o = f.b0 * x + f.b2 * x2 - f.a1 * y1 - f.a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = o; z[n] = o; }
@@ -77,11 +77,11 @@ function portrait({ sig, t0, pre }) {
     for (const [a, b] of wins) { let s = 0; const i0 = t0 + Math.round(a * SR / 1000), i1 = t0 + Math.round(b * SR / 1000);
       for (let n = i0; n < i1; n++) s += y[n] * y[n]; v.push(Math.max(-80, 10 * Math.log10(s / Math.max(1, i1 - i0) + 1e-12))); }
   }
-  // centro de brillo (10..150 ms): dónde está la energía, en octavas x6, para ver cambios de timbre dentro de las bandas
+  // brightness centroid (10..150 ms): where the energy is, in octaves x6, to see timbre changes inside the bands 
   { const e = []; for (let b = 0; b < BANDS.length; b++) { const db = v[b * (v.length / BANDS.length | 0) + (pre ? 3 : 1)] ?? -80; e.push(Math.pow(10, db / 10)); }
     const tot = e.reduce((x, y) => x + y, 0) || 1e-12; let c = 0; BANDS.forEach(([lo, hi], b) => { c += e[b] * Math.log2(Math.sqrt(lo * hi)); });
     v.push(6 * c / tot); }
-  // altura: cruces por cero (log2), 1 octava = 6 "dB" del retrato, para que TONO cuente aunque no cambie de banda
+  // pitch: zero crossings (log2), 1 octave = 6 "dB" of the portrait, so PITCH counts even if it doesn't change band 
   for (const [a, b] of [[0, 40], [40, 150]]) { let z = 0; const i0 = t0 + Math.round(a * SR / 1000), i1 = t0 + Math.round(b * SR / 1000);
     for (let n = i0 + 1; n < i1; n++) if (sig[n - 1] < 0 && sig[n] >= 0) z++;
     v.push(6 * Math.log2(z + 1)); }

@@ -1,6 +1,6 @@
-// Secuencia: 8 pistas en rejilla, una página de 32 pasos (16 en el cel). Cada golpe enseña sus locks como barritas
-// del color de su perilla; tocar un paso abre el inspector con las 8 perillas del motor y las 4 de mezcla, y arrastrar
-// una fija el lock. Abajo, los carriles de la pista elegida: probabilidad y automatización.
+// Sequence: 8 tracks on a grid, a page of 32 steps (16 on a phone). Each hit shows its locks as little bars
+// in its knob's color; tapping a step opens the inspector with the engine's 8 knobs and the mix's 4, and dragging
+// one sets the lock. Below, the lanes of the chosen track: probability and automation.
 import { h, icono, perilla, KCOL } from './util.js';
 import { t } from '../i18n.js';
 import { E, on, emit, paso as mandarPaso, perilla as mandarPerilla, tocar, patron, mutes, elegirPista, hayProyecto, hold, sostenido } from '../estado.js';
@@ -38,7 +38,7 @@ function repintarPista(tk) { const [a, b] = rango(); for (let s = a; s < b; s++)
 let diferido = 0;
 function dibujar() {
   if (!raiz) return;
-  /* no rehacer la pantalla con una perilla en la mano: se pierde el arrastre */
+  /* don't rebuild the screen with a knob in hand: the drag would be lost */
   if (raiz.querySelector('.kn.mueve')) { clearTimeout(diferido); diferido = setTimeout(dibujar, 300); return; }
   raiz.replaceChildren();
   if (!hayProyecto()) return;
@@ -68,7 +68,7 @@ function dibujar() {
   carriles = h('div.carriles');
   insp = h('section.insp', { 'aria-label': t('sec.inspector') });
   const mitades = cel.matches ? h('div.seg', { role: 'group' }, ...[0, 1].map(i => h('button', { 'aria-pressed': mitad === i, onclick: () => { mitad = i; dibujar(); } }, i ? '17–32' : '1–16'))) : null;
-  /* lo de menos uso, plegado: los carriles y los ajustes de la pista */
+  /* the least used, folded away: the lanes and the track's settings */
   const extra = h('button.btn.g.mini', { 'aria-expanded': verMas, onclick: () => { verMas = !verMas; pref('verMas', verMas); dibujar(); } }, icono(verMas ? 'subir' : 'bajar'), t(verMas ? 'sec.menos' : 'sec.mas'));
   carriles.hidden = !verMas;
   raiz.append(...(mitades ? [h('div.fila', {}, h('span.eyebrow', {}, t('sec.pasos')), mitades)] : []), regla, rejilla, h('div.fila', {}, extra, h('span.muted.chico', {}, t('sec.tocaUnPaso'))), carriles, insp);
@@ -89,7 +89,7 @@ function pintarCabeza() {
       h('button.btn' + (E.tocando ? '.g' : ''), { onclick: () => tocar(!E.tocando) }, icono(E.tocando ? 'parar' : 'tocar'), t(E.tocando ? 'parar' : 'tocar'))));
   pintarFilas();
 }
-/* HOLD de la pista (solo los sintes): el SOSTENER del ARP */
+/* the track's HOLD (synths only): the ARP's HOLD */
 export function botonHold(tk = E.sel) {
   if (tk < 4) return null;
   const on = sostenido(tk);
@@ -109,7 +109,7 @@ function pintarCelda(tk, s) {
   const tr = E.pr.pats[E.patron][tk], x = tr.st[s], fuera = s >= tr.len;
   c.className = 'c' + (s % 4 === 0 ? ' q' : '') + (fuera ? ' fuera' : '') + (x.v ? ' on' : '') + (x.v === 2 ? ' acc' : '')
     + (E.paso && E.paso.t === tk && E.paso.s === s ? ' elegido' : '');
-  /* el paso es un punto redondo; la probabilidad lo aclara; debajo, un puntito por lock en el color de su perilla */
+  /* the step is a round dot; probability lightens it; below, a small dot per lock in its knob's color */
   c.replaceChildren(h('span.t', { style: x.v && x.p < 100 ? { opacity: 0.3 + 0.7 * x.p / 100 } : {} }));
   const lk = []; for (let i = 0; i < 12; i++) if (x.lk[i] !== NONE) lk.push(i);
   for (const [i] of x.au) if (!lk.includes(i)) lk.push(i);
@@ -129,7 +129,7 @@ function pintarCabezal() {
   if (E.tocando && E.cur === E.patron) for (let tk = 0; tk < 8; tk++) celdas[tk]?.[E.pos[tk]]?.classList.add('aqui');
 }
 
-/* ---- tocar la rejilla ---- */
+/* ---- tapping the grid ---- */
 function abajo(e) {
   const c = e.target.closest('.c'); if (!c || e.button > 0) return;
   const tk = +c.dataset.t, s = +c.dataset.s, tr = E.pr.pats[E.patron][tk];
@@ -173,7 +173,7 @@ function teclas(e) {
   if (e.key === 'Enter' && !e.target.closest?.('button')) { const x = st(tk, s); x.v = x.v ? 0 : 1; mandarPaso(E.patron, tk, s); }
 }
 
-/* ---- carriles: probabilidad y automatización de la pista elegida ---- */
+/* ---- lanes: probability and automation of the chosen track ---- */
 function pintarCarriles() {
   if (!carriles) return;
   const [a, b] = rango(), n = b - a, tk = E.sel, tr = E.pr.pats[E.patron][tk], m = E.pr.song[F.model + tk], nombres = perillasMotor(tk, m);
@@ -214,7 +214,7 @@ function pintarCarriles() {
   carriles.replaceChildren(probab, auto, h('p.muted.chico', {}, t('sec.ayudaCarriles')));
 }
 
-/* ---- el inspector: el paso elegido, o la pista si no hay paso ---- */
+/* ---- the inspector: the chosen step, or the track if there's no step ---- */
 function pintarInsp() {
   if (!insp) return;
   insp.replaceChildren();

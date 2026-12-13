@@ -1,4 +1,4 @@
-/* cada texto de la tabla, traducido por fg_tr (entero, por tramos y por pedazos), en los tres idiomas */
+/* every text in the table, translated by fg_tr (whole, by parts and by pieces), in the three languages */
 #include <stdio.h>
 #include <string.h>
 #include "fg_lang.h"
@@ -7,7 +7,7 @@ int main(void)
     static const char *T[] = {"KICK", "SLOT 3", "SYNTH A · PATTERN 12", "\1SNARE", "SNARE · \1SNARE", "3 CLAPS", "1 OF 4", "SAW·SQR",
         "HOLD = OVERWRITE", "1/16 TRIPLET", "-2 OCT 127", "DEST 2", "SAMPLE · KICKS", "DIDN'T FIT IN 8 KB", "LOCK · 3 7", "SOMETHING NOT IN THE TABLE"};
     for (int l = 0; l < 3; l++) { fg_lang = (uint8_t)l; for (unsigned i = 0; i < sizeof T / sizeof *T; i++) { char o[44]; fg_tr(T[i], o, sizeof o); printf("%s%s", i ? " | " : "", o); } printf("\n"); }
-    /* que ninguna traducción pase de 43 bytes (el búfer de la pantalla) */
+    /* that no translation goes over 43 bytes (the screen buffer) */
     FILE *f = fopen("../../motores/tools/lang.tsv", "r"); char ln[512]; int bad = 0;
     while (fgets(ln, sizeof ln, f)) { if (ln[0] == '#') continue; char *a = strtok(ln, "\t\n"), *b = strtok(0, "\t\n"), *c = strtok(0, "\t\n");
         char key[64], en[64]; unsigned k = 0, e = 0;                                    /* the key's "\3x" tag is written as backslash-3-letter */
