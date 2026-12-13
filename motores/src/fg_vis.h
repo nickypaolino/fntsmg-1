@@ -36,6 +36,7 @@ typedef struct {
     uint16_t used;                     /* patterns with steps */
     uint8_t mix[8][4];
     uint8_t mute, solo, pend, has_pend;    /* pend: mutes waiting for the bar */
+    uint8_t anim;                      /* 1 while something moves (playing, keys, knobs): the sigil animates; 0: it stands still */
     uint16_t morph1;                   /* the selected track's sigil driver + 1 (1..257); 0: none, its level drives it */
     uint16_t kmov[4];                  /* the knobs: K1 undulates, K2 lengthens the trails, K3 pixelates, K4 makes it glow (0..256) */
 } fg_vis_ui_t;
@@ -61,6 +62,7 @@ typedef struct {
     uint16_t kmov[4];
     uint32_t kph;
     int16_t mor;                       /* the sigil's morph, smoothed */
+    uint32_t sph;                      /* the sigil's animation phase (it only advances while anim) */
     uint8_t tex, dash;                 /* the texture of the synth being drawn (0 solid, 1 dotted, 2 striped, 3 double) and the kick's dotted ring */
     int16_t clip0, clip1;              /* the synth's column (design x; clip1 = 0: no column) */
 } fg_vis_t;

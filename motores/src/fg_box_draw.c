@@ -1,6 +1,7 @@
 /* The box's screen (frame() of caja/index.html): fg_vis's visual in bands of 16 rows and, on top, the
  * text notices on solid strips. Each frame builds a short list of rectangles and texts; each band
  * paints what falls to it. It comes out as RGB565 with the bytes swapped (as the ST7789 wants). */
+#include <stddef.h>
 #include "fg_box.h"
 #include "fg_dsp.h"
 #include "fg_font.h"
@@ -16,11 +17,11 @@ static const uint16_t INK[8] = {RGB(168, 48, 74), RGB(139, 90, 158), RGB(184, 15
 #define INK_DARK 0xCCu   /* tracks 3 KNELL, 4 RITE, 6 WARD, 7 OMEN */
 
 enum { D_RECT, D_TEXT, D_DOT };
-typedef struct { uint8_t kind, align; int16_t x, y, w, h; uint16_t col; const fg_font_t *f; char s[44]; } dcmd_t;
+typedef struct { uint8_t kind, align; int16_t x, y, w, h; uint16_t col; const fg_font_t *f; char s[44]; uint32_t hh; } dcmd_t;   /* hh: its hash (which bands it changes) */
 #define NDL 72
 static dcmd_t DL[NDL];
 static unsigned nDL;
-static uint32_t dl_hash;                                   /* this frame's texts: if they change, all bands are sent */
+static int cover;                                          /* a page that paints the whole screen: the visual under it isn't computed */
 
 static uint32_t utf8(const char **p)
 {
@@ -169,6 +170,7 @@ void fg_box_frame(fg_box_t *b)
     for (int i = 0; i < 16; i++) if ((b->perf >> i) & 1u) u->perf |= PM[i];
     int chainv = b->page == PG_CHAIN, slotv = b->page == PG_SLOTS;
     u->view = (b->page == PG_PATS || (held(b, FB_HOME) && b->nhome)) && !chainv && !slotv ? FG_VIEW_PAT : b->page == PG_ENV ? FG_VIEW_MIX : FG_VIEW_VIS;
+    u->anim = (uint8_t)(b->playing || b->down || b->wdown || b->bdown || u->kmov[0] || u->kmov[1] || u->kmov[2] || u->kmov[3] || b->intro);
     u->morph1 = (uint16_t)(fbx_morph(b, b->sel) + 1); u->bpm = b->s.bpm; u->sel = b->sel; u->cur = b->s.cur; u->queued = b->queued;
     u->used = 0;
     for (unsigned p = 0; p < FBX_NP; p++)
@@ -177,7 +179,8 @@ void fg_box_frame(fg_box_t *b)
     u->mute = b->mute; u->solo = b->solo; u->pend = b->pend; u->has_pend = b->has_pend;
     for (int k = 0; k < 4; k++) { u->kmov[k] = b->kmov[k]; b->kmov[k] = (uint16_t)(b->kmov[k] * 7u / 8u); }   /* (it settles in ~1 s) */
     b->vis.mute = b->intro ? 0 : b->mute; b->vis.solo = b->intro ? 0 : b->solo;
-    fg_vis_frame(&b->vis, u);
+    cover = slotv && !b->intro;
+    if (!cover) fg_vis_frame(&b->vis, u);
 
     nDL = 0;
     if (b->intro && now - b->intro_t0 >= 2780u) b->intro = 0;
@@ -388,10 +391,17 @@ void fg_box_frame(fg_box_t *b)
     if (b->rec) dot(226, 14, 5, C_RED);
     if ((b->perf >> FBX_PERF_FILL) & 1u) { rect(8, 8, 50, 22, C_FG); text("FILL", 14, 25, 13, 40, C_BG, 0); }
 hash:;
-    uint32_t h = 2166136261u;
-    const uint8_t *q = (const uint8_t *)DL;
-    for (unsigned i = 0; i < nDL * sizeof DL[0]; i++) h = (h ^ q[i]) * 16777619u;
-    dl_hash = h ^ nDL;
+    for (unsigned k = 0; k < nDL; k++) {                       /* each command's hash: a band is only resent if one that touches it changed */
+        dcmd_t *d = &DL[k];
+        uint32_t h = 2166136261u;
+        const uint8_t *q = (const uint8_t *)d;
+        for (unsigned i = 0; i < offsetof(dcmd_t, f); i++) h = (h ^ q[i]) * 16777619u;   /* (kind to colour) */
+        if (d->kind == D_TEXT) {                                 /* the font and the text up to its end (not what's left in the buffer) */
+            h = (h ^ (uint32_t)(uintptr_t)d->f) * 16777619u;
+            for (unsigned i = 0; d->s[i] && i < sizeof d->s; i++) h = (h ^ (uint8_t)d->s[i]) * 16777619u;
+        }
+        d->hh = h;
+    }
 }
 
 static uint16_t blend(uint16_t fg, uint16_t bg, unsigned a)    /* a 0..15 */
@@ -432,11 +442,20 @@ static void draw_text(const dcmd_t *d, unsigned y0, uint16_t *px)
 int fg_box_band(fg_box_t *b, unsigned y0, uint16_t *px)
 {
     uint8_t bits[FG_VIS_BAND * 30];
-    fg_vis_band(&b->vis, y0, FG_VIS_BAND, bits);
-    /* changed? the visual's bits and the frame's texts; if not, it isn't even converted */
+    if (cover) { for (unsigned i = 0; i < sizeof bits; i++) bits[i] = 0; }   /* (a page covers all of it: no visual to compute) */
+    else fg_vis_band(&b->vis, y0, FG_VIS_BAND, bits);
+    /* changed? the visual's bits and the commands that touch this band; if not, it isn't even converted */
     uint32_t h = 2166136261u;
     for (unsigned i = 0; i < sizeof bits; i++) h = (h ^ bits[i]) * 16777619u;
-    h ^= dl_hash * 0x9E3779B1u; h += (b->sel & 7u) * 0x85EBCA6Bu;   /* (the ink is the track's) */
+    for (unsigned k = 0; k < nDL; k++) {
+        const dcmd_t *d = &DL[k];
+        int a = d->y, z = d->y + (d->kind == D_RECT ? d->h : d->kind == D_DOT ? d->w + 1 : 24);
+        if (d->kind == D_TEXT) a = d->y - 66;                   /* (the biggest font reaches 64 up from the baseline) */
+        else if (d->kind == D_DOT) a = d->y - d->w;
+        if (z < (int)y0 || a >= (int)y0 + FG_VIS_BAND) continue;
+        h = (h ^ d->hh) * 16777619u;
+    }
+    h += (b->sel & 7u) * 0x85EBCA6Bu;                           /* (the ink is the track's) */
     unsigned bi = y0 / FG_VIS_BAND;
     if (bi < 16 && b->band_sum[bi] == h) return 0;
     if (bi < 16) b->band_sum[bi] = h;

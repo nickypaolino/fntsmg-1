@@ -597,6 +597,7 @@ void fg_vis_frame(fg_vis_t *V, const fg_vis_ui_t *ui)
     V->last_ms = now; V->mute = ui->mute; V->solo = ui->solo; V->view = ui->view; V->perf = perf;
     for (int k = 0; k < 4; k++) V->kmov[k] = ui->kmov[k];
     V->kph += dt * 6000000u;
+    if (ui->anim) V->sph += dt * 400000u;                      /* (the sigil, ~1 turn in 10 s, only while something moves, so a quiet screen stays still and isn't resent) */
     V->beat_ph += dt * ui->bpm * 286331u;                     /* sixteenths: bpm/15000 per ms */
 
     if (perf & FGP_BRAKE) V->brk = V->brk > 786u ? V->brk - 786u : 0; else V->brk = 65536u;
@@ -631,7 +632,7 @@ void fg_vis_frame(fg_vis_t *V, const fg_vis_ui_t *ui)
         int tgt = ui->morph1 ? (int)ui->morph1 - 1 : (int)((lv > 32768 ? 32768 : lv) >> 7);
         V->mor += (int16_t)((tgt - V->mor) / 3);             /* (it follows, it does not jump) */
         V->clip1 = 0; V->tex = 0;
-        sg_draw(V, ui->sel, V->mor < 0 ? 0 : V->mor > 256 ? 256 : V->mor, V->kph >> 5);
+        sg_draw(V, ui->sel, V->mor < 0 ? 0 : V->mor > 256 ? 256 : V->mor, V->sph);
     }
     if (ui->view == FG_VIEW_MIX) renderMixer(V, ui);
     if (ui->view == FG_VIEW_PAT) renderPatterns(V, ui);
