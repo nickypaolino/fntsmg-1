@@ -1,5 +1,5 @@
 #!/bin/sh
-# La caja en la Mac: compila box_sim con el C de los motores y corre el guion (capturas PNG y WAV en out/)
+# The box on the Mac: builds box_sim with the engines' C and runs the script (PNG captures and WAV in out/)
 set -e
 cd "$(dirname "$0")"
 M=../../motores/src

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""La caja en el FM-1 desde la computadora, por la consola USB (fgbox.c / console.c):
-  fm1.py cmd "fg"                 un comando y su respuesta
-  fm1.py shot out.png             captura de la pantalla real (15 bandas por fgshot)
-  fm1.py btn PLAY | key 0 | enc K1 3 | tap PLAY    tocar los controles (etiquetas de FB_* / FE_*)
-  fm1.py script FILE              una línea por acción: btn/tap/key/enc/wait MS/shot FILE/cmd TEXT
-  fm1.py puerto                   qué cu.usbmodem es el FM-1 (por su nombre en ioreg)
-  fm1.py respaldo NOMBRE          la zona de proyectos de la flash, leída dos veces -> out/respaldo/
-Abre y cierra el puerto en cada comando (no deja screen colgado)."""
+"""The box on the FM-1 from the computer, over the USB console (fgbox.c / console.c):
+  fm1.py cmd "fg"                 one command and its answer
+  fm1.py shot out.png             capture of the real screen (15 bands through fgshot)
+  fm1.py btn PLAY | key 0 | enc K1 3 | tap PLAY    touch the controls (FB_* / FE_* labels)
+  fm1.py script FILE              one line per action: btn/tap/key/enc/wait MS/shot FILE/cmd TEXT
+  fm1.py puerto                   which cu.usbmodem is the FM-1 (by its name in ioreg)
+  fm1.py respaldo NAME            the flash's projects zone, read twice -> out/respaldo/
+Opens and closes the port on every command (doesn't leave screen hanging)."""
 import glob, os, sys, termios, time
 
 BTN = ["FX", "SCL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCTDN", "OCTUP"]
@@ -16,8 +16,8 @@ B2K = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25]                       # negra i -
 
 
 def fm1_tty():
-    """El cu.usbmodem cuyo dueño en ioreg es el FM-1 (FNTSMG-1, Felucca o FM-1), nunca el primero que aparezca:
-    con el SP-404 u otro aparato conectado, el primero puede no ser el FM-1. FM1_TTY=/dev/... lo fuerza."""
+    """The cu.usbmodem whose owner in ioreg is the FM-1 (BobOS/FNTSMG-1, Felucca or FM-1), never just the first one that shows up:
+    with the SP-404 or another device connected, the first may not be the FM-1. FM1_TTY=/dev/... forces it."""
     if os.environ.get("FM1_TTY"):
         return os.environ["FM1_TTY"]
     import re, subprocess
@@ -30,7 +30,7 @@ def fm1_tty():
     mine = [t for n, t in found if re.search(r"fntsmg|bobos|felucca|fm-1", n, re.I)]
     if len(mine) == 1:
         return mine[0]
-    sys.exit("no encuentro un solo FM-1 por USB (puertos: %s). Usa FM1_TTY=/dev/cu.usbmodem..." % (", ".join("%s=%s" % x for x in found) or "ninguno"))
+    sys.exit("can't find exactly one FM-1 over USB (ports: %s). Use FM1_TTY=/dev/cu.usbmodem..." % (", ".join("%s=%s" % x for x in found) or "none"))
 
 
 def port():
@@ -75,14 +75,14 @@ def shot(path):
         hexs = "".join(l.strip() for l in txt.splitlines() if l.strip() and all(c in "0123456789ABCDEF" for c in l.strip()))
         vals = [int(hexs[i:i + 4], 16) for i in range(0, len(hexs) - 3, 4)][:240 * 16]
         for i, v in enumerate(vals):
-            c = ((v & 0xFF) << 8) | (v >> 8)                # (los bytes vienen al revés, como los pide la pantalla)
+            c = ((v & 0xFF) << 8) | (v >> 8)                # (the bytes come swapped, as the screen wants them)
             px[i % 240, band * 16 + i // 240] = ((c >> 11) << 3, ((c >> 5) & 63) << 2, (c & 31) << 3)
     im.save(path)
     print("captura ->", path)
 
 
 def flash_read(fd, a0, a1):
-    """La zona [a0, a1) con flr (256 B por llamada, la consola abierta todo el tiempo)."""
+    """The zone [a0, a1) with flr (256 B per call, the console open the whole time)."""
     data = bytearray()
     for a in range(a0, a1, 256):
         n = min(256, a1 - a)
@@ -103,7 +103,7 @@ def flash_read(fd, a0, a1):
             if len(l) > 7 and l[6] == ":" and all(c in "0123456789ABCDEF" for c in l[:6]):
                 row += bytes(int(h, 16) for h in l[7:].split())
         if len(row) != n:
-            sys.exit(f"lectura corta en 0x{a:X}: {len(row)} de {n}")
+            sys.exit(f"short read at 0x{a:X}: {len(row)} of {n}")
         data += row
         if (a - a0) % 0x8000 == 0:
             print(f"  0x{a:X}", flush=True)
@@ -111,7 +111,7 @@ def flash_read(fd, a0, a1):
 
 
 def respaldo(nombre, a0=0x97000, a1=0xE0000):
-    """Dos lecturas de la zona de proyectos (ranuras, autoguardado, banco, TUYOS, ajustes); si son iguales, se guarda."""
+    """Two reads of the projects zone (slots, autosave, bank, YOURS, settings); if they match, it's saved."""
     import hashlib
     fd = port()
     os.write(fd, b"\r"); time.sleep(.2)
@@ -122,12 +122,12 @@ def respaldo(nombre, a0=0x97000, a1=0xE0000):
         pass
     lec = []
     for k in range(2):
-        print(f"lectura {k + 1} de 2: 0x{a0:X}..0x{a1:X}", flush=True)
+        print(f"read {k + 1} of 2: 0x{a0:X}..0x{a1:X}", flush=True)
         lec.append(flash_read(fd, a0, a1))
     os.close(fd)
     h = [hashlib.sha256(x).hexdigest() for x in lec]
     if h[0] != h[1]:
-        sys.exit("las dos lecturas NO son iguales: no se guarda nada. Repite.")
+        sys.exit("the two reads are NOT the same: nothing is saved. Try again.")
     d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "out", "respaldo")
     os.makedirs(d, exist_ok=True)
     f = os.path.join(d, f"fm1-zona-{a0:X}-{a1:X}-{nombre}.bin")

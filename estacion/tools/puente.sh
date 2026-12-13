@@ -1,6 +1,6 @@
 #!/bin/sh
-# Compila el puente (estacion/tools/puente.c) contra el fg_box de una copia del firmware y corre la prueba del cliente.
-# Uso: estacion/tools/puente.sh [carpeta del repo con el firmware]   (por omisión ../fm1-groovebox-09, la rama 0.9)
+# Builds the bridge (estacion/tools/puente.c) against the fg_box of a copy of the firmware and runs the client test.
+# Usage: estacion/tools/puente.sh [repo folder with the firmware]   (default ../fm1-groovebox-09, the 0.9 branch)
 set -e
 cd "$(dirname "$0")"
 R=${1:-../../../fm1-groovebox-09}

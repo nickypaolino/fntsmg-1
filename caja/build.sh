@@ -1,10 +1,10 @@
 #!/bin/sh
-# La caja web = el firmware del FM-1 compilado a WASM (Emscripten en Docker) -> caja/fntsmg1.wasm
+# The web box = the FM-1's firmware compiled to WASM (Emscripten in Docker) -> caja/fntsmg1.wasm
 set -e
 cd "$(dirname "$0")/.."
 M=motores/src
 S="$M/fg_box.c $M/fg_box_draw.c $M/fg_font.c $M/fg_tables.c $M/fg_smp.c $M/fg_samp.c $M/fg_usr.c $M/fg_lang.c $M/fg_samples.c $M/fg_kick.c $M/fg_snare.c $M/fg_metal.c $M/fg_perc.c $M/fg_synth.c $M/fg_cand.c $M/fg_mix.c $M/fg_seq.c $M/fg_vis.c"
-# Docker por colima solo fuera de Linux x86-64 (en Linux el docker de siempre)
+# Docker through colima only outside Linux x86-64 (on Linux, plain docker)
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then colima status >/dev/null 2>&1 || colima start; fi
 docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 \
     emcc -O2 -std=gnu99 -Wall -Wno-unused-parameter -I$M --no-entry -sSTANDALONE_WASM -sFILESYSTEM=0 \

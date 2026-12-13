@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Candidatos para el banco de FNTSMG-1: bombos y texturas de la librería de Cris (recortados) y otros hechos aquí
-con procesos que el FM-1 no puede correr en vivo (reverbs de convolución largas, capas, cinta, síntesis modal fina,
-granular). Escribe candidatos/<grupo>/<nombre>.wav y candidatos/candidatos.json (de dónde salió cada uno).
-Las texturas salen de 3.4 s: gen_samples.py funde el final con el principio para el lazo."""
+"""Candidates for the BobOS bank: kicks and textures from Cris's library (trimmed) and others made here
+with processes the FM-1 can't run live (long convolution reverbs, layers, tape, fine modal synthesis,
+granular). Writes candidatos/<group>/<name>.wav and candidatos/candidatos.json (where each one came from).
+The textures come out at 3.4 s: gen_samples.py cross-fades the end into the start for the loop."""
 import json, pathlib, subprocess
 import numpy as np
 from scipy import signal
@@ -42,7 +42,7 @@ def hp(x, fc, order=2):
 
 
 def reverb(x, dur=3.5, tone=4000.0, mix=0.7, pre=0.02):
-    """convolución con una cola de ruido que cae (y se oscurece al caer): sala enorme, sin metal"""
+    """convolution with a falling noise tail (that darkens as it falls): a huge room, no metal"""
     n = int(dur * SR)
     tt = np.arange(n) / SR
     ir = rng.standard_normal(n) * np.exp(-6.9 * tt / dur)
@@ -58,7 +58,7 @@ def saw(f, tt, ph0=0.0):
     return 2 * (ph % 1.0) - 1
 
 
-# ------------------------------------------------------------------ bombos generados
+# ------------------------------------------------------------------ generated kicks
 def bombo(f0, f1, kf, ka, dur=0.6, drive=1.0, click=0.0, crush=0, lowpass=0.0, wow=0.0):
     tt = t_(dur)
     f = f0 + f1 * np.exp(-tt / kf)
@@ -85,14 +85,14 @@ GEN_BOMBOS = {
 }
 
 
-# ---------------------------------------------------------------- texturas generadas
+# ---------------------------------------------------------------- generated textures
 def coro():
     tt = t_(3.4)
     x = np.zeros_like(tt)
-    for i, n in enumerate([60, 63, 67, 72]):                     # do menor con octava
+    for i, n in enumerate([60, 63, 67, 72]):                     # C minor with the octave
         f = 440 * 2 ** ((n - 69) / 12) * (1 + 0.004 * np.sin(2 * np.pi * (4.6 + i * 0.3) * tt + i))
         x += saw(f, tt, rng.random()) * (0.8 if i else 1)
-    v = np.zeros_like(x)                                          # vocal: tres formantes que pasan de "a" a "o"
+    v = np.zeros_like(x)                                          # vocal: three formants that go from "a" to "o"
     m = 0.5 + 0.5 * np.sin(2 * np.pi * 0.15 * tt)
     for fa, fo, g in ((800, 500, 1.0), (1150, 900, 0.6), (2900, 2500, 0.25)):
         for f in (fa, fo):
@@ -114,7 +114,7 @@ def campanas():
         mod = np.sin(2 * np.pi * f * 3.5 * tk) * 2.5 * np.exp(-tk / 0.4)
         x[st:] += np.sin(2 * np.pi * f * tk + mod) * np.exp(-tk / 1.8) * rng.uniform(0.4, 1)
     r = reverb(x, 4.5, 6000, 0.8)
-    oct_ = signal.resample_poly(r, 1, 2)                           # brillo una octava arriba (shimmer), en lazo
+    oct_ = signal.resample_poly(r, 1, 2)                           # brightness an octave up (shimmer), in a loop
     oct_ = np.tile(oct_, 2)[: len(r)]
     return r + 0.35 * reverb(oct_, 4.0, 7000, 1.0)
 
@@ -136,7 +136,7 @@ def vidrio():
     x = np.zeros_like(tt)
     f0 = 261.63
     for k in range(1, 18):
-        f = f0 * k * (1 + 0.0015 * k * k)                          # un poco estirado: vidrio, no órgano
+        f = f0 * k * (1 + 0.0015 * k * k)                          # slightly stretched: glass, not organ
         env = 0.5 + 0.5 * np.sin(2 * np.pi * rng.uniform(0.05, 0.4) * tt + rng.uniform(0, 6.28))
         x += np.sin(2 * np.pi * f * tt) * env ** 3 / k ** 0.6
     return reverb(x, 4.0, 8000, 0.65)
@@ -162,7 +162,7 @@ def metal():
         ratio = (k + 1) ** 1.7 * (1 + rng.uniform(-0.02, 0.02))
         f = f0 * ratio
         if f > 9000: break
-        b, a = signal.iirpeak(f, 400, SR)                          # modo muy angosto: metal que canta
+        b, a = signal.iirpeak(f, 400, SR)                          # very narrow mode: metal that sings
         x += signal.lfilter(b, a, bow) / (k + 1) ** 0.5
     return reverb(x, 4.0, 5000, 0.55)
 
@@ -185,11 +185,11 @@ def hielo():
     src_t = np.arange(int(1.5 * SR)) / SR
     bell = np.sin(2 * np.pi * 523.25 * src_t + 1.5 * np.sin(2 * np.pi * 523.25 * 2.76 * src_t) * np.exp(-src_t / 0.5)) * np.exp(-src_t / 0.9)
     x = np.zeros(len(tt))
-    for _ in range(420):                                           # granos largos y suaves: el tiempo se estira
+    for _ in range(420):                                           # long, soft grains: time stretches
         L = int(rng.uniform(0.05, 0.15) * SR)
         a = int(rng.uniform(0, len(bell) - L - 1))
         g = bell[a:a + L] * np.hanning(L)
-        if rng.random() < 0.3: g = signal.resample_poly(g, 1, 2)   # algunos una octava arriba
+        if rng.random() < 0.3: g = signal.resample_poly(g, 1, 2)   # some an octave up
         st = int(rng.uniform(0, len(x) - len(g) - 1))
         x[st:st + len(g)] += g * rng.uniform(0.3, 1.0)
     return reverb(x, 3.5, 7000, 0.6)

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Las pruebas de la caja en la Mac (con ASan y UBSan): ./pruebas.sh [nombre ...]  (sin nombres: todas)
+# The box's tests on the Mac (with ASan and UBSan): ./pruebas.sh [name ...]  (no names: all)
 set -e
 cd "$(dirname "$0")"
 M=../../motores/src
@@ -9,5 +9,5 @@ T=${*:-"fase1_test hold_test notas_test samp_test proto_test v9_test"}
 for t in $T; do
     cc -O1 -g -fsanitize=address,undefined -std=gnu99 -Wall -Wno-unused-parameter -I"$M" -o "out/$t" "$t.c" $S
     echo "== $t"
-    if [ "$t" = v9_test ]; then "./out/$t" $(ls out/v7.bin out/v6.bin 2>/dev/null); else "./out/$t"; fi   # (v7/v6: mig8_test con -DVIEJO)
+    if [ "$t" = v9_test ]; then "./out/$t" $(ls out/v7.bin out/v6.bin 2>/dev/null); else "./out/$t"; fi   # (v7/v6: mig8_test with -DVIEJO)
 done

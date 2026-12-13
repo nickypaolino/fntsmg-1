@@ -1,8 +1,8 @@
 #!/bin/sh
-# El espejo: fg_vis a WebAssembly (Emscripten en Docker, como motores/build.sh) -> espejo/espejo.wasm
+# The mirror: fg_vis to WebAssembly (Emscripten in Docker, like motores/build.sh) -> espejo/espejo.wasm
 set -e
 cd "$(dirname "$0")/.."
-# Docker por colima solo fuera de Linux x86-64 (en Linux el docker de siempre)
+# Docker through colima only outside Linux x86-64 (on Linux, plain docker)
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then colima status >/dev/null 2>&1 || colima start; fi
 docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 \
     emcc -O2 -std=gnu99 -Wall -Imotores/src --no-entry -sSTANDALONE_WASM -sFILESYSTEM=0 -sINITIAL_MEMORY=16777216 \

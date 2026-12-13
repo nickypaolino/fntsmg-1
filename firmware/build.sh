@@ -1,15 +1,15 @@
 #!/bin/sh
-# FNTSMG-1, el firmware de la caja para el FM-1: Felucca (arranque, USB, actualización, flash, pantalla, teclado) + fg_box.
-#   ./build.sh          -> out/fntsmg-1.fwsc y el sitio del instalador en out/sitio
-#   ./build.sh host     -> la caja en la Mac (host/build.sh): capturas y WAV
-#   ./build.sh mt       -> out/fntsmg-1-8pistas.fwsc: el audio USB con 8 canales (las 8 pistas antes de la mezcla), solo 44.1 kHz
+# BobOS (FNTSMG-1), the box firmware for the FM-1: Felucca (boot, USB, update, flash, display, keys) + fg_box.
+#   ./build.sh          -> out/fntsmg-1.fwsc and the installer site in out/sitio
+#   ./build.sh host     -> the box on the Mac (host/build.sh): captures and WAV
+#   ./build.sh mt       -> out/fntsmg-1-8pistas.fwsc: USB audio with 8 channels (the 8 tracks before the mix), 44.1 kHz only
 set -e
 cd "$(dirname "$0")"
-# Sin la consola serie USB: con ella, macOS 13–15 no toma la entrada de audio (Felucca #67; issue #2 de fntsmg-1).
-# Para desarrollar con firmware/tools/fm1.py: FELUCCA_CDC_DEFAULT=1 ./build.sh mt
+# Without the USB serial console: with it, macOS 13–15 doesn't pick up the audio input (Felucca #67; fntsmg-1 issue #2).
+# To develop with firmware/tools/fm1.py: FELUCCA_CDC_DEFAULT=1 ./build.sh mt
 : "${FELUCCA_CDC_DEFAULT:=0}"; export FELUCCA_CDC_DEFAULT
-# Identidad propia de FNTSMG-1 («FNTSMG» en el teclado del teléfono), libre en thefirmwarehub.com (20-nov-2026).
-# Hasta la 0.10.2 era FM-1_900, la de Felucca; desde la 0.10.3, esta.
+# Its own identity («FNTSMG» on a phone keypad), free on thefirmwarehub.com (2026-11-20).
+# Up to 0.10.2 it was FM-1_900, Felucca's; since 0.10.3, this one.
 FELUCCA_PRODUCT=FM-1_368764; export FELUCCA_PRODUCT
 if [ "$1" = host ]; then exec host/build.sh; fi
 HERE=$PWD
@@ -20,7 +20,7 @@ mkdir -p out
 rm -rf "$FEL/build/fg"; mkdir -p "$FEL/build/fg"
 for f in $SRCS; do cp "$MOT/$f" "$FEL/build/fg/"; done
 cp "$MOT"/fg_*.h "$FEL/build/fg/"
-# 16 patrones (el formato del proyecto los guarda todos)
+# 16 patterns (the project format saves them all)
 echo "-DFG_DEVICE -DFG_SEQ_NP=16 ${FGX_CFLAGS}" > "$FEL/build/fg/cflags.txt"
 if [ "$1" = mt ]; then
     FELUCCA_FG=1 FELUCCA_SLICE=0 FELUCCA_UAC_MT=1 ../build.sh

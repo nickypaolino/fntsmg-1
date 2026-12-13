@@ -1,18 +1,18 @@
 #!/bin/sh
-# Motores del FM-1 -> lab/motores.wasm (Emscripten en Docker) y, con "pi32", una compilación de prueba
-# con el toolchain del FM-1 para ver que el C entra al aparato.
+# The FM-1 engines -> lab/motores.wasm (Emscripten in Docker) and, with "pi32", a test build
+# with the FM-1 toolchain to check the C fits on the device.
 set -e
 cd "$(dirname "$0")"
 python3 tools/gen_tables.py
-# Docker por colima solo fuera de Linux x86-64 (en Linux el docker de siempre)
+# Docker through colima only outside Linux x86-64 (on Linux, plain docker)
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then colima status >/dev/null 2>&1 || colima start; fi
 docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 \
     emcc -O2 -std=gnu99 -Wall -Isrc --no-entry -sSTANDALONE_WASM -sFILESYSTEM=0 -sINITIAL_MEMORY=8388608 \
     -o lab/motores.wasm src/lab_wasm.c src/fg_kick.c src/fg_snare.c src/fg_metal.c src/fg_perc.c src/fg_synth.c src/fg_mix.c src/fg_tables.c \
-    src/fg_smp.c src/fg_samp.c src/fg_samples.c   # (los motores ya tocan muestras: sin estos no enlaza)
+    src/fg_smp.c src/fg_samp.c src/fg_samples.c   # (the engines already play samples: without these it doesn't link)
 cp lab/motores.wasm ../caja/motores.wasm
 echo "wasm: lab/motores.wasm ($(wc -c < lab/motores.wasm | tr -d ' ') B)"
-# secuenciador y visuales: su propio wasm de prueba (test/seq_compare.mjs) y el puente de pantalla para la web
+# sequencer and visuals: their own test wasm (test/seq_compare.mjs) and the screen bridge for the web
 docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 sh -c '
     emcc -O2 -std=gnu99 -Wall -Isrc --no-entry -sSTANDALONE_WASM -sFILESYSTEM=0 -o test/seq.wasm test/seq_wasm.c src/fg_seq.c src/fg_tables.c &&
     emcc -O2 -std=gnu99 -Wall -Isrc --no-entry -sSTANDALONE_WASM -sFILESYSTEM=0 -o test/vis.wasm test/vis_wasm.c src/fg_vis.c src/fg_tables.c'
