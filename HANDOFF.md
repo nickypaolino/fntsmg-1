@@ -44,7 +44,7 @@ The environment variables `JIELI_TOOLCHAIN` and `AC79_SDK` override those two in
 
 | Command | What it does |
 |---|---|
-| `cd firmware && ./build.sh` | Builds the device firmware at `firmware/out/fntsmg-1.fwsc`. **The run then exits 1** at the installer-site step (see Known issues), but the firmware file is already written. |
+| `cd firmware && ./build.sh` | Builds the device firmware at `firmware/out/fntsmg-1.fwsc`, plus the installer site at `out/sitio`. |
 | `cd firmware && ./build.sh mt` | Builds the 8-channel USB audio variant at `out/fntsmg-1-8pistas.fwsc`. Exits 0. |
 | `sh firmware/host/build.sh` | Runs the host simulator, which writes screenshots (`.ppm`) and `pantallas.wav` to `firmware/host/out/`. **Exit 127 is expected on Linux**: it only means `sips`, the Mac image converter, is missing. |
 | `FG_PRESETS_BIN=/tmp/presets_oir python3 -I motores/tools/presets.py` | Re-measures and re-levels all presets. **This rewrites source files** (see the preset tool section). |
@@ -63,7 +63,7 @@ To check for memory errors, compile the simulator sources (the list is in `firmw
    - Pressing a performance FX shows its name.
    - The bit-crusher rounds to nearest.
 2. **`6e7e0e3`**
-   - Key-lighting setting: GLO page 3, "TECLAS". It needs the Felucca change `8c18774` (`fg_box_keys_half`).
+   - Key-lighting setting: GLO page 3, "TECLAS". It needs the Felucca change `8c18774` (`fg_box_keys_half`). The Felucca branch also carries the `make_site.py` fix.
    - DC blocker on the master output.
 3. **`8d7d287`**
    - Smoothed, interpolated synth cutoff and a ramped mixer filter, so no zipper noise.
@@ -123,9 +123,8 @@ To check for memory errors, compile the simulator sources (the list is in `firmw
 - **Nothing has been tested on real hardware.**
   - DUB uses about 40% more CPU and CUERDAS about 20% more. The firmware has an automatic load limit at 78%.
   - Listen to the preset level changes (`d5c3e5d`) first: that's the commit most likely to need reverting.
-- **The plain `./build.sh` exits 1 at `make_site.py`. This bug was already there before this work.**
-  - The author's Felucca commit `64da65b` changed the package identity to `FM-1_368764`.
-  - `vendor/Felucca/web/make_site.py` still requires `FM-1_9xx`.
-  - Fix: widen that regex in the Felucca fork, or skip the site step.
+- **Fixed: `make_site.py` rejected this firmware's package ID.**
+  - It only accepted `FM-1_9xx`, but since the author's Felucca commit `64da65b` the package ID is `FM-1_368764`.
+  - It now also accepts exactly the `FELUCCA_PRODUCT` value (Felucca fork, branch `claude/key-lighting`).
 - **The browser builds (`caja/*.wasm`, `espejo/espejo.wasm`, `motores/lab/motores.wasm`) are out of date.** They're committed prebuilt files and need an emscripten rebuild (`./build.sh emu` uses Docker).
 - **Flashing:** see the project page and `firmware/tools/fm1.py`. For development, `FELUCCA_CDC_DEFAULT=1 ./build.sh mt` turns on the USB serial console.
