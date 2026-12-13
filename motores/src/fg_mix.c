@@ -280,7 +280,9 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
         g0 += gstep;
         int32_t gm = (int32_t)(((int64_t)g0 * makeup) >> 12);
         int32_t l = (int32_t)(((int64_t)L[i] * gm) >> 12), r = (int32_t)(((int64_t)R[i] * gm) >> 12);
-        outl[i] += fg_soft(l * 2 / 3); outr[i] += fg_soft(r * 2 / 3);
+        l = l * 2 / 3; r = r * 2 / 3;
+        m->dc_l += ((l << 8) - m->dc_l) >> 10; m->dc_r += ((r << 8) - m->dc_r) >> 10;   /* quita el DC (~7 Hz) antes del recorte */
+        outl[i] += fg_soft(l - (m->dc_l >> 8)); outr[i] += fg_soft(r - (m->dc_r >> 8));
     }
     m->comp_gain = want;
 }

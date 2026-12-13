@@ -1,4 +1,4 @@
 [submodule "vendor/Felucca"]
 	path = vendor/Felucca
-	url = https://github.com/fantasmogenesis/Felucca.git
-	branch = groovebox
+	url = https://github.com/nickypaolino/Felucca.git
+	branch = claude/key-lighting

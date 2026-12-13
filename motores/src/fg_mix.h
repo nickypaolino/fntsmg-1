@@ -70,6 +70,7 @@ typedef struct {
     int32_t pump_env;                     /* envolvente del bombo: agacha a las demás */
     uint32_t gate_len, gate_pos;          /* GATE: medio dieciseisavo encendido, medio apagado */
     uint32_t crush_cnt; int32_t crush_l, crush_r;
+    int32_t dc_l, dc_r;                                   /* bloqueador de DC del bus maestro (Q8) */
     fg_svf_t rs; uint32_t riser_t; int32_t riser_amp, riser_f;
     uint32_t frz_t;                       /* CONGELA: muestras desde que se prendió (los primeros ~90 ms entran a la reverb) */
     uint32_t seed;

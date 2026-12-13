@@ -187,6 +187,7 @@ typedef struct fg_box {
     uint8_t proj_slot, pdirty;              /* la ranura del proyecto (+1; 0: ninguna) y si cambió desde que se abrió o guardó */
     uint8_t fl_pend, fl_i, fl_src;          /* guardar, borrar o pegar una ranura tocando: se hace al parar (FBA_*) */
     uint8_t save_open;                      /* SAVE abrió las RANURAS al apretarlo: al soltarlo no regresa */
+    uint8_t keyled;                         /* GLO pág. 3: teclas 0 según estado, 1 apagadas tenues, 2 todas prendidas, 3 tenues solo 1/5/9/13 */
     uint8_t avisos, ubic, tip_seen;         /* GLO pág. 3: avisos 0 cortos, 1 largos, 2 fijos; la franja de ubicación; el aviso de los gestos ya salió */
     uint32_t idle_ms, rest_ms;              /* lo último que se tocó; el último golpe de la pantalla de reposo */
     int32_t batt;                           /* la batería (la plataforma: lectura del ADC, 0 = no se sabe) */
@@ -264,6 +265,7 @@ void fg_box_key(fg_box_t *b, unsigned k, int down);
 void fg_box_enc(fg_box_t *b, unsigned role, int steps);
 void fg_box_tick(fg_box_t *b, uint32_t now_ms);
 void fg_box_leds(fg_box_t *b, uint32_t *buttons, uint32_t *keys);
+uint32_t fg_box_keys_half(const fg_box_t *b, uint32_t keys);   /* teclas apagadas que van a media luz (según GLO TECLAS; keys = lo que dio fg_box_leds) */
 uint32_t fg_box_leds_half(const fg_box_t *b);   /* botones de página a media luz (los que no están elegidos) */
 /* audio, antes de fg_box_audio: un byte de reloj (F8 FA FB FC) que llegó age muestras antes de este bloque */
 void fg_box_clock(fg_box_t *b, uint8_t byte, uint32_t age);

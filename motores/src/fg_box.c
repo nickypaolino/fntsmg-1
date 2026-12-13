@@ -1024,9 +1024,9 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
             g->kind = TK_GLO; g->idx = (uint8_t)k; g->label = L[k]; g->min = MI[k]; g->max = MA[k]; g->step8 = ST[k]; return 1;
         }
         if (b->pn == 2) {                                /* pág. 3: la pantalla (del aparato, no del proyecto) */
-            static const char *const L[4] = {"INTERFAZ", "UBICACIÓN", 0, 0};
-            static const int16_t MA[4] = {2, 1, 0, 0};
-            static const uint16_t ST[4] = {96, 64, 0, 0};
+            static const char *const L[4] = {"INTERFAZ", "UBICACIÓN", "TECLAS", 0};
+            static const int16_t MA[4] = {2, 1, 3, 0};
+            static const uint16_t ST[4] = {96, 64, 64, 0};
             g->label = L[k] ? L[k] : "–";
             if (!L[k]) return 0;
             g->kind = TK_GLO3; g->idx = (uint8_t)k; g->label = L[k]; g->max = MA[k]; g->step8 = ST[k]; return 1;
@@ -1069,7 +1069,7 @@ static int tget(fg_box_t *b, const tgt_t *g)
     case TK_LFO: return b->s.lfo[t][g->idx];
     case TK_GLO: return g->idx == 0 ? b->s.bpm : g->idx == 1 ? b->s.swing : g->idx == 2 ? b->s.transp : b->s.scale;
     case TK_GLO2: return g->idx == 0 ? b->s.muteq : g->idx == 1 ? b->s.reloj : g->idx == 2 ? fg_lang : b->s.mnotes;
-    case TK_GLO3: return g->idx == 0 ? b->avisos : b->ubic;
+    case TK_GLO3: return g->idx == 0 ? b->avisos : g->idx == 1 ? b->ubic : b->keyled;
     case TK_CHAIN: { unsigned r = b->crow_cur; return g->idx == 0 ? (b->s.crow[r] == 255 ? 0 : b->s.crow[r] + 1) : g->idx == 1 ? b->s.crep[r] : b->s.chain_on; }
     }
     return 0;
@@ -1158,7 +1158,7 @@ static void tset(fg_box_t *b, const tgt_t *g, int v)
         else { if (g->idx == 1) b->s.reloj = (uint8_t)v; else b->s.mnotes = (uint8_t)v; send_midi_cfg(b); }
         break;
     case TK_GLO3:                                        /* (del aparato, no del proyecto) */
-        if (g->idx == 0) b->avisos = (uint8_t)v; else b->ubic = (uint8_t)v;
+        if (g->idx == 0) b->avisos = (uint8_t)v; else if (g->idx == 1) b->ubic = (uint8_t)v; else b->keyled = (uint8_t)v;
         dev_dirty = 1;
         return;
     case TK_CHAIN: {
@@ -1287,6 +1287,7 @@ static void tfmt(fg_box_t *b, const tgt_t *g, int v, char *o, unsigned cap)
         return;
     case TK_GLO3:
         if (g->idx == 0) { static const char *const A[3] = {"1 SEG", "2 SEG", "NO QUITAR"}; scpy(o, A[clampi(v, 0, 2)], cap); }
+        else if (g->idx == 2) { static const char *const K[4] = {"SEGÚN ESTADO", "TENUES", "TODAS", "TENUES 1-5-9-13"}; scpy(o, K[clampi(v, 0, 3)], cap); }
         else scpy(o, v ? "SÍ" : "NO", cap);
         return;
     case TK_CHAIN:
@@ -1461,7 +1462,7 @@ static void ub_flush(fg_box_t *b)
 static void dev_flush(fg_box_t *b)
 {
     if (!dev_dirty || !b->store_write || b->playing) return;
-    uint8_t d[3] = {1, fg_lang, (uint8_t)((b->avisos & 3u) | (b->ubic ? 0u : 4u) | (b->tip_seen ? 8u : 0u))};   /* [versión][idioma][avisos, sin franja, gestos vistos] */
+    uint8_t d[4] = {1, fg_lang, (uint8_t)((b->avisos & 3u) | (b->ubic ? 0u : 4u) | (b->tip_seen ? 8u : 0u)), b->keyled};   /* [versión][idioma][avisos, sin franja, gestos vistos][teclas] */
     if (!b->store_write(FBX_DEV_SLOT, d, sizeof d)) dev_dirty = 0; else b->retry_ms = b->now + 30000u;
 }
 static void dev_load(fg_box_t *b)
@@ -1469,6 +1470,7 @@ static void dev_load(fg_box_t *b)
     uint8_t d[8]; uint32_t n = 0;
     if (b->store_read && !b->store_read(FBX_DEV_SLOT, d, sizeof d, &n) && n >= 2u && d[0] == 1u && d[1] < FG_LANGS) fg_lang = d[1];
     if (n >= 3u && d[0] == 1u) { b->avisos = (d[2] & 3u) <= 2u ? d[2] & 3u : 1u; b->ubic = !(d[2] & 4u); b->tip_seen = (d[2] & 8u) != 0; }
+    if (n >= 4u && d[0] == 1u) b->keyled = d[3] <= 3u ? d[3] : 0u;
 }
 /* el banco desde un búfer (la flash o la app); 0 = bien */
 static int ub_from(const uint8_t *q, uint32_t n)
@@ -2677,7 +2679,21 @@ void fg_box_leds(fg_box_t *b, uint32_t *btn, uint32_t *keys)
         if (KEYW[k] >= 0 && ((w >> KEYW[k]) & 1u)) km |= 1u << k;
         if (KEYB[k] >= 0 && ((bk >> KEYB[k]) & 1u)) km |= 1u << k;
     }
+    if (b->keyled == 2u) km = (1u << FBX_KEYS) - 1u;      /* GLO TECLAS: todas prendidas */
     *btn = bt; *keys = km;
+}
+
+/* GLO TECLAS: las teclas que no están prendidas, a media luz (todas, o solo las de 1/5/9/13 para ver los cuatro tiempos) */
+uint32_t fg_box_keys_half(const fg_box_t *b, uint32_t keys)
+{
+    uint32_t h = 0;
+    if (b->keyled == 0u || b->keyled == 2u) return 0;
+    for (unsigned k = 0; k < FBX_KEYS; k++) {
+        if ((keys >> k) & 1u) continue;
+        if (b->keyled == 3u && !(KEYW[k] >= 0 && (KEYW[k] & 3) == 0)) continue;
+        h |= 1u << k;
+    }
+    return h;
 }
 
 uint32_t fg_box_leds_half(const fg_box_t *b)
