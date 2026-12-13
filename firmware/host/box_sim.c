@@ -121,6 +121,7 @@ int main(int argc, char **argv)
     tap(FB_SEQ); run(1500); shot("fill-pasos");
     tap(FB_FX); step(15); run(100);
     tap(FB_SEQ); run(1500);
+    black(0, 1); black(0, 0); run(100); shot("banner-tomb"); black(4, 1); black(4, 0); run(100); shot("banner-wraith"); black(2, 1); black(2, 0); run(100); shot("banner-knell"); run(2500);
     black(9, 1); step(3); shot("copiar"); black(9, 0); run(1400);
     black(10, 1); run(100); shot("pegar"); black(10, 0); run(100);
     black(8, 1); run(100); shot("mute"); black(8, 0); run(100);

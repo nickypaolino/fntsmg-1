@@ -13,7 +13,7 @@ static int px_take_buf(int user);                          /* (shares pack_buf w
 
 /* ------------------------------------------------------------------ tablas --- */
 
-static const char *const TN[8] = {"KICK", "SNARE", "METAL", "PERC", "SYNTH A", "SYNTH B", "SYNTH C", "SYNTH D"};
+static const char *const TN[8] = {"TOMB", "HEX", "KNELL", "RITE", "WRAITH", "COVEN", "WARD", "OMEN"};   /* (the sigil names: the same in all three languages) */
 #define DSAMPLE 2u                                       /* SAMPLE on the percussion (on the synths: FGY_SAMPLE) */
 /* Each track's engines (0.10). Each has its place in the project (s.model, s.p[t][m]), which doesn't move between
  * versions: the old ones stay where they were and the new ones go after. ENGINE walks through them in ORD. The ones that were removed
@@ -1897,6 +1897,7 @@ static void open_view(fg_box_t *b, unsigned pg)
 }
 
 static int save_project(fg_box_t *b, unsigned slot);
+static void save_here(fg_box_t *b);
 static void load_project(fg_box_t *b, unsigned slot);
 static void auto_save(fg_box_t *b);
 
@@ -2042,8 +2043,8 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
                 else go_home(b);
             }
             break;
-        case FB_SAVE:                                    /* in the SLOTS, SAVE alone (without a white key): back */
-            if (!b->save_open && !(b->used_btn & (1u << FB_SAVE)) && b->page == PG_SLOTS) go_home(b);
+        case FB_SAVE:                                    /* in the SLOTS, SAVE alone (without a white key): SAVE SAVE writes this project */
+            if (!b->save_open && !(b->used_btn & (1u << FB_SAVE)) && b->page == PG_SLOTS) save_here(b);
             b->save_open = 0;
             break;
         case FB_REC:
@@ -2336,10 +2337,22 @@ static void new_project(fg_box_t *b, unsigned slot)
     resume_audio(b);
     clear_acc(b);
     mark(b);
-    b->proj_slot = (uint8_t)(slot + 1u); b->pdirty = 1;   /* (it isn't written: SAVE + its number) */
+    b->proj_slot = slot < 16u ? (uint8_t)(slot + 1u) : 0; b->pdirty = 1;   /* (it isn't written: SAVE, SAVE; slot 16+: untitled, no slot yet) */
     undo_reset(b);
-    v[0] = 0; scpy(v, "SLOT ", sizeof v); cati(v, (int)slot + 1, sizeof v);
+    v[0] = 0;
+    if (slot < 16u) { scpy(v, "SLOT ", sizeof v); cati(v, (int)slot + 1, sizeof v); } else scpy(v, "UNTITLED", sizeof v);
     show_ov(b, "NEW PROJECT", v, 256);
+}
+/* SAVE, SAVE: keep this version. Into the slot the project came from, or the first empty one if it's untitled; no confirmation
+ * (it's your own project). With 16 full slots and no project slot there's nowhere to put it: it says so */
+static void save_here(fg_box_t *b)
+{
+    unsigned i = 16;
+    if (b->proj_slot) i = b->proj_slot - 1u;
+    else for (unsigned k = 0; k < 16; k++) if (!((b->slots >> k) & 1u)) { i = k; break; }
+    if (i >= 16) { show_ov(b, "SLOTS FULL", "SAVE + A KEY REPLACES", 0); return; }
+    b->arm = 0;
+    slot_save(b, i);
 }
 static void slots_press(fg_box_t *b, unsigned i)
 {
@@ -2476,6 +2489,11 @@ static void black_press(fg_box_t *b, unsigned i)
 {
     b->bdown |= (uint16_t)(1u << i);
     if (i >= 8) return;
+    if (b->page == PG_SLOTS && i == 0 && !held(b, FB_SAVE) && !held(b, FB_REC) && !held_b(b, BK_MUTE) && !held_b(b, BK_COPY) && !held_b(b, BK_PASTE)) {
+        if (b->pdirty && !armed(b, FBA_NEW, 16)) { arm_ask(b, FBA_NEW, 16, "UNSAVED CHANGES", "PRESS AGAIN FOR NEW"); return; }   /* (no undo for this yet) */
+        b->arm = 0; new_project(b, 16);                  /* NEW: black key 1 on the Projects page; no slot needed */
+        return;
+    }
     if (held_b(b, BK_MUTE)) { toggle_mute(b, i); return; }
     if (held_b(b, BK_COPY)) { b->copy_kind = 3; b->copy_idx = (int8_t)i; b->copy_pat = b->s.cur; show_ov(b, "COPIED", TN[i], 0); return; }
     if (held_b(b, BK_PASTE)) {
@@ -2548,7 +2566,7 @@ void fg_box_tick(fg_box_t *b, uint32_t now)
     }
     if (tip_due && !b->intro && now - b->intro_t0 > 3200u) {   /* once (the first time 0.10 starts): the new gestures */
         tip_due = 0;
-        show_ov(b, "SAVE + 1 TO 16 SAVES", "REC + 1 TO 16 DELETES", -1);
+        show_ov(b, "SAVE AGAIN SAVES THIS ONE", "BLACK KEY 1 = NEW", -1);
         b->ov.until = now + 6000u;
         b->tip_seen = 1; dev_dirty = 1;
     }
@@ -2693,7 +2711,7 @@ void fg_box_leds(fg_box_t *b, uint32_t *btn, uint32_t *keys)
         int pg = page_of(id), on = 0;
         if (pg >= 0) on = b->page == pg;
         else if (id == FB_HOME) on = b->page == PG_PATS || b->page == PG_CHAIN;
-        else if (id == FB_SAVE) on = b->page == PG_SLOTS;
+        else if (id == FB_SAVE) on = b->page == PG_SLOTS || (b->fl_pend && ((b->now >> 9) & 1u));   /* (a save waiting for the stop blinks slowly) */
         else if (id == FB_SEQ) on = b->seqmode;
         else if (id == FB_PLAY) on = b->playing;
         else if (id == FB_REC) on = b->rec;
@@ -2725,6 +2743,7 @@ uint32_t fg_box_leds_half(const fg_box_t *b)
 {
     uint32_t h = 0;
     for (unsigned id = 0; id < FB_NBTN; id++) { int pg = page_of(id); if (pg >= 0 && b->page != pg) h |= 1u << id; }
+    if (b->pdirty && b->page != PG_SLOTS && !b->fl_pend) h |= 1u << FB_SAVE;   /* unsaved changes: half light, on every page */
     return h;
 }
 

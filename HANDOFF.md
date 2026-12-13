@@ -188,3 +188,14 @@ The plan is finished. Commits on `claude/determined-pascal-wz7jjl`, in order:
 **Next:**
 - Hardware testing (see Known issues).
 - Optionally add `crash_test`, `mig_test`, `mig8_test` and `perf_test` to `pruebas.sh`. They were not run in the last pass.
+
+## UX work (Sigil direction) and Save, this branch
+
+Design lives on the canvas artifact (boards Main, Screens, QoL, Sigil*). Decisions from the owner:
+- **Banner** layout for v1: the track name on a 48 px strip in the track's ink, engine name under it. Done for the track-chosen screen.
+- **1-bit** first pass: the visual keeps the one-tint Bayer dither, tinted with the track's ink. No 16-level ramp yet.
+- Track names: TOMB, HEX, KNELL, RITE, WRAITH (not "WRAITH DOG"), COVEN, WARD, OMEN. Names are the same in all languages (rows in `lang.tsv`). Web pages (Caja, Estacion) still show the old names.
+- **Sigils are not built.** WRAITH's sigil must read as a dog. Needs integer shape primitives in `fg_vis` (see the design handoff estimate).
+- **Step page:** the "obelisk" page does not exist in this firmware. Today the steps show only on the 16 key LEDs, and PG_PASO (hold a step) shows its condition, chance, ratchet and nudge. A step has three levels (off / hit / accent), not a velocity. Proposed reconciliation: an obelisk view on the SEQ page with column height 0 / 60% / 100%, a hot playhead column, drawn with rects only. Not built; needs a decision on where it shows (idle SEQ page vs. while holding a step).
+- **Save, phase 1 (no format change), partly done:** SAVE then SAVE writes the current project (or the first empty slot if untitled), HOME leaves the Projects page, black key 1 on that page starts an untitled project (asks again if there are unsaved changes), SAVE LED is half-lit with unsaved changes and blinks while a save waits for stop. Still to do: 1 s holds with a filling bar for replace and delete, single-tap open and revert, undo for open/new (needs the A/B flash region, phases 2 and 3).
+- Not run on hardware or through the firmware build (no JieLi toolchain in the session that made this change). Host tests pass.

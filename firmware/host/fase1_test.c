@@ -253,8 +253,22 @@ int main(void)
     ok(!SLOTN[7] && B.fl_pend, "playing: SAVE + white key waits for you to stop");
     tap(FB_PLAY); run(100);
     ok(SLOTN[7] && B.proj_slot == 8 && !B.fl_pend, "on stop, it saves");
+    B.pdirty = 1;
     tap(FB_SAVE); run(20);
-    ok(B.page == PG_EDIT, "SAVE otra vez: de regreso");
+    ok(B.page == PG_SLOTS && B.proj_slot == 8 && !B.pdirty && SLOTN[7], "SAVE again in the Projects: writes this project's slot, stays there");
+    tap(FB_HOME); run(20);
+    ok(B.page != PG_SLOTS, "HOME leaves the Projects");
+    {
+        unsigned full = 0; for (unsigned k = 0; k < 16; k++) full += SLOTN[k] ? 1u : 0u;
+        tap(FB_SAVE); run(20);
+        black(0, 1); black(0, 0);
+        ok(B.proj_slot == 0 && B.pdirty, "NEW (black key 1) starts an untitled project with no slot needed");
+        ok(!(fg_box_leds_half(&B) & (1u << FB_SAVE)), "(on the Projects page the SAVE light is full, not half)");
+        tap(FB_SAVE); run(20);
+        unsigned now = 0; for (unsigned k = 0; k < 16; k++) now += SLOTN[k] ? 1u : 0u;
+        ok(B.proj_slot != 0 && !B.pdirty && now == full + 1u, "SAVE again on an untitled project takes the first empty slot");
+        tap(FB_HOME); run(20);
+    }
     { uint32_t n = 0; static uint8_t buf[16384]; B.proj_slot = 8; B.pdirty = 1; n = fg_box_pack(&B, buf, sizeof buf); B.proj_slot = 0; B.pdirty = 0;
       fg_box_unpack(&B, buf, n); ok(B.proj_slot == 8 && B.pdirty == 1, "the autosave remembers the slot and whether there are changes"); }
     /* mix lock: hold a step, tap ENV without releasing it and turn */
