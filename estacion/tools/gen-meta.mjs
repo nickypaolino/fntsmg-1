@@ -49,7 +49,7 @@ const presets = n => init(pre, n).map(([nombre, p]) => ({ nombre, p }));
 const samples = n => [...smp.match(new RegExp(`${n}\\[\\] = \\{(.*)\\};`))[1].matchAll(/"([^"]*)"\}/g)].map(m => m[1]).slice(0, +(smp.match(new RegExp(`${n}_N = (\\d+)`)) || [0, 999])[1]);   /* an empty bank brings a filler: count _N */
 
 const M = {
-  pistas: init(box, 'TN'),
+  pistas: init(box, 'fbx_tn'),
   modelos, orden, perillas,
   mezcla: init(box, 'MIXL'),
   fx: init(box, 'FXL'),
