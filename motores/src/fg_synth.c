@@ -1,5 +1,15 @@
 #include "fg_synth.h"
 
+/* coeficiente del filtro desde el índice de corte: un polo (1/4 por bloque de 16, ~1.5 ms) y interpolación entre
+ * entradas de la tabla, para que girar una perilla no suene a escalones */
+static inline int32_t cut_g(fgy_voice_t *v, int32_t idx)
+{
+    int32_t t = (idx < 0 ? 0 : idx > 1023 ? 1023 : idx) << 4;
+    if (v->idx_s) v->idx_s = (int16_t)(v->idx_s + ((t - v->idx_s) >> 2)); else v->idx_s = (int16_t)t;
+    int32_t i = v->idx_s >> 4, f = v->idx_s & 15, g0 = FG_CUT_G[i], g1 = FG_CUT_G[i < 1023 ? i + 1 : i];
+    return g0 + (((g1 - g0) * f) >> 4);
+}
+
 static const uint8_t DEF[FGY_MODELS][FGY_NP] = {
     {26, 20, 60, 35, 60, 75, 40, 100},    /* sh: bajo de electro */
     {20, 35, 95, 85, 45, 0, 25, 100},     /* ácido */
@@ -79,7 +89,7 @@ static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
             int32_t e = (int32_t)(v->env >> 15);
             int32_t idx = 150 + (int32_t)p[3] * 800 / 127 + (int32_t)(((int64_t)e * ((int32_t)p[5] * 620 / 127 + (v->accent ? 120 : 0))) >> 15)
                         + ((v->note_q8 >> 8) - 48) * 5;
-            g = FG_CUT_G[idx < 0 ? 0 : idx > 1023 ? 1023 : idx];
+            g = cut_g(v, idx);
         }
         uint32_t t = v->ph[0] >> 16;
         int32_t b1 = blep(t, dt, rdt) >> 1, x, saw = 0, pul = 0;        /* (cada parte solo si se oye: en el FM-1 cuesta) */
@@ -129,7 +139,7 @@ static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
             v->inc[1] = (uint32_t)(((uint64_t)v->inc[0] * (65536u + (rug > 64 ? (rug - 64u) * 196608u / 63u : 0u))) >> 16);
             int32_t idx = 120 + (int32_t)v->p[1] * 800 / 127 + (int32_t)(((int64_t)(v->env >> 15) * ((int32_t)v->p[3] * 720 / 127 + (v->accent ? 150 : 0))) >> 15)
                         + ((v->note_q8 >> 8) - 36) * 8;
-            g = FG_CUT_G[idx < 0 ? 0 : idx > 1023 ? 1023 : idx];
+            g = cut_g(v, idx);
         }
         uint32_t old = v->ph[0];
         v->ph[0] += v->inc[0];
@@ -219,7 +229,7 @@ static void cuerdas_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
                 v->gwinc[0] = inc; v->gwinc[1] = inc + dd; v->gwinc[2] = inc - dd; v->gwinc[3] = inc >> 1;
             }
             int32_t idx = 250 + (int32_t)v->p[2] * 650 / 127 + ((v->note_q8 >> 8) - 48) * 3;
-            g = FG_CUT_G[idx < 0 ? 0 : idx > 1023 ? 1023 : idx];
+            g = cut_g(v, idx);
         }
         int32_t s;
         if (v->nn > 1u) {
@@ -271,7 +281,7 @@ static void textura_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
             int32_t w = fg_mul15(fg_sin(v->sph), (int32_t)v->p[3] * 258);
             for (unsigned k = 0; k < heads; k++) st[k] = tex_step((heads > 1u ? v->nq[k] : v->note_q8) + (w >> 7), sm);
             int32_t idx = 300 + (int32_t)v->p[4] * 600 / 127 + (w >> 6);
-            g = FG_CUT_G[idx < 0 ? 0 : idx > 1023 ? 1023 : idx];
+            g = cut_g(v, idx);
         }
         int32_t x = 0;
         for (unsigned k = 0; k < heads; k++) x += fg_smpv_next(&v->hd[k], st[k]);
@@ -311,7 +321,7 @@ static void dron_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
             }
             pw = 0x80000000u + (uint32_t)(m * 40000);
             int32_t idx = 280 + (int32_t)p[4] * 640 / 127 + (m >> 7) + ((v->note_q8 >> 8) - 48) * 2;
-            g = FG_CUT_G[idx < 0 ? 0 : idx > 1023 ? 1023 : idx];
+            g = cut_g(v, idx);
         }
         int32_t s = 0;
         for (unsigned k = 0; k < no; k++) {
@@ -348,7 +358,7 @@ static void dub_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
             const int8_t *ch = DUBCH[v->p[1] * 8u / 128u];
             for (int k = 0; k < 3; k++) v->gwinc[k] = fg_note_inc(v->note_q8 + ch[k] * 256);
             int32_t idx = 200 + (int32_t)v->p[2] * 600 / 127 + (int32_t)(((int64_t)(v->env >> 15) * 260) >> 15);
-            g = FG_CUT_G[idx > 1023 ? 1023 : idx];
+            g = cut_g(v, idx);
         }
         int32_t s = 0;
         for (int k = 0; k < 3; k++) { s += (v->gpos[k] < 0x60000000u ? 20000 : -12000); v->gpos[k] += v->gwinc[k]; }   /* pulsos de 37 % */
@@ -496,7 +506,7 @@ void fg_synth_trig(fg_synth_t *s, unsigned vel, const uint8_t *ov, unsigned mask
         v->gstep = (v->target_q8 - v->note_q8) / steps;
     }
     s->last_q8 = v->target_q8;
-    v->on = 1;
+    v->on = 1; v->idx_s = 0;
     switch (v->model) {
     case FGY_SH: sh_trig(v, vel); break;
     case FGY_ACIDO: acido_trig(v, vel); break;

@@ -34,7 +34,8 @@ void fg_mix_strip(fg_mix_t *m, unsigned t, unsigned which, unsigned v)
         uint32_t hz = f < 64u ? (uint32_t)(((uint64_t)60u * fg_exp2_q16(f * 65536u * 82u / 640u)) >> 16)
                               : (uint32_t)(((uint64_t)20u * fg_exp2_q16((f - 64u) * 65536u * 86u / 630u)) >> 16);
         if (hz > 15000u) hz = 15000u;
-        s->ff = fg_svf2_f(hz);
+        s->ff_t = (uint16_t)fg_svf2_f(hz);
+        if (!s->ff) s->ff = s->ff_t;
         s->fq = 30000;                                      /* (un poco de resonancia fija: la perilla es ANCHO) */
     }
 }
@@ -128,6 +129,7 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
         if (sr > 32767) sr = 32767;
         unsigned wid = s->v[FGX_WIDTH], wdel = 20u + wid * 7u / 4u;   /* ANCHO: 0.5 .. 5.5 ms al otro lado */
         int32_t wg = (int32_t)wid * 200;
+        if (s->ff && s->ff != s->ff_t) s->ff += (s->ff_t - s->ff + (s->ff_t > s->ff ? 1 : -1)) / 2;   /* (a la mitad por bloque) */
         unsigned filt = s->v[FGX_FILT] != 64u && s->ff, sat = s->v[FGX_SAT];
         int32_t drive = 4096 + (int32_t)sat * 150, dk = (int32_t)s->v[FGX_DUCK] * 195;   /* SIDECHAIN 64 = los ~4 dB de siempre */
         int32_t *x = in[t];
@@ -179,9 +181,12 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
             if (m->dlen != m->dlen_t) m->dlen += m->dlen < m->dlen_t ? 1u : (uint32_t)-1;   /* otro tempo: el largo se desliza (1 por paso) */
             uint32_t rp = (m->dpos - (m->dlen >> 1)) & (FG_DLEN - 1u);
             int32_t sl = m->dl[rp], sr = m->dr[rp];
+            if (m->dlen & 1u) { uint32_t rq = (rp - 1u) & (FG_DLEN - 1u); sl = (sl + m->dl[rq]) >> 1; sr = (sr + m->dr[rq]) >> 1; }   /* medio paso a 22 kHz: interpola */
             m->dlpl += fg_mul15(sl - m->dlpl, dla); m->dlpr += fg_mul15(sr - m->dlpr, dla);
-            m->dl[m->dpos] = (int16_t)fg_clamp16((m->dacc >> 1) + fg_mul15(m->dlpr, fb));
-            m->dr[m->dpos] = (int16_t)fg_clamp16(fg_mul15(m->dlpl, fb));
+            int32_t fbl = fg_mul15(m->dlpr, fb), fbr = fg_mul15(m->dlpl, fb);
+            m->dhl += fg_mul15(fbl - m->dhl, 934); m->dhr += fg_mul15(fbr - m->dhr, 934);   /* pasaaltos ~100 Hz: sin lodo en los graves */
+            m->dl[m->dpos] = (int16_t)fg_clamp16(fg_soft((m->dacc >> 1) + fbl - m->dhl));   /* y satura suave, no recorta */
+            m->dr[m->dpos] = (int16_t)fg_clamp16(fg_soft(fbr - m->dhr));
             m->dpos = (m->dpos + 1u) & (FG_DLEN - 1u);
             m->dacc = 0;
             m->dpl = m->dcl; m->dpr = m->dcr; m->dcl = sl; m->dcr = sr;

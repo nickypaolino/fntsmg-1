@@ -28,6 +28,7 @@ enum {                                    /* performance FX (bits): varios a la 
 
 typedef struct {
     uint8_t v[FGX_STRIP], mute, solo;
+    uint16_t ff_t;                        /* la meta del filtro; ff la alcanza por bloque (sin zipper). Va en el relleno: no cuesta RAM */
     fg_svf_t sv;                          /* FILTRO de la pista (64: abierto); su corte y amortiguación */
     int32_t ff, fq;
     int32_t xrev;                         /* envío extra a la reverb que pide el motor (TEXTURA: LAVADO), Q15 */
@@ -58,6 +59,7 @@ typedef struct {
     uint32_t dlen, dpos, step, dlen_t;    /* delay: largo en muestras (lo fija el tempo; dlen va hacia dlen_t poco a poco: sin clic) */
     int16_t dl[FG_DLEN], dr[FG_DLEN];
     int32_t dlpl, dlpr;
+    int16_t dhl, dhr;                     /* pasaaltos (~100 Hz) de la realimentación del delay */
     int32_t dacc, dpl, dpr, dcl, dcr;     /* delay a media tasa: entrada acumulada, salida anterior y actual */
     uint8_t dph;
     fg_comb_t cl[4], cr[4];
