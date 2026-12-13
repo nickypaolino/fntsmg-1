@@ -628,9 +628,10 @@ void fg_vis_frame(fg_vis_t *V, const fg_vis_ui_t *ui)
     V->nents = (uint16_t)w;
     if (ui->view == FG_VIEW_VIS) {                /* the selected track's sigil, over the trails */
         int32_t lv = V->level[ui->sel & 7u] * 8 / 5;
-        int m = (int)((lv > 32768 ? 32768 : lv) >> 7);
+        int tgt = ui->morph1 ? (int)ui->morph1 - 1 : (int)((lv > 32768 ? 32768 : lv) >> 7);
+        V->mor += (int16_t)((tgt - V->mor) / 3);             /* (it follows, it does not jump) */
         V->clip1 = 0; V->tex = 0;
-        sg_draw(V, ui->sel, m, V->kph >> 5);
+        sg_draw(V, ui->sel, V->mor < 0 ? 0 : V->mor > 256 ? 256 : V->mor, V->kph >> 5);
     }
     if (ui->view == FG_VIEW_MIX) renderMixer(V, ui);
     if (ui->view == FG_VIEW_PAT) renderPatterns(V, ui);

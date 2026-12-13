@@ -139,6 +139,30 @@ static const char *PL(const fg_box_t *b, unsigned t, unsigned i)
     if (c != CN_OLD) return FGC_LAB[c][i];
     return is_synth(t) ? PLAB_Y[m % FGY_MODELS][i] : PLAB_D[t][m % 3u][i];
 }
+/* the sigil's driver: the selected track's knob that does what the sigil shows (HEX tone, KNELL decay, RITE density, WRAITH howl,
+ * COVEN spread, WARD open, OMEN phase), found by the knob's name in whatever engine the track has. Returns 0..256, or -1:
+ * no such knob in this engine (and TOMB: the level moves it), then the track's level drives it */
+static int same_label(const char *a, const char *b)
+{
+    while (*a && (uint8_t)*a >= 8 && *a == *b) { a++; b++; }
+    return (!*a || (uint8_t)*a < 8) && !*b;
+}
+int fbx_morph(const fg_box_t *b, unsigned t)
+{
+    static const char *const W[8][10] = {
+        {0}, {"BRIGHT", "COLOR", "FILTER", "TENSION", "MATERIAL", "TIMBRE", 0},
+        {"DECAY", "RESONANCE", "RESONATOR", 0}, {"BOUNCE", "CHAOS", "GRIT", "DIRECTION", "PUNCH", 0},
+        {"FILTER", "INDEX", "BRIGHT", "GROWL", "POSITION", "EDGE", "MODULATION", "LP", "SWEEP", 0},
+        {"DETUNE", "CHORUS", "BEATING", "SPREAD", "DRIFT", "MOTION", "LAYERS", "CROSS", "SUB", "WAVE"},
+        {"FILTER", "BRIGHT", "POSITION", "LP", "EDGE", "WAVE", "ENVELOPE", "RELEASE", 0},
+        {"MOTION", "POSITION", "WAVE", "MATERIAL", "SHAPE", "WARP", "SYNC", "SPIN", "STRETCH", "SYMMETRY"}};
+    t &= 7u;
+    if (is_samp(b, t)) return -1;
+    for (unsigned k = 0; k < 10 && W[t][k]; k++)
+        for (unsigned i = 0; i < 7; i++)
+            if (same_label(PL(b, t, i), W[t][k])) { int v = b->s.p[t][b->s.model[t]][i]; return v > 127 ? 256 : v * 256 / 127; }
+    return -1;
+}
 static void note_name(char *d, int midi, unsigned cap) { scpy(d, NOTES[midi % 12], cap); cati(d, midi / 12 - 1, cap); }
 static int midi_of(int v) { return 24 + v * 61 / 128; }
 static int semi_of(int v) { return v * 61 / 128; }

@@ -169,7 +169,7 @@ void fg_box_frame(fg_box_t *b)
     for (int i = 0; i < 16; i++) if ((b->perf >> i) & 1u) u->perf |= PM[i];
     int chainv = b->page == PG_CHAIN, slotv = b->page == PG_SLOTS;
     u->view = (b->page == PG_PATS || (held(b, FB_HOME) && b->nhome)) && !chainv && !slotv ? FG_VIEW_PAT : b->page == PG_ENV ? FG_VIEW_MIX : FG_VIEW_VIS;
-    u->bpm = b->s.bpm; u->sel = b->sel; u->cur = b->s.cur; u->queued = b->queued;
+    u->morph1 = (uint16_t)(fbx_morph(b, b->sel) + 1); u->bpm = b->s.bpm; u->sel = b->sel; u->cur = b->s.cur; u->queued = b->queued;
     u->used = 0;
     for (unsigned p = 0; p < FBX_NP; p++)
         for (unsigned t = 0; t < 8; t++) for (unsigned s = 0; s < FG_SEQ_NS; s++) if (b->Q.pat[p].tr[t].st[s].v) { u->used |= (uint16_t)(1u << p); t = 8; break; }

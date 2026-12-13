@@ -43,6 +43,24 @@ int main(void)
     B.store_write = s_write; B.store_read = s_read; B.store_has = s_has;
     fg_box_init(&B, VMEM, 240, 240, 4, 1); fg_box_boot(&B); run(3000);
 
+    /* ---- the sigil's driver knob, per track and engine ---- */
+    {
+        int none = 0, total = 0;
+        static const unsigned NS[8] = {4, 5, 4, 5, 16, 16, 16, 16};
+        for (unsigned t = 1; t < 8; t++) for (unsigned m = 0; m < NS[t]; m++) {
+            unsigned keep = B.s.model[t]; B.s.model[t] = (uint8_t)m;
+            int v = fbx_morph(&B, t); total++;
+            if (v < 0) { none++; printf("      (no driver knob: track %u, engine %u: the level drives it)\n", t + 1, m); }
+            B.s.model[t] = (uint8_t)keep;
+        }
+        ok(none * 3 < total, "most engines have a knob for their sigil");
+        while (B.sel != 4) { fg_box_enc(&B, FE_SELECT, 1); run(5); }
+        int d0 = fbx_morph(&B, 4);
+        for (unsigned i = 0; i < 7; i++) B.s.p[4][B.s.model[4]][i] = 127;
+        int d1 = fbx_morph(&B, 4);
+        ok(d0 != d1 && d1 == 256, "WRAITH's driver follows its knob");
+        B.vui.morph1 = 0; (void)d0;
+    }
     /* ---- each pattern's sound ---- */
     while (B.sel != 4) { fg_box_enc(&B, FE_SELECT, 1); run(5); }
     unsigned m0 = B.s.model[4];
