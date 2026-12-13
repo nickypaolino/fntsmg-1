@@ -13,7 +13,7 @@ static int px_take_buf(int user);                          /* (comparte pack_buf
 
 /* ------------------------------------------------------------------ tablas --- */
 
-static const char *const TN[8] = {"TOMB", "HEX", "KNELL", "RITE", "WRAITH", "COVEN", "WARD", "OMEN"};   /* (los sigilos: iguales en los tres idiomas) */
+static const char *const TN[8] = {"BOMBO", "CAJA", "METAL", "PERC", "SINTE A", "SINTE B", "SINTE C", "SINTE D"};
 #define DSAMPLE 2u                                       /* SAMPLE en la percusión (en los sintes: FGY_SAMPLE) */
 /* Los motores de cada pista (0.10). Cada uno tiene su lugar en el proyecto (s.model, s.p[t][m]), que no se mueve entre
  * versiones: los de antes siguen donde estaban y los nuevos van después. ALGO los recorre en ORD. Los que salieron
