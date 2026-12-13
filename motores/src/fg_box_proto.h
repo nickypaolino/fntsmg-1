@@ -370,6 +370,16 @@ static void px_lista(fg_box_t *b, unsigned id)
     if (obj == PO_RANURA) {
         head(PX_LISTA, id, PX_BIEN); w7(FBX_SLOTS + 1u);
         for (unsigned i = 0; i <= FBX_SLOTS; i++) { uint32_t l = 0, c = 0; if (b->store_info) b->store_info(i, &l, &c); w21(l); w32(c); }
+        for (unsigned i = 0; i < FBX_SLOTS; i++) {        /* revision 9: what each project holds (the packed name goes last in each) */
+            uint8_t nm[13]; unsigned nn = 0;
+            while (nn < 12u && b->sidx[i].name[nn]) { nm[nn] = (uint8_t)b->sidx[i].name[nn]; nn++; }
+            w14(b->sidx[i].bpm); w7(b->sidx[i].npat); w14(b->sidx[i].tmask); w7(nn); wpack(nm, nn);
+        }
+        {                                                 /* and the project you have: its slot (+1; 0 none), whether it changed, its name */
+            uint8_t nm[13]; unsigned nn = 0;
+            while (nn < 12u && b->pname[nn]) { nm[nn] = (uint8_t)b->pname[nn]; nn++; }
+            w7(b->proj_slot); w7(b->pdirty); w7(nn); wpack(nm, nn);
+        }
         return;
     }
     if (obj == PO_SAMPLE) {
@@ -497,11 +507,47 @@ static void px_transporte(fg_box_t *b, unsigned id)
     }
     head(PX_TRANSPORTE, id, PX_BIEN); w14(px_own(b));
 }
+/* revision 9: NOMBRE with place 127 renames the project you have; 100 + n (n = 0..15), the project saved in slot n+1 */
+static void px_nombre_proy(fg_box_t *b, unsigned id, unsigned k, const uint8_t *nm, unsigned n)
+{
+    char c[13];
+    uint8_t z[13];
+    unsigned j = n < 12u ? n : 12u;
+    fg_copy(z, nm, j); z[j] = 0;
+    name_clean(c, z);
+    if (!c[0]) { head(PX_NOMBRE, id, PX_NO_ENTIENDO); return; }
+    if (k == 127u) {
+        scpy(b->pname_prev, b->pname, sizeof b->pname_prev); scpy(b->pname, c, sizeof b->pname);
+        b->dirty = 1; b->dirty_ms = b->now; b->pdirty = 1;
+        head(PX_NOMBRE, id, PX_BIEN); w14(px_own(b));
+        return;
+    }
+    unsigned i = k - 100u;
+    if (!((b->slots >> i) & 1u)) { head(PX_NOMBRE, id, PX_VACIO); return; }
+    if (!px_flash_ok(b)) { head(PX_NOMBRE, id, PX_SIN_FLASH); return; }
+    if (b->playing) { head(PX_NOMBRE, id, PX_TOCANDO); return; }
+    if (PX.open) { head(PX_NOMBRE, id, PX_OCUPADO); return; }
+    uint32_t len = 0;
+    if (!b->store_read || b->store_read(i, pack_buf, sizeof pack_buf, &len) || len < TAIL5) { head(PX_NOMBRE, id, PX_FORMATO); return; }
+    if (len >= TAIL5 + TAIL6 && pack_buf[len - TAIL5 - TAIL6] == 0xA5u && pack_buf[len - TAIL6] == 0xA6u) { /* it has a name: it changes in place */
+    } else if (pack_buf[len - TAIL5] == 0xA5u && len + TAIL6 <= FBX_PROJ_MAX) {                     /* an older one: the trailer is added */
+        pack_buf[len] = 0xA6u; for (unsigned q = 1; q < TAIL6; q++) pack_buf[len + q] = 0;
+        len += TAIL6;
+    } else { head(PX_NOMBRE, id, PX_FORMATO); return; }
+    uint8_t *t = pack_buf + len - TAIL6;
+    unsigned cl = 0; while (c[cl]) cl++;
+    for (unsigned q = 0; q < 12u; q++) t[1 + q] = q < cl ? (uint8_t)c[q] : 0u;
+    if (b->store_write(i, pack_buf, len)) { head(PX_NOMBRE, id, PX_FALLO_FLASH); return; }
+    sidx_from_buf(b, i, pack_buf, len);
+    if (b->proj_slot == i + 1u) { scpy(b->pname_prev, b->pname, sizeof b->pname_prev); scpy(b->pname, c, sizeof b->pname); b->dirty = 1; b->dirty_ms = b->now; }   /* (you have it open: it takes the name) */
+    head(PX_NOMBRE, id, PX_BIEN); w14(px_own(b));
+}
 static void px_nombre(fg_box_t *b, unsigned id)
 {
     uint8_t nm[16];
     unsigned k = r7(), n = rpack(nm, sizeof nm);
     if (PX.bad) { head(PX_NOMBRE, id, PX_NO_ENTIENDO); return; }
+    if (k == 127u || (k >= 100u && k < 100u + FBX_SLOTS)) { px_nombre_proy(b, id, k, nm, n); return; }
     if (k >= UBN) { head(PX_NOMBRE, id, PX_FUERA); return; }
     unsigned j = 0;
     while (j < n && j < 10u && nm[j]) j++;

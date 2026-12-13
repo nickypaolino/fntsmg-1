@@ -22,6 +22,8 @@ export class AparatoDemo {
   constructor() {
     this.salida = null;
     this.pr = proyectoVacio();
+    this.meta = Array(16).fill(null);              /* per project: name, tempo, patterns and tracks in use (LISTA, revision 9) */
+    this.nombreActual = 'DEMO SIGNAL';             /* the name of the project in memory */
     this.ranuras = Array(17).fill(null);          /* 16 projects + the autosave */
     this.banco = [];                               /* {pista, modelo, nombre, p[8]} */
     this.samples = Array(32).fill(null);           /* {nombre, datos, tasa, muestras, raiz, lazo, lazoIni, lazoFin} */
@@ -37,10 +39,11 @@ export class AparatoDemo {
     if (e) {
       try { this.pr = abrir(e.pr); } catch (err) { this.pr = ejemplo(); }
       this.ranuras = e.ranuras || this.ranuras; this.banco = e.banco || []; this.samples = e.samples || this.samples; this.ajustes = e.ajustes || this.ajustes;
+      this.meta = e.meta || this.meta; this.nombreActual = e.nombreActual || this.nombreActual;
     } else {
       this.pr = ejemplo();
-      this.ranuras[0] = pack(this.pr);
-      const b = ejemplo(); b.song[F.bpm] = 96; b.song[F.model + 4] = 6; this.ranuras[1] = pack(b);
+      this.ranuras[0] = pack(this.pr); this.meta[0] = { nombre: 'COLD HARBOR', tempo: this.pr.song[F.bpm], patrones: 1, pistas: 0xFF };
+      const b = ejemplo(); b.song[F.bpm] = 96; b.song[F.model + 4] = 6; this.ranuras[1] = pack(b); this.meta[1] = { nombre: 'SLOW COMET', tempo: 96, patrones: 1, pistas: 0xFF };
       this.banco = [{ pista: 0, modelo: 0, nombre: 'DRY KICK', p: [58, 70, 30, 10, 20, 90, 80, 0] }, { pista: 4, modelo: 1, nombre: 'ACID ROAR', p: [40, 30, 110, 90, 60, 100, 40, 0] },
         { pista: 5, modelo: 6, nombre: 'DUB FAR', p: [36, 64, 50, 70, 100, 60, 40, 0] }];
     }
@@ -50,7 +53,7 @@ export class AparatoDemo {
     this.estadoTimer = setInterval(() => this._estado(), 33);
   }
   detener() { clearInterval(this.timer); clearInterval(this.estadoTimer); }
-  _guardar() { clearTimeout(this.gT); this.gT = setTimeout(() => alm.escribir('demo', { pr: pack(this.pr), ranuras: this.ranuras, banco: this.banco, samples: this.samples, ajustes: this.ajustes }), 600); }
+  _guardar() { clearTimeout(this.gT); this.gT = setTimeout(() => alm.escribir('demo', { pr: pack(this.pr), ranuras: this.ranuras, meta: this.meta, nombreActual: this.nombreActual, banco: this.banco, samples: this.samples, ajustes: this.ajustes }), 600); }
   _sale(b) { this.salida?.(b); }
   _cambio(que, patron = 127, pistas = 0) {
     this.cont = (this.cont + 1) & 16383;
@@ -151,7 +154,15 @@ export class AparatoDemo {
         return [0, e.u14(this.cont)];
       }
       case CMD.NOMBRE: {
-        const i = l.u7(); if (!this.banco[i]) throw 2;
+        const i = l.u7();
+        if (i === 127 || (i >= 100 && i < 116)) {        /* a project: the one in memory, or the one saved in slot i - 99 */
+          const nm = new TextDecoder().decode(unpack7(l.b, l.i)).replace(/\0.*$/, '').slice(0, 12).toUpperCase().trim();
+          if (!nm) throw 1;
+          if (i === 127) this.nombreActual = nm;
+          else { if (this.tocando) throw 4; if (!this.meta[i - 100]) throw 11; this.meta[i - 100].nombre = nm; }
+          this._cambio(32); return [0, e.u14(this.cont)];
+        }
+        if (!this.banco[i]) throw 2;
         this.banco[i].nombre = new TextDecoder().decode(unpack7(l.b, l.i)).replace(/\0.*$/, '').slice(0, 10).toUpperCase();
         this._cambio(16); return [0, e.u14(this.cont)];
       }
@@ -162,7 +173,16 @@ export class AparatoDemo {
       }
       case CMD.LISTA: {
         const o = l.u7();
-        if (o === OBJ.RANURA) { e.u7(17); for (const s of this.ranuras) e.u21(s ? s.length : 0).u32(s ? crc32(s) : 0); return [0, e]; }
+        if (o === OBJ.RANURA) {
+          e.u7(17); for (const s of this.ranuras) e.u21(s ? s.length : 0).u32(s ? crc32(s) : 0);
+          for (let k = 0; k < 16; k++) {                   /* revision 9 */
+            const m = this.ranuras[k] && this.meta[k] ? this.meta[k] : null, nm = new TextEncoder().encode(m ? m.nombre : '');
+            e.u14(m ? m.tempo : 0).u7(m ? m.patrones : 0).u14(m ? m.pistas : 0).u7(nm.length).bloque(nm);
+          }
+          const act = new TextEncoder().encode(this.nombreActual);
+          e.u7(0).u7(0).u7(act.length).bloque(act);
+          return [0, e];
+        }
         if (o === OBJ.SAMPLE) {
           const hay = this.samples.map((s, i) => [s, i]).filter(x => x[0]);
           e.u21(this._libre()).u7(hay.length);
@@ -174,7 +194,7 @@ export class AparatoDemo {
       }
       case CMD.BORRAR: {
         const o = l.u7(), i = l.u7();
-        if (o === OBJ.RANURA) { if (i > 15) throw 2; if (this.tocando) throw 4; this.ranuras[i] = null; this._cambio(32); }
+        if (o === OBJ.RANURA) { if (i > 15) throw 2; if (this.tocando) throw 4; this.ranuras[i] = null; this.meta[i] = null; this._cambio(32); }
         else if (o === OBJ.BANCO) { if (!this.banco[i]) throw 2; if (this.tocando) throw 4; this.banco.splice(i, 1); this._cambio(16); }
         else if (o === OBJ.SAMPLE) { if (i > 31) throw 2; if (this.tocando) throw 4; this.samples[i] = null; this._tuyos(); this._cambio(64); }
         else throw 2;
@@ -237,7 +257,7 @@ export class AparatoDemo {
   }
   _aplicar(t) {
     if (t.o === OBJ.PROYECTO) { this.pr = abrir(t.datos); this._cambio(8); }
-    else if (t.o === OBJ.RANURA) { unpack(t.datos); this.ranuras[t.i] = t.datos; this._cambio(32); }
+    else if (t.o === OBJ.RANURA) { const pr = unpack(t.datos); this.ranuras[t.i] = t.datos; this.meta[t.i] = { nombre: this.nombreActual, tempo: pr?.song?.[F.bpm] || 120, patrones: 1, pistas: 0xFF }; this._cambio(32); }
     else if (t.o === OBJ.BANCO) { this.banco = this._unpackBanco(t.datos); this._cambio(16); }
     else if (t.o === OBJ.SAMPLE) {
       this.samples[t.i] = { nombre: t.nombre.slice(0, 16), datos: t.datos, tasa: t.tasa, muestras: t.muestras, raiz: t.raiz, lazo: t.lazo, lazoIni: t.lazoIni, lazoFin: t.lazoFin };

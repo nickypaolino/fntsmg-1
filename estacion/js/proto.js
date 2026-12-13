@@ -174,11 +174,22 @@ export class Cliente {
   /* what: 0 play, 1 pattern, 2 mute and 3 solo (8-bit masks in 2 bytes) */
   transporte(que, v) { return this.cambio(CMD.TRANSPORTE, que === 2 || que === 3 ? [que, v & 0x7F, (v >> 7) & 1] : [que, v]); }
   nombre(lugar, s) { return this.cambio(CMD.NOMBRE, new Esc().u7(lugar).texto(s.slice(0, 10), false).b); }
+  /* revision 9: the project the device has (127) or the one saved in slot i + 1 (100 + i); up to 12 characters */
+  nombreProyecto(destino, s) { return this.cambio(CMD.NOMBRE, new Esc().u7(destino === 'actual' ? 127 : 100 + destino).texto(s.slice(0, 12), false).b); }
   borrar(obj, idx) { return this.cambio(CMD.BORRAR, [obj, idx]); }
   async ajuste(cual, v) { const e = new Esc().u7(cual).u7(v == null ? 0 : 1); if (v != null) e.s14(v); const l = await this.pedir(CMD.AJUSTE, e.b); return l.s14(); }
   async lista(obj) {
     const l = await this.pedir(CMD.LISTA, [obj]);
-    if (obj === OBJ.RANURA) { const n = l.u7(), r = []; for (let i = 0; i < n; i++) r.push({ largo: l.u21(), crc: l.u32() }); return r; }
+    if (obj === OBJ.RANURA) {
+      const n = l.u7(), r = [];
+      for (let i = 0; i < n; i++) r.push({ largo: l.u21(), crc: l.u32() });
+      /* revision 9: per project its tempo, patterns and tracks in use and its name; then the project the device has. An older device stops before it */
+      if (l.queda >= 16 * 6) {
+        for (let i = 0; i < 16; i++) Object.assign(r[i], { tempo: l.u14(), patrones: l.u7(), pistas: l.u14(), nombre: l.nombre() });
+        r.actual = { ranura: l.u7(), cambios: !!l.u7(), nombre: l.nombre() };
+      }
+      return r;
+    }
     if (obj === OBJ.SAMPLE) {
       const libre = l.u21(), n = l.u7(), s = [];
       for (let i = 0; i < n; i++) s.push({ indice: l.u7(), muestras: l.u21(), bytes: l.u21(), crc: l.u32(), tasa: l.u21(), raiz: l.u7(), lazo: l.u7(), lazoIni: l.u21(), lazoFin: l.u21(), nombre: l.nombre() });

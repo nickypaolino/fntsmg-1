@@ -101,7 +101,7 @@ ok(est && est.length + 6 === 74 && est[67] === 1 && [...est.subarray(59, 67)].so
 await assert.rejects(c.escribirObjeto(OBJ.RANURA, 7, pack(pr2)), err => err.codigo === 'TOCANDO'); n++; console.log('  ok: writing while playing = TOCANDO');
 await c.transporte(0, 0);
 ok((await c.ajuste(0, 2)) === 2, 'AJUSTE language português');
-ok((await c.meta(0)).join() !== pistas.join(), 'META tracks in Portuguese: ' + (await c.meta(0)).join(' · '));
+ok((await c.meta(0)).join() === pistas.join(), 'META tracks in Portuguese: the sigil names are the same in every language: ' + (await c.meta(0)).join(' · '));
 await c.ajuste(0, 1);
 await assert.rejects(c.leerObjeto(OBJ.RANURA, 12), err => err.codigo === 'VACIO'); n++; console.log('  ok: empty slot = VACIO');
 console.log(`all ok: ${n} tests against the real fg_box`);

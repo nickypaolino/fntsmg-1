@@ -1,7 +1,7 @@
 // Projects: the device's 16 slots and the autosave; open one, save what's playing into another, download it or upload it
 // as a file. The full backup (bank, slots and samples) is stored on this computer and can be downloaded as a
 // .fntsmg file; giving it back writes everything back (for example, after reinstalling the firmware).
-import { h, icono, aviso, explicar, preguntar, bajarArchivo, kb } from './util.js';
+import { h, icono, aviso, explicar, preguntar, pedirTexto, bajarArchivo, kb } from './util.js';
 import { t, fecha, cuenta } from '../i18n.js';
 import { E, on, conProtocolo, asegurarParado, releer, OBJ } from '../estado.js';
 import { versionDe } from '../proyecto.js';
@@ -46,6 +46,12 @@ async function abrirRanura(i) {
     await E.cliente.escribirObjeto(OBJ.PROYECTO, 0, b, {}, p => prog(0.5 + p / 2));
     await releer(true);
   });
+}
+async function renombrar(i, actual) {
+  const nombre = await pedirTexto(t('pro.renombrarTitulo', { n: i + 1 }), actual, 12);
+  if (!nombre || nombre === actual) return;
+  try { await E.cliente.nombreProyecto(i, nombre); await leer(); }
+  catch (err) { aviso(explicar(err), { mal: true }); }
 }
 async function guardarEn(i) {
   if (ranuras?.[i]?.largo && !await preguntar(t('pro.pisarTitulo', { n: i + 1 }), t('pro.pisarTexto'), t('pro.guardar'))) return;
@@ -149,9 +155,11 @@ function dibujar() {
     const auto = i === 16, lleno = !!r.largo, ocup = !!tarea;
     return h('div.ranura' + (lleno ? '' : '.vacia'), {},
       h('div.fila', { style: { justifyContent: 'space-between' } }, h('span.num', {}, auto ? 'A' : i + 1), h('span.chico.muted', {}, lleno ? kb(r.largo) : t('pro.vacia'))),
-      h('span.eyebrow', {}, auto ? t('pro.autoguardado') : lleno ? t('pro.proyecto') : ''),
+      h('span.eyebrow', {}, auto ? t('pro.autoguardado') : lleno ? (r.nombre || t('pro.proyecto')) : ''),
+      lleno && !auto && r.tempo ? h('span.chico.muted', {}, t('pro.detalle', { b: r.tempo, p: cuenta(r.patrones, 'cnt.patron'), k: cuenta([...Array(8).keys()].filter(k => r.pistas >> k & 1).length, 'cnt.pista') })) : null,
       h('div.acc', {},
         lleno && !auto ? h('button.btn.g.mini', { disabled: ocup, onclick: () => abrirRanura(i) }, t('pro.abrir')) : null,
+        lleno && !auto && r.nombre ? h('button.btn.g.mini', { disabled: ocup, onclick: () => renombrar(i, r.nombre) }, t('pro.renombrar')) : null,
         !auto ? h('button.btn.g.mini', { disabled: ocup, onclick: () => guardarEn(i), title: t('pro.guardarAquiAyuda') }, t('pro.guardarAqui')) : null,
         lleno ? h('button.ico', { disabled: ocup, 'aria-label': t('pro.bajarArchivo'), onclick: () => bajar(i) }, icono('bajar')) : null,
         !auto ? h('button.ico', { disabled: ocup, 'aria-label': t('pro.subirArchivo'), onclick: () => subir(i) }, icono('subir')) : null,

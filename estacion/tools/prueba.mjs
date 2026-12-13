@@ -73,6 +73,15 @@ ok((await c.perilla(4, PAG.ARP, 0, 0, 0)) === 0 && !(unpack(await c.leerObjeto(O
 ok((await c.meta(2, 4, PAG.ARP, 1))[1].nombre === 'REPEAT', 'ARP page 2');
 await c.escribirObjeto(OBJ.RANURA, 5, pb);
 ok((await c.lista(OBJ.RANURA))[5].largo === pb.length, 'slot written');
+{   /* revision 9: names and details of the projects, and renaming */
+  const ls9 = await c.lista(OBJ.RANURA);
+  ok(ls9[5].nombre && ls9[5].tempo > 0 && ls9[5].patrones >= 1 && ls9[5].pistas && ls9.actual?.nombre, 'LISTA carries names, details and the project in memory');
+  await c.nombreProyecto('actual', 'night owl');
+  ok((await c.lista(OBJ.RANURA)).actual.nombre === 'NIGHT OWL', 'the project in memory is renamed (capitals)');
+  await c.nombreProyecto(5, 'Other One');
+  ok((await c.lista(OBJ.RANURA))[5].nombre === 'OTHER ONE', 'a saved project is renamed');
+  await assert.rejects(c.nombreProyecto(9, 'NOPE'), e => e.codigo === 'VACIO'); n++;
+}
 await c.transporte(0, 1);
 await assert.rejects(c.escribirObjeto(OBJ.RANURA, 6, pb), e => e.codigo === 'TOCANDO'); n++;
 await c.transporte(0, 0);

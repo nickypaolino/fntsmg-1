@@ -41,6 +41,7 @@ static int as14(void) { return (int)a14() - 8192; }
 static uint32_t a21(void) { uint32_t x = a7(), y = a7(); return x | y << 7 | (uint32_t)a7() << 14; }
 static uint32_t a32(void) { uint32_t v = 0; for (int i = 0; i < 5; i++) v |= (uint32_t)a7() << (7 * i); return v; }
 static unsigned apack(uint8_t *d, unsigned cap) { unsigned n = 0; while (ap < an) { unsigned hi = A[ap++], k = an - ap < 7 ? an - ap : 7; for (unsigned j = 0; j < k && n < cap; j++) d[n++] = A[ap++] | ((hi >> j) & 1) << 7; } return n; }
+static unsigned apackn(uint8_t *d, unsigned n) { unsigned o = 0; while (o < n) { unsigned hi = a7(), k = n - o < 7 ? n - o : 7; for (unsigned j = 0; j < k; j++) d[o + j] = a7() | ((hi >> j) & 1) << 7; o += k; } return o; }   /* (exactly n bytes: the name has its length before) */
 static int bad;
 /* sends and leaves the answer in A; returns the status */
 static int ask(void)
@@ -125,7 +126,26 @@ int main(void)
     OK(write_obj(2, 3, keep, pl, 0) == 0, "write slot"); OK(B.slots >> 3 & 1, "slot 3 marked");
     qbegin(0x25, 40); q7(2); OK(ask() == 0, "LISTA ranuras"); unsigned nsl = a7(); uint32_t l3 = 0; for (unsigned i = 0; i < nsl; i++) { uint32_t l = a21(); a32(); if (i == 3) l3 = l; }
     OK(nsl == 17 && l3 == pl, "LISTA: %u slots, slot 3 with %u", nsl, l3);
+    {   /* revision 9: after the 17 (length, CRC) pairs, per project: tempo, patterns, tracks, name; then the project you have */
+        char nm[16] = {0}; unsigned bpm = 0, np = 0, tm = 0;
+        for (unsigned i = 0; i < 16; i++) {
+            unsigned b_ = a14(), n_ = a7(), t_ = a14(), nn = a7(); uint8_t t[16] = {0}; apackn(t, nn);
+            if (i == 3) { bpm = b_; np = n_; tm = t_; memcpy(nm, t, 12); }
+        }
+        unsigned ps = a7(), pd = a7(), pn = a7(); uint8_t pnm[16] = {0}; apackn(pnm, pn);
+        OK(bpm == B.s.bpm && np >= 1 && tm && nm[0] && !strcmp(nm, B.sidx[3].name), "LISTA: slot 3 has tempo %u, %u patterns, tracks %02x, name «%s»", bpm, np, tm, nm);
+        OK(ps == B.proj_slot && pd == B.pdirty && !strcmp((char *)pnm, B.pname), "LISTA: the project you have: slot %u, name «%s»", ps, pnm);
+    }
     OK(read_obj(2, 3, BIG) == pl && !memcmp(BIG, keep, pl), "read slot 3");
+    /* NOMBRE: the project you have (127) and the one saved in slot 4 (103) */
+    qbegin(0x35, 44); q7(127); qpack((const uint8_t *)"night owl", 9); OK(ask() == 0, "NOMBRE project");
+    OK(!strcmp(B.pname, "NIGHT OWL") && B.pdirty, "the open project is renamed (capitals) and marked unsaved");
+    qbegin(0x35, 45); q7(103); qpack((const uint8_t *)"OTHER ONE", 9); OK(ask() == 0, "NOMBRE slot 4");
+    OK(!strcmp(B.sidx[3].name, "OTHER ONE"), "the slot's index entry has the new name");
+    OK(read_obj(2, 3, BIG) == pl, "slot 3 reads back after the rename (same length, CRC fine)");
+    {   uint32_t n3 = 0; static uint8_t chk[16384]; OK(!s_read(3, chk, sizeof chk, &n3) && n3 >= 20 && chk[n3 - 17] == 0xA6 && !memcmp(chk + n3 - 16, "OTHER ONE\0\0\0", 12), "and the saved project carries it in its trailer"); }
+    qbegin(0x35, 46); q7(105); qpack((const uint8_t *)"NOPE", 4); OK(ask() == 11, "NOMBRE on an empty slot = VACIO");
+    qbegin(0x35, 47); q7(127); qpack((const uint8_t *)"", 0); OK(ask() == 1, "an empty name is refused");
     qbegin(0x24, 41); q7(2); q7(3); OK(ask() == 0, "BORRAR slot"); OK(!(B.slots >> 3 & 1), "slot 3 empty");
     qbegin(0x20, 42); q7(2); q7(3); q7(0); OK(ask() == 11, "read empty slot = VACIO");
     /* sample: write one into YOURS 0, list, play it on the kick */

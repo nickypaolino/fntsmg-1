@@ -5,6 +5,7 @@ import { pref } from './almacen.js';
 export const IDIOMAS = [['en', 'English'], ['es', 'Español'], ['pt', 'Português']];
 
 const EN = {
+  'pro.renombrar': 'Rename', 'pro.renombrarTitulo': 'Name for project {n}', 'pro.detalle': '{b} BPM · {p} · {k}', 'cnt.patron': '{n} pattern', 'cnt.patrons': '{n} patterns', 'cnt.pista': '{n} track', 'cnt.pistas': '{n} tracks',
   'smp.fab': 'Factory textures', 'smp.fabAyuda': 'The textures that used to live in the TEXTURES bank. Pick which ones to send to YOURS: they don’t all fit.', 'smp.fabYa': 'Already in YOURS', 'smp.fabElige': 'Tick the ones you want to send.', 'smp.fabElegidas': '{n} · {k}', 'smp.fabNoCaben': 'They don’t fit: untick some or delete samples from YOURS.', 'smp.fabMandar': 'Send to the FM-1', 'smp.fabListo': 'Done: the textures are in YOURS.',
   'cnt.textura': '{n} texture', 'cnt.texturas': '{n} textures', 'cnt.proyecto': '{n} project', 'cnt.proyectos': '{n} projects', 'cnt.sample': '{n} sample', 'cnt.samples': '{n} samples', 'cnt.ranura': '{n} slot', 'cnt.ranuras': '{n} slots',
   'app.nombre': 'Station', 'app.espejo': 'Mirror', 'app.perillas': 'Knobs', 'app.perilla_anillo': 'Ring', 'app.perilla_barra': 'Bar', 'app.perilla_columna': 'Column', 'app.sinSenal': 'Mirror · no signal', 'app.secciones': 'Sections', 'app.idioma': 'App language', 'app.tema': 'Light, dark or system',
@@ -89,6 +90,7 @@ const EN = {
 };
 
 const ES = {
+  'pro.renombrar': 'Renombrar', 'pro.renombrarTitulo': 'Nombre del proyecto {n}', 'pro.detalle': '{b} BPM · {p} · {k}', 'cnt.patron': '{n} patrón', 'cnt.patrons': '{n} patrones', 'cnt.pista': '{n} pista', 'cnt.pistas': '{n} pistas',
   'smp.fab': 'Texturas de fábrica', 'smp.fabAyuda': 'Las texturas que antes traía el banco TEXTURAS. Elige cuáles mandar a TUYOS: no caben todas.', 'smp.fabYa': 'Ya está en TUYOS', 'smp.fabElige': 'Marca las que quieras mandar.', 'smp.fabElegidas': '{n} · {k}', 'smp.fabNoCaben': 'No caben: quita alguna o borra samples de TUYOS.', 'smp.fabMandar': 'Mandar al FM-1', 'smp.fabListo': 'Listo: las texturas quedaron en TUYOS.',
   'cnt.textura': '{n} textura', 'cnt.texturas': '{n} texturas', 'cnt.proyecto': '{n} proyecto', 'cnt.proyectos': '{n} proyectos', 'cnt.sample': '{n} sample', 'cnt.samples': '{n} samples', 'cnt.ranura': '{n} ranura', 'cnt.ranuras': '{n} ranuras',
   'app.nombre': 'Estación', 'app.espejo': 'Espejo', 'app.perillas': 'Perillas', 'app.perilla_anillo': 'Anillo', 'app.perilla_barra': 'Barra', 'app.perilla_columna': 'Columna', 'app.sinSenal': 'Espejo · sin señal', 'app.secciones': 'Secciones', 'app.idioma': 'Idioma de la app', 'app.tema': 'Claro, oscuro o como el sistema',
@@ -175,6 +177,7 @@ const ES = {
 };
 
 const PT = {
+  'pro.renombrar': 'Renomear', 'pro.renombrarTitulo': 'Nome do projeto {n}', 'pro.detalle': '{b} BPM · {p} · {k}', 'cnt.patron': '{n} padrão', 'cnt.patrons': '{n} padrões', 'cnt.pista': '{n} pista', 'cnt.pistas': '{n} pistas',
   'smp.fab': 'Texturas de fábrica', 'smp.fabAyuda': 'As texturas que antes vinham no banco TEXTURAS. Escolha quais mandar para SEUS: não cabem todas.', 'smp.fabYa': 'Já está em SEUS', 'smp.fabElige': 'Marque as que quiser mandar.', 'smp.fabElegidas': '{n} · {k}', 'smp.fabNoCaben': 'Não cabem: desmarque alguma ou apague samples de SEUS.', 'smp.fabMandar': 'Mandar ao FM-1', 'smp.fabListo': 'Pronto: as texturas ficaram em SEUS.',
   'cnt.textura': '{n} textura', 'cnt.texturas': '{n} texturas', 'cnt.proyecto': '{n} projeto', 'cnt.proyectos': '{n} projetos', 'cnt.sample': '{n} sample', 'cnt.samples': '{n} samples', 'cnt.ranura': '{n} slot', 'cnt.ranuras': '{n} slots',
   'app.nombre': 'Estação', 'app.espejo': 'Espelho', 'app.perillas': 'Knobs', 'app.perilla_anillo': 'Anel', 'app.perilla_barra': 'Barra', 'app.perilla_columna': 'Coluna', 'app.sinSenal': 'Espelho · sem sinal', 'app.secciones': 'Seções', 'app.idioma': 'Idioma do app', 'app.tema': 'Claro, escuro ou do sistema',

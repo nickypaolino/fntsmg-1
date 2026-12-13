@@ -4,8 +4,8 @@ The contract between the BobOS firmware and the companion app (`estacion/`). The
 
 The names of commands, statuses and fields (`INFO`, `ESCUCHA`, `NO_ENTIENDO`, …) are the identifiers used in the code, so they stay as they are; the prose around them is English.
 
-- **Protocol version:** 1, revision 8 (2 Nov 2026). It is the one the firmware implements; the changes against revision 1 are in the History, at the end.
-- **Firmware that implements it:** 0.10 (project format 9; revision 7 was format 8). 0.9 implements up to revision 6. The beta's 0.8.7 only has the mirror (section 9).
+- **Protocol version:** 1, revision 9 (13 Dec 2026). It is the one the firmware implements; the changes against revision 1 are in the History, at the end.
+- **Firmware that implements it:** 0.10 with project names (project format 9; revision 7 was format 8; revision 9 adds names and changes nothing in the format but a trailer old firmware skips). 0.9 implements up to revision 6. The beta's 0.8.7 only has the mirror (section 9).
 - **Owner:** the firmware session (`motores/src/fg_box.c`, `vendor/Felucca/firmware/src/fgbox.c`). The companion session does not touch firmware.
 - **When the version number changes:** a new command does not change it, because the app discovers it with `INFO`. Changing the meaning of a command that already exists does raise it.
 
@@ -277,6 +277,8 @@ Question: `object`.
 
 Reply for slots: `how many` (`u7`, today 17) and, per slot, `length` (`u21`: bytes of the project, 0 = empty) and `CRC` (`u32`). Slot 16 is the autosave.
 
+Since revision 9, after those 17 pairs come the details of the 16 project slots, and then the project the device has in memory. Each slot has: `tempo` (`u14`, 0 = a project saved before names, details unknown), `patterns in use` (`u7`), `tracks in use` (`u14`, bit n = track n has steps), `name length` (`u7`) and the name (packed, `length + ⌈length / 7⌉` bytes, UTF-8 capitals; as in samples, its length goes before it because the next field follows). Empty slots send zeros and an empty name. The project in memory sends `slot` (`u7`, the slot it came from + 1; 0 = none), `changed` (`u7`, 1 = unsaved changes) and its name the same way. A client that stops reading after the 17 pairs still works.
+
 Reply for samples: `free` (`u21`), `how many` (`u7`) and, per sample:
 
 | Field | Type |
@@ -380,9 +382,9 @@ Reply: change counter.
 
 ### 0x35 NOMBRE
 
-Renames a sound of the bank.
+Renames a sound of the bank, or (revision 9) a project.
 
-Question: `place` (`u7`) and the packed name (up to 10 bytes, cut if there are more).
+Question: `place` (`u7`) and the packed name (up to 10 bytes for a sound, cut if there are more; up to 12 for a project). For a project, `place` 127 is the project the device has in memory (it is marked as unsaved) and 100 + n (n = 0 to 15) is the project saved in slot n + 1: it is rewritten in the flash, so it needs the device stopped (`TOCANDO`), the slot filled (`VACIO` if not) and no transfer open (`OCUPADO`). Letters are made capitals and what the font does not have becomes `?`. An empty name is `NO_ENTIENDO`. A project saved before names gets the trailer added if it has room.
 
 The letters the screen font does not have come out as a space. In 0.9 the font adds Ã, Õ, Â, Ê, Ô and Ç for Portuguese.
 
@@ -610,7 +612,7 @@ The sound of a pattern (273 bytes):
 
 A project from 0.9 (v7 or earlier) opens with its single sound in the 16 patterns, and the patterns with steps are left with their own sound.
 
-After the 16 sounds, optional (0.10, release): `A5`, the project's slot (1..16; 0 = none) and 1 if it had unsaved changes in that slot. The autosave uses it to remember where you were; when a slot is opened it is ignored. Whoever does not know it skips it (nobody reads past the sounds).
+After the 16 sounds, optional (0.10, release; since revision 9, `A6` follows it): `A5`, the project's slot (1..16; 0 = none) and 1 if it had unsaved changes in that slot. The autosave uses it to remember where you were; when a slot is opened it is ignored. Whoever does not know it skips it (nobody reads past the sounds).
 
 ### 6.6 How much it weighs
 
@@ -770,6 +772,7 @@ With 8 KB slots about 5 500 bytes of steps fit above the empty project: the real
   - Transfers: they share memory with the device's saving (the autosave waits; saving or opening on the device cancels the transfer).
   - YOURS: contiguous sectors, `NO_CABE` with the biggest contiguous gap, format check on opening, index as a log.
   - Flash map decided (section 10) and the move from 0.8.
+- 1, revision 9 (13 Dec 2026), firmware 0.10 with project names (Save, phase 2): every project has a two-word name (or one typed in Estación, up to 12 characters). It travels as an `A6` trailer after the `A5` one: `A6`, the name (12 bytes, padded with 0), the tempo (`u16` little endian, 1 byte used today), the patterns in use and the tracks in use (a bit each): 17 bytes. Firmware that does not know it stops reading at the end of `A5`. `LISTA` of slots carries the details and the project in memory (above); `NOMBRE` takes a project (places 127 and 100 to 115).
 - 1, revision 8 (2 Nov 2026), firmware 0.10 with the new engines: format 9 (16 engines per track; table in 6.2), `META` type 1 by place with the removed ones empty, `PERILLA` of ALGO accepts the place and swaps one that was removed for its replacement. The TEXTURES bank was left empty.
 - 1, revision 7 (1 Nov 2026), firmware 0.10, at Cris's request: the sound belongs to each pattern (format 8, section 6.5); `PERILLA` changes that of the pattern that is playing and changing pattern announces it with `CAMBIO` bit 0. ARP: MODE 0 = OFF (turns the arpeggiator on and off) and subpage 1 with LENGTH, REPEAT, PROBABILITY and ACCENT (`arp2`, at the end of the song).
 - 1, revision 6 (30 Oct 2026), at Cris's request: HOLD sustains notes also without the arpeggiator (the HOLD). There is no new command: it is `PERILLA` page 7 knob 3, and it announces with `CAMBIO` bit 0.
