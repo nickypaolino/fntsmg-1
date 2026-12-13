@@ -336,7 +336,7 @@ static void px_cerrar(fg_box_t *b, unsigned id)
             fg_copy(h, pack_buf, sizeof h);
             if (PX.len < 8u || h[0] != PACK_MAGIC) st = PX_FORMATO;
             else if (b->store_write(PX.idx, pack_buf, PX.len)) st = PX_FALLO_FLASH;
-            else b->slots |= (uint16_t)(1u << PX.idx);
+            else { b->slots |= (uint16_t)(1u << PX.idx); sidx_from_buf(b, PX.idx, pack_buf, PX.len); }
         }
     }
     head(PX_CERRAR, id, st); w14(px_own(b));
@@ -351,7 +351,7 @@ static void px_borrar(fg_box_t *b, unsigned id)
     if (obj == PO_RANURA) {
         if (ix >= FBX_SLOTS) st = PX_FUERA;
         else if (b->store_write(ix, pack_buf, 0)) st = PX_FALLO_FLASH;   /* (length 0: the slot is left empty) */
-        else b->slots &= (uint16_t)~(1u << ix);
+        else { b->slots &= (uint16_t)~(1u << ix); sidx_clear(b, ix); }
     } else if (obj == PO_BANCO) {
         if (ix >= UBN) st = PX_FUERA;
         else { for (unsigned i = ix; i + 1u < UBN; i++) UB[i] = UB[i + 1u]; UBN--; ub_dirty = 1; ub_flush(b); }

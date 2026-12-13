@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 M=../../motores/src
 S="$M/fg_box.c $M/fg_box_draw.c $M/fg_font.c $M/fg_tables.c $M/fg_smp.c $M/fg_samp.c $M/fg_usr.c $M/fg_lang.c $M/fg_samples.c $M/fg_kick.c $M/fg_snare.c $M/fg_metal.c $M/fg_perc.c $M/fg_synth.c $M/fg_cand.c $M/fg_mix.c $M/fg_seq.c $M/fg_vis.c"
 mkdir -p out
-T=${*:-"fase1_test hold_test notas_test samp_test proto_test usr_test lang_test v9_test"}
+T=${*:-"fase1_test hold_test notas_test samp_test proto_test usr_test lang_test names_test v9_test"}
 CF="-O1 -g -fsanitize=address,undefined -std=gnu99 -Wall -Wno-unused-parameter -I$M"
 mkdir -p out/obj
 # the engines and the box are the same for every test: compiled once (in parallel), then each test only links

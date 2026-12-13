@@ -187,6 +187,9 @@ typedef struct fg_box {
     uint32_t hold_ms;
     uint32_t arm_ms;
     uint8_t proj_slot, pdirty;              /* the project slot (+1; 0: none) and whether it changed since it was opened or saved */
+    char pname[13], pname_prev[13];         /* the project's name (two words, up to 12 characters) and the one PRESET replaced */
+    uint8_t slot_sel;                       /* Projects: the slot SELECT points at (its details show below the grid) */
+    struct { char name[13]; uint8_t npat, tmask; uint16_t bpm; } sidx[FBX_SLOTS];   /* what each slot holds (read at boot; bpm 0: an old project, no details yet) */
     uint8_t fl_pend, fl_i, fl_src;          /* save, delete or paste a slot by tapping: done on stop (FBA_*) */
     uint8_t save_open;                      /* SAVE opened the SLOTS when pressed: on release it doesn't go back */
     uint8_t keyled;                         /* GLO page 3: keys 0 by state, 1 off dim, 2 all on, 3 dim only 1/5/9/13 */

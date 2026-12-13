@@ -83,6 +83,14 @@ static void number_s(const char *s, int x, int y, uint16_t c)   /* small untrans
     d->kind = D_TEXT; d->f = &FG_FONT_S; d->x = (int16_t)x; d->y = (int16_t)y; d->col = c; d->align = 0;
     unsigned k = 0; while (s[k] && k + 1 < sizeof d->s) { d->s[k] = s[k]; k++; } d->s[k] = 0;
 }
+static void rawtext(const char *name, int x, int y, int px, int maxw, uint16_t c, int right)   /* a name: not translated (\1) */
+{
+    char r[20]; unsigned n = 0;
+    r[n++] = '\1';
+    for (unsigned i = 0; name[i] && n < sizeof r - 1u; i++) r[n++] = name[i];
+    r[n] = 0;
+    text(r, x, y, px, maxw, c, right);
+}
 static void dot(int x, int y, int r, uint16_t c)
 {
     if (nDL >= NDL) return;
@@ -209,22 +217,42 @@ void fg_box_frame(fg_box_t *b)
         }
         text("1 PATTERN   2 TIMES   4 ON / OFF", 12, 233, 11, 216, C_DIM, 0);
     }
-    if (slotv) {                                           /* SLOTS: all 16, filled ones in white; yours with red below */
+    if (slotv) {                                           /* PROJECTS: all 16 by name, filled ones in white; yours with red below, SELECT's ring and its details */
+        char nm[16];
         rect(0, 0, 240, 240, C_BG);
-        text("SLOTS", 12, 25, 16, 120, C_FG, 0);
-        if (b->pdirty) text("NOT SAVED\3c", 228, 25, 11, 100, C_RED, 1);
+        text("PROJECTS", 12, 25, 16, 110, C_FG, 0);
+        rawtext(b->pname, 228, 25, 11, 100, C_DIM, 1);
+        if (b->pdirty) dot(228 - text_w(&FG_FONT_S, b->pname) - 12, 19, 4, C_RED);   /* (unsaved: the red dot) */
         rect(0, 33, 240, 3, INK[b->sel & 7u]);
         for (int i = 0; i < 16; i++) {
             int x = 8 + (i & 3) * 58, y = 41 + (i >> 2) * 40, full = (b->slots >> i) & 1u;
             int arm = b->arm && b->arm_i == i && ((now >> 7) & 1u);
             rect(x, y, 50, 32, full ? C_FG : C_LINE);       /* (empty: the border is a box with another on top) */
             if (!full || arm) rect(x + 3, y + 3, 44, 26, C_BG);
-            if (b->proj_slot == i + 1) rect(x, y + 34, 50, 4, C_HOT);
+            if (b->slot_sel == i) { rect(x - 3, y - 3, 56, 2, C_HOT); rect(x - 3, y - 3, 2, 38, C_HOT); rect(x + 51, y - 3, 2, 38, C_HOT); rect(x - 3, y + 33, 56, 2, C_HOT); }
+            if (b->proj_slot == i + 1) rect(x, y + 34, 50, 4, C_RED);
+            uint16_t ink = full && !arm ? C_BG : full ? C_FG : C_DIM;
             s1[0] = 0; cati(s1, i + 1, sizeof s1);
-            text(s1, x + 25 - text_w(&FG_FONT_M, s1) / 2, y + 22, 13, 40, full && !arm ? C_BG : full ? C_FG : C_DIM, 0);
+            if (full) {                                    /* the first word of its name, and its number small below */
+                unsigned k = 0; while (b->sidx[i].name[k] && b->sidx[i].name[k] != ' ' && k < 7u) { nm[k] = b->sidx[i].name[k]; k++; } nm[k] = 0;
+                rawtext(nm, x + 25 - text_w(&FG_FONT_M, nm) / 2, y + 17, 13, 46, ink, 0);
+                text(s1, x + 25 - text_w(&FG_FONT_S, s1) / 2, y + 29, 11, 40, ink, 0);
+            } else text(s1, x + 25 - text_w(&FG_FONT_M, s1) / 2, y + 22, 13, 40, ink, 0);
         }
-        text("SAVE ×2 = SAVE · BLACK 1 = NEW", 12, 214, 11, 216, C_DIM, 0);
-        text("REC + 1 TO 16 = DELETE", 12, 232, 11, 216, C_DIM, 0);
+        {                                                  /* the details of the one SELECT points at */
+            unsigned i = b->slot_sel & 15u, full = (b->slots >> i) & 1u;
+            s1[0] = 0; if (i < 9) scat(s1, "0", sizeof s1); cati(s1, (int)i + 1, sizeof s1);
+            if (full) { scat(s1, " ", sizeof s1); scat(s1, b->sidx[i].name, sizeof s1); rawtext(s1, 12, 217, 13, 216, C_FG, 0); }
+            else { scat(s1, " · EMPTY", sizeof s1); text(s1, 12, 217, 13, 216, C_DIM, 0); }
+            s2[0] = 0;
+            if (full && b->sidx[i].bpm) {
+                cati(s2, b->sidx[i].bpm, sizeof s2); scat(s2, " BPM · ", sizeof s2); cati(s2, b->sidx[i].npat, sizeof s2); scat(s2, b->sidx[i].npat == 1 ? " PATTERN · " : " PATTERNS · ", sizeof s2);
+                unsigned c = 0; for (unsigned t = 0; t < 8; t++) c += (b->sidx[i].tmask >> t) & 1u;
+                cati(s2, (int)c, sizeof s2); scat(s2, c == 1 ? " TRACK" : " TRACKS", sizeof s2);
+            } else if (full) scpy(s2, "SAVE IT AGAIN FOR DETAILS", sizeof s2);
+            else scpy(s2, "SAVE + KEY SAVES HERE", sizeof s2);
+            text(s2, 12, 234, 11, 216, C_DIM, 0);
+        }
     }
     if (u->view == FG_VIEW_PAT && now < b->ov.until) {     /* PATTERNS: the notice at the bottom, in place of the pattern (clear, copy) */
         band(56);
@@ -366,10 +394,11 @@ void fg_box_frame(fg_box_t *b)
     }
     int quiet = now >= b->ov.until && now >= b->names_until && now >= b->big_until && !nhs && !b->bdown && !b->down;
     if (!chainv && !slotv && u->view == FG_VIEW_VIS && quiet && !b->playing && now - b->idle_ms > 4000u) {   /* idle: stopped and untouched */
-        text("BobOS", 14, 124, 40, 212, C_FG, 0);
+        rawtext(b->pname, 14, 124, 26, 212, C_FG, 0);
         scpy(s1, "PATTERN ", sizeof s1); if (b->s.cur < 9) scat(s1, "0", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1);
         if (b->proj_slot) { scat(s1, " · SLOT ", sizeof s1); if (b->proj_slot < 10) scat(s1, "0", sizeof s1); cati(s1, b->proj_slot, sizeof s1); }
         text(s1, 14, 152, 13, 212, C_DIM, 0);
+        if (b->pdirty) dot(14 + text_w(&FG_FONT_M, s1) + 12, 147, 4, C_RED);   /* (not saved yet) */
         text("PLAY TO START", 14, 222, 11, 212, C_DIM, 0);
     } else if (b->ubic && !chainv && !slotv && u->view == FG_VIEW_VIS) {   /* the strip: pattern · track · slot (and the steps page) */
         int x0 = (b->perf >> FBX_PERF_FILL) & 1u ? 64 : 6;

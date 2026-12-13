@@ -883,6 +883,71 @@ static int pat_used(const fg_box_t *b, unsigned p)
     for (unsigned t = 0; t < 8; t++) for (unsigned s = 0; s < FG_SEQ_NS; s++) if (b->Q.pat[p].tr[t].st[s].v) return 1;
     return 0;
 }
+
+/* ---- project names. Two words, 64 x 64 = 4096 of them, so a project has a name without a keyboard (Estación can type any
+ * up to 12 characters). The first word has up to 5 letters and the second up to 6, so a name always fits in 12 with its space */
+static const char *const NAME_A[64] = {
+    "COLD", "SLOW", "DIM", "DARK", "PALE", "DEEP", "WARM", "RAW", "IRON", "GLASS", "RED", "BLUE", "GREY", "GOLD", "JADE", "ASH",
+    "SALT", "DUSK", "DAWN", "LATE", "EARLY", "LOST", "LONE", "WILD", "STILL", "QUIET", "SOFT", "HARD", "SHARP", "FAINT", "THIN", "WIDE",
+    "TALL", "SHORT", "OLD", "NEW", "BARE", "BLIND", "HUSH", "NIGHT", "LUNAR", "SOLAR", "RUST", "MOSS", "INK", "BONE", "TIDAL", "FROST",
+    "AMBER", "IVORY", "SMOKY", "NEON", "STEEL", "STONE", "WIRED", "LOOSE", "TIGHT", "SWIFT", "BLUNT", "CRISP", "DRY", "WET", "FLAT", "HIGH"};
+static const char *const NAME_B[64] = {
+    "HARBOR", "COMET", "SIGNAL", "TIDE", "LAMP", "RIVER", "VALLEY", "EMBER", "ANCHOR", "MIRROR", "GARDEN", "ENGINE", "DESERT", "FOREST", "ISLAND", "BRIDGE",
+    "TOWER", "SHADOW", "ECHO", "PULSE", "ORBIT", "RIDGE", "FIELD", "MEADOW", "STORM", "CLOUD", "RAVEN", "WOLF", "FOX", "MOTH", "OWL", "SPARK",
+    "FLARE", "CINDER", "DELTA", "SIGMA", "OMEGA", "PRISM", "CRYPT", "VAULT", "TEMPLE", "SHRINE", "RELIC", "GHOST", "WAVE", "DRIFT", "HAZE", "FOG",
+    "MARSH", "CANYON", "CAVERN", "SUMMIT", "LOOM", "BELL", "DUST", "GATE", "ROOT", "SEED", "THORN", "ARCH", "WELL", "KILN", "FORGE", "SPIRE"};
+static void name_make(char *d, unsigned id) { scpy(d, NAME_A[(id >> 6) & 63u], 13); scat(d, " ", 13); scat(d, NAME_B[id & 63u], 13); }
+static uint32_t name_hash(const uint8_t *p, uint32_t n) { uint32_t h = 2166136261u; while (n--) { h ^= *p++; h *= 16777619u; } return h; }
+static void name_roll(fg_box_t *b)                       /* a new name; the one it had stays for turning back */
+{
+    scpy(b->pname_prev, b->pname, sizeof b->pname_prev);
+    b->rng = b->rng * 1664525u + 1013904223u;
+    name_make(b->pname, (b->rng >> 8) & 4095u);
+}
+/* what the display font has: A-Z, 0-9 and a little punctuation (it has no lowercase: a typed name is capitalised); up to 12 */
+static void name_clean(char *d, const uint8_t *s)
+{
+    unsigned k = 0;
+    for (unsigned i = 0; i < 12u && s[i]; i++) {
+        unsigned c = s[i];
+        if (c >= 'a' && c <= 'z') c -= 32u;
+        d[k++] = (char)(c >= 32u && c <= 95u ? c : '?');
+    }
+    while (k && d[k - 1] == ' ') k--;
+    d[k] = 0;
+}
+static void proj_stats(const fg_box_t *b, uint8_t *npat, uint8_t *tmask)
+{
+    unsigned np = 0, tm = 0;
+    for (unsigned p = 0; p < FBX_NP; p++) {
+        if (pat_used(b, p)) np++;
+        for (unsigned t = 0; t < 8; t++) for (unsigned s = 0; s < FG_SEQ_NS; s++) if (b->Q.pat[p].tr[t].st[s].v) { tm |= 1u << t; break; }
+    }
+    *npat = (uint8_t)np; *tmask = (uint8_t)tm;
+}
+/* the slot index: what the Projects page shows for each slot. A project's tail is 0xA5 (slot, unsaved) then 0xA6 (name, tempo,
+ * patterns, tracks); an older one has no 0xA6, and gets a name from its bytes and no details */
+#define TAIL5 3u
+#define TAIL6 17u
+static void sidx_clear(fg_box_t *b, unsigned i) { b->sidx[i].name[0] = 0; b->sidx[i].bpm = 0; b->sidx[i].npat = 0; b->sidx[i].tmask = 0; }
+static void sidx_here(fg_box_t *b, unsigned i)           /* the project you have, written to slot i */
+{
+    scpy(b->sidx[i].name, b->pname, sizeof b->sidx[i].name);
+    b->sidx[i].bpm = b->s.bpm;
+    proj_stats(b, &b->sidx[i].npat, &b->sidx[i].tmask);
+}
+static void sidx_from_buf(fg_box_t *b, unsigned i, const uint8_t *buf, uint32_t n)
+{
+    sidx_clear(b, i);
+    if (n >= TAIL5 + TAIL6 && buf[n - TAIL5 - TAIL6] == 0xA5u && buf[n - TAIL6] == 0xA6u) {
+        const uint8_t *t = buf + n - TAIL6;
+        uint8_t nm[13];
+        fg_copy(nm, t + 1, 12); nm[12] = 0;
+        name_clean(b->sidx[i].name, nm);
+        b->sidx[i].bpm = (uint16_t)(t[13] | t[14] << 8); b->sidx[i].npat = t[15]; b->sidx[i].tmask = t[16];
+    }
+    if (!b->sidx[i].name[0]) name_make(b->sidx[i].name, name_hash(buf, n) & 4095u);
+}
 /* an empty pattern with no sound of its own starts with the sound of the one that's playing */
 static void kit_inherit(fg_box_t *b, unsigned p)
 {
@@ -952,6 +1017,7 @@ void fg_box_init(fg_box_t *b, void *vis_mem, unsigned vis_w, unsigned vis_h, uns
     b->copy_kind = 0;
     fg_vis_init(&b->vis, vis_mem, vis_w, vis_h, vis_hist, seed ^ 0x5f3759dfu);
     b->rng = seed * 2654435761u + 1u;
+    name_roll(b); b->pname_prev[0] = 0;                  /* (a new project has a name from the start) */
     b->perf_last = 255;
     for (unsigned i = 0; i < 16; i++) b->pk[i][0] = b->pk[i][1] = 64;
     b->avisos = 1; b->ubic = 1;                          /* (factory: long notices and the location strip) */
@@ -1990,6 +2056,14 @@ void fg_box_enc(fg_box_t *b, unsigned role, int d)
     b->enc_ms[role] = b->now;
     b->used_btn |= (uint16_t)(b->down & LONG_BTNS);   /* turning with the button pressed isn't holding it */
     unsigned t = b->sel;
+    if (b->page == PG_SLOTS && (role == FE_SELECT || role == FE_PRESET)) {   /* Projects: SELECT walks the slots, PRESET rolls the name */
+        if (role == FE_SELECT) { b->slot_sel = (uint8_t)((b->slot_sel + (d > 0 ? 1u : 15u)) & 15u); return; }
+        if (d > 0) name_roll(b);
+        else if (b->pname_prev[0]) { char tmp[13]; scpy(tmp, b->pname, sizeof tmp); scpy(b->pname, b->pname_prev, sizeof b->pname); scpy(b->pname_prev, tmp, sizeof b->pname_prev); }
+        b->dirty = 1; b->dirty_ms = b->now; b->pdirty = 1;     /* (not mark(): a name isn't an undo step) */
+        show_ov(b, "NAME", b->pname, -1);
+        return;
+    }
     switch (role) {
     case FE_SELECT: select_track(b, (unsigned)((int)t + (d > 0 ? 1 : -1) + 8) % 8u); audition(b, -1); return;
     case FE_ALGO: {
@@ -2124,7 +2198,7 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
     case FB_HOME: b->nhome = 0; b->saved_preset = 0; break;
     case FB_SAVE:                                        /* autosaves and opens the SLOTS; another tap, back (on release) */
         b->save_open = b->page != PG_SLOTS;
-        if (b->save_open) { open_view(b, PG_SLOTS); auto_save(b); }
+        if (b->save_open) { open_view(b, PG_SLOTS); if (b->proj_slot) b->slot_sel = (uint8_t)(b->proj_slot - 1u); auto_save(b); }
         break;
     case FB_SEQ:                                         /* the white keys are steps; another tap, each step's content */
         if (b->page == PG_PASO) set_page(b, PG_EDIT);
@@ -2311,6 +2385,7 @@ static void slot_save(fg_box_t *b, unsigned i)
     if (fl_later(b, FBA_SAVE, i, 0)) return;
     if (save_project(b, i)) return;
     b->proj_slot = (uint8_t)(i + 1u); b->pdirty = 0; b->dirty = 1; b->dirty_ms = b->now;   /* (the autosave remembers the slot) */
+    sidx_here(b, i);
     slot_name(v, sizeof v, "", i, ""); show_ov(b, "SAVED TO", v, 256);
 }
 static void slot_delete(fg_box_t *b, unsigned i)
@@ -2318,7 +2393,7 @@ static void slot_delete(fg_box_t *b, unsigned i)
     char v[24];
     if (fl_later(b, FBA_DEL, i, 0)) return;
     if (!b->store_write || !px_take_buf(1) || b->store_write(i, pack_buf, 0)) { show_ov(b, "DELETE", "COULDN'T", 0); return; }
-    b->slots &= (uint16_t)~(1u << i);
+    b->slots &= (uint16_t)~(1u << i); sidx_clear(b, i);
     if (b->proj_slot == i + 1u) { b->proj_slot = 0; b->dirty = 1; b->dirty_ms = b->now; }
     slot_name(v, sizeof v, "", i, ""); show_ov(b, v, "CLEARED", 0);
 }
@@ -2329,7 +2404,7 @@ static void slot_paste(fg_box_t *b, unsigned from, unsigned to)
     if (fl_later(b, FBA_PASTE, to, from)) return;
     if (!b->store_write || !b->store_read || !px_take_buf(1) || b->store_read(from, pack_buf, sizeof pack_buf, &n) || !n ||
         b->store_write(to, pack_buf, n)) { show_ov(b, "PASTE", "COULDN'T", 0); return; }
-    b->slots |= (uint16_t)(1u << to);
+    b->slots |= (uint16_t)(1u << to); sidx_from_buf(b, to, pack_buf, n);
     if (b->proj_slot == to + 1u) { b->proj_slot = 0; b->dirty = 1; b->dirty_ms = b->now; }   /* (it's no longer this project) */
     slot_name(v, sizeof v, "", to, ""); show_ov(b, "PASTED TO", v, 256);
 }
@@ -2370,6 +2445,7 @@ static void new_project(fg_box_t *b, unsigned slot)
     clear_acc(b);
     mark(b);
     b->proj_slot = slot < 16u ? (uint8_t)(slot + 1u) : 0; b->pdirty = 1;   /* (it isn't written: SAVE, SAVE; slot 16+: untitled, no slot yet) */
+    name_roll(b); b->pname_prev[0] = 0;
     undo_reset(b);
     v[0] = 0;
     if (slot < 16u) { scpy(v, "SLOT ", sizeof v); cati(v, (int)slot + 1, sizeof v); } else scpy(v, "UNTITLED", sizeof v);
@@ -2419,6 +2495,7 @@ static void slots_press(fg_box_t *b, unsigned i)
 {
     char v[24], q[32];
     unsigned full = (b->slots >> i) & 1u;
+    b->slot_sel = (uint8_t)i;
     slot_name(v, sizeof v, "", i, "");
     if (held(b, FB_SAVE)) {
         b->used_btn |= 1u << FB_SAVE;
@@ -3090,7 +3167,16 @@ uint32_t fg_box_pack(fg_box_t *b, uint8_t *buf, uint32_t cap)
         if (!k) return 0;
         n += k; ref = b->kit[p];
     }
-    if (n + 3u <= cap) { buf[n++] = 0xA5u; buf[n++] = b->proj_slot; buf[n++] = b->pdirty; }   /* (0.10: the slot you're in; if it doesn't fit, it doesn't go) */
+    if (n + TAIL5 <= cap) {
+        buf[n++] = 0xA5u; buf[n++] = b->proj_slot; buf[n++] = b->pdirty;   /* (0.10: the slot you're in; if it doesn't fit, it doesn't go) */
+        if (n + TAIL6 <= cap) {                           /* (0.11: its name and what it holds; older firmware skips it) */
+            uint8_t np, tm;
+            proj_stats(b, &np, &tm);
+            buf[n++] = 0xA6u;
+            for (unsigned i = 0, z = 0; i < 12u; i++) { if (!b->pname[i]) z = 1; buf[n++] = z ? 0u : (uint8_t)b->pname[i]; }   /* (padded with 0s) */
+            buf[n++] = (uint8_t)b->s.bpm; buf[n++] = 0; buf[n++] = np; buf[n++] = tm;
+        }
+    }
 #undef PUT
     return n;
 }
@@ -3236,6 +3322,17 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
     }
     b->proj_slot = 0; b->pdirty = 0;
     if (ver >= 8u && n + 3u <= len && buf[n] == 0xA5u && buf[n + 1] <= FBX_SLOTS) { b->proj_slot = buf[n + 1]; b->pdirty = buf[n + 2] != 0; }
+    b->pname[0] = 0;
+    if (ver >= 8u && n + TAIL5 + TAIL6 <= len && buf[n] == 0xA5u && buf[n + TAIL5] == 0xA6u) {
+        uint8_t nm[13];
+        fg_copy(nm, buf + n + TAIL5 + 1, 12); nm[12] = 0;
+        name_clean(b->pname, nm);
+    }
+    if (!b->pname[0]) {                                   /* an older project: its slot's name, or one from its bytes */
+        if (b->proj_slot && b->proj_slot <= FBX_SLOTS && b->sidx[b->proj_slot - 1u].name[0]) scpy(b->pname, b->sidx[b->proj_slot - 1u].name, sizeof b->pname);
+        else name_make(b->pname, name_hash(buf, len) & 4095u);
+    }
+    b->pname_prev[0] = 0;
     ub_merge(b);
     if (b->s.cur >= FBX_NP) b->s.cur = 0;
     b->Q.nchain = 0;
@@ -3279,6 +3376,10 @@ void fg_box_boot(fg_box_t *b)
     uint32_t n = 0;
     fg_usr_init(b->usr_io);
     if (b->store_has) for (unsigned i = 0; i < FBX_SLOTS; i++) if (b->store_has(i)) b->slots |= (uint16_t)(1u << i);
+    for (unsigned i = 0; i < FBX_SLOTS; i++) {           /* what each slot holds, for the Projects page (so it never reads 16 projects) */
+        sidx_clear(b, i);
+        if (((b->slots >> i) & 1u) && b->store_read && !b->store_read(i, pack_buf, sizeof pack_buf, &n) && n) sidx_from_buf(b, i, pack_buf, n);
+    }
     dev_load(b);
     ub_load(b);
     if (b->store_read && !b->store_read(FBX_SLOTS, pack_buf, sizeof pack_buf, &n)) fg_box_unpack(b, pack_buf, n);
