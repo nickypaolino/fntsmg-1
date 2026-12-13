@@ -8,8 +8,8 @@ FNTSMG-1 is a groovebox firmware for the M-VAVE FM-1, written by fantasmogenesis
 
 | What | Where | Branch |
 |---|---|---|
-| Main repo | `nickypaolino/fntsmg-1` (remote `origin`); the author's repo is remote `upstream` | `claude/improvements` |
-| Felucca submodule (`vendor/Felucca`) | `nickypaolino/Felucca` (remote `origin`); the author's repo is remote `upstream` | `claude/key-lighting` |
+| Main repo | `nickypaolino/fntsmg-1` (remote `origin`); the author's repo is remote `upstream` | `claude/determined-pascal-wz7jjl` (this work; `claude/improvements`, tip `8b1c559`, is an ancestor) |
+| Felucca submodule (`vendor/Felucca`) | `nickypaolino/Felucca` (remote `origin`); the author's repo is remote `upstream` | `claude/key-lighting`, pinned at `b9c5550` (pushed) |
 
 - Felucca is the base firmware: boot, USB, update, flash, display and keys. The submodule follows the author's own Felucca fork, not `hugelton/Felucca`.
 - `.gitmodules` points to the user's Felucca fork and branch.
@@ -17,8 +17,8 @@ FNTSMG-1 is a groovebox firmware for the M-VAVE FM-1, written by fantasmogenesis
 **Rules:**
 - Never push to an `upstream` remote, which belongs to the author.
 - No pull requests unless the user asks.
-- No model names in commits or code.
-- Commit trailer: the one given in the session's system reminder.
+- No model names in commits or code. The session reminder's suggested `Co-Authored-By` line names a model, so leave it out. Use only the `Claude-Session:` line.
+- The 11 commits from `350174f` through `1fad6e8` carry a `Co-Authored-By` line that names a model. They were not rewritten (that needs a force-push).
 
 ## Setting up a fresh container
 
@@ -26,7 +26,7 @@ The Default cloud environment already allows these hosts: fantasmogenesis.art, p
 
 ```sh
 git clone https://github.com/nickypaolino/fntsmg-1 && cd fntsmg-1
-git checkout claude/improvements
+git checkout claude/determined-pascal-wz7jjl
 git submodule update --init vendor/Felucca
 (cd vendor/Felucca && git checkout claude/key-lighting)
 
@@ -48,14 +48,17 @@ The environment variables `JIELI_TOOLCHAIN` and `AC79_SDK` override those two in
 | `cd firmware && ./build.sh mt` | Builds the 8-channel USB audio variant at `out/fntsmg-1-8pistas.fwsc`. Exits 0. |
 | `sh firmware/host/build.sh` | Runs the host simulator, which writes screenshots (`.ppm`) and `pantallas.wav` to `firmware/host/out/`. **Exit 127 is expected on Linux**: it only means `sips`, the Mac image converter, is missing. |
 | `FG_PRESETS_BIN=/tmp/presets_oir python3 -I motores/tools/presets.py` | Re-measures and re-levels all presets. **This rewrites source files** (see the preset tool section). |
+| `sh firmware/host/pruebas.sh [names]` | Builds and runs the host tests with ASan and UBSan. No names: the default list (fase1, hold, notas, samp, proto, usr, lang, v9). |
+| `node motores/test/seq_compare.mjs` | The sequencer golden test. |
 
 The firmware build checks its own size limits:
 - **Pool memory:** it fails if free space in the `.pool` region drops below 8 KiB.
-- **Current numbers:** image 389 KB, RAM 60 KB of 72 KB, pool 354,652 of 368,640 B. That leaves about 5.8 KB of headroom above the 8 KiB reserve.
+- **Measured in the last pass:** image 387,368 B; RAM `.data`+`.bss` 60,256 B of 73,728 B; pool 354,652 B of 368,640 B. That leaves 5,796 B above the 8 KiB reserve.
+  - The 8-channel variant (`./build.sh mt`): image 379,336 B, RAM 66,688 B of 73,728 B, the same pool.
 
-To check for memory errors, compile the simulator sources (the list is in `firmware/host/build.sh`) with `-fsanitize=address,undefined` and run them. The current code runs clean this way.
+To check for memory errors, run `sh firmware/host/pruebas.sh`. It builds each host test with `-fsanitize=address,undefined` against the simulator sources and runs it. The default list passes this way (see the last section).
 
-## What's done (in commit order on `claude/improvements`)
+## What's done (in commit order; all of these are on `claude/determined-pascal-wz7jjl`)
 
 1. **`a5458e2`**
    - Portable root `build.sh`.
@@ -125,9 +128,7 @@ To check for memory errors, compile the simulator sources (the list is in `firmw
 - **Nothing has been tested on real hardware.**
   - DUB uses about 40% more CPU and CUERDAS about 20% more. The firmware has an automatic load limit at 78%.
   - Listen to the preset level changes (`d5c3e5d`) first: that's the commit most likely to need reverting.
-- **Fixed: `make_site.py` rejected this firmware's package ID.**
-  - It only accepted `FM-1_9xx`, but since the author's Felucca commit `64da65b` the package ID is `FM-1_368764`.
-  - It now also accepts exactly the `FELUCCA_PRODUCT` value (Felucca fork, branch `claude/key-lighting`).
+- **Host tests outside the default list:** `crash_test`, `mig_test`, `mig8_test`, `perf_test` and `box_sim.c` were not run in the last pass. `mig8_test` needs the old flash images (`-DVIEJO`).
 - **The web builds are rebuilt from the current code**:
   - **Files:** `caja/fntsmg1.wasm`, `caja/motores.wasm`, `motores/lab/motores.wasm`, `motores/test/{seq,vis}.wasm` and `espejo/espejo.wasm`.
   - **Rebuild:** `sh motores/build.sh && sh caja/build.sh && sh espejo/build.sh`. They need Docker with `emscripten/emsdk:4.0.10`.
@@ -138,35 +139,53 @@ To check for memory errors, compile the simulator sources (the list is in `firmw
     - After a deliberate sequencer change, re-record the log with `--update`.
 - **Flashing:** see the project page and `firmware/tools/fm1.py`. For development, `FELUCCA_CDC_DEFAULT=1 ./build.sh mt` turns on the USB serial console.
 
-## Current plan (in progress)
+## Plan (done)
 
-Decisions from the user:
-- **Rename:** FNTSMG-1 becomes **BobOS** everywhere users see it (boot screen, version string, web pages, docs). Felucca stays the platform name. Original credits, internal code names and the update package ID `FM-1_368764` stay, so updates keep working.
-- **Translation:** all repos become English: comments, docs, web UI source strings, build and tool messages. Code identifiers and file/folder names stay.
+The three decisions from the user, all carried out:
+- **Rename:** FNTSMG-1 became **BobOS** everywhere users see it (boot screen, version string, web pages, docs). Felucca stays the platform name. Original credits, internal code names and the update package ID `FM-1_368764` stay, so updates keep working.
+- **Translation:** all repos are English: comments, docs, web UI source strings, build and tool messages. Code identifiers and file/folder names stay.
 - **Languages:** Spanish, English and Portuguese stay as options in the device and Estación, with English as the default.
 
 Verification for every phase: comment-only changes must leave the firmware and wasm files byte-identical (hashes recorded before the work). Phases that change strings are checked by a clean build plus the host simulator and the sequencer golden test.
 
 ## Where the last chat stopped
 
-Phases of the plan above, in commit order on `claude/determined-pascal-wz7jjl`:
+The plan is finished. Commits on `claude/determined-pascal-wz7jjl`, in order:
 
-1. **BobOS rename** (`350174f`). Boot screen, version strings, web pages, docs and protocol. The Felucca fork's `b9c5550` (product string "BobOS 0.10") is pushed to `nickypaolino/Felucca` and the submodule pointer points at it.
+1. **BobOS rename** (`350174f`, and `1dfe57d` points the Felucca submodule at its version-string commit). Boot screen, version strings, web pages, docs and protocol. The Felucca fork's `b9c5550` (product string "BobOS 0.10") is pushed to `nickypaolino/Felucca`.
 2. **English source strings** (`b6d9547`). The device's UI literals are English; ES and PT come from `lang.tsv`. Checked against 2,224 screen texts in the three languages. Accepted differences: ACID 1/2 (a user-bank name) is English in every language; BREAK, COWBELL and CROSS now translate in ES and PT.
-3. **Comments in C and JS** (`696f379`, `2b3a488`, `679b973`). All Spanish comments in `motores/src`, `caja`, `espejo`, `estacion`, `firmware/host`, `motores/test` and the build and tool scripts are English. Checked: comments stripped from HEAD and from the new code give identical code, and the firmware and wasm hashes match the baseline, except as noted below.
-4. **Web pages**: Espejo, Estación shell and CSS, Caja and the engine lab. Caja's default language is now English.
+3. **Comments in C and JS** (`6022771`, `696f379`, `2b3a488`, `679b973`). All Spanish comments in `motores/src`, `caja`, `espejo`, `estacion`, `firmware/host`, `motores/test` and the build and tool scripts are English. Checked earlier: with comments stripped, the code is identical.
+4. **Web pages** (`679b973`): Espejo, Estación shell and CSS, Caja and the engine lab. Caja's default language is English.
 5. **README and PROTOCOLO.md** (`dbaf149`). Translated. Command, status and field names keep their code spelling (`INFO`, `ESCUCHA`, `NO_CABE`, `PISTA`, ...).
-6. **Estación and tests** (`d676264`, `15ef5b1`). Its local name table (`meta-datos.js`, generated by `estacion/tools/gen-meta.mjs`) and `meta.js` use the firmware's English names. `i18n.js` has English first and as the fallback. The client tests (`prueba.mjs`, `prueba-caja.mjs`) are in English; `prueba-caja.mjs` passes against the real `fg_box` (38 checks).
+6. **Estación and tests** (`d676264`, `15ef5b1`). Its local name table (`meta-datos.js`, generated by `estacion/tools/gen-meta.mjs`) and `meta.js` use the firmware's English names. `i18n.js` has English first and as the fallback. The client tests are in English. Host test, simulator and tool messages are English (`ok` / `FAIL`, `all ok` / `FAILS n`).
+7. **Test fixes and this handoff** (the commit that adds this section). The known test failures are fixed, and this file matches the repo. Details below.
 
 **Deliberate changes that alter binaries:**
 - Preset names `3 EIGHTHS` (was THREE EIGHTHS, 13 characters, over the 12-character limit) and `COWBELL 2` (a duplicate of COWBELL) in `fg_presets.h`. The preset generator reproduces the file except for these two lines.
 - Because of them, `caja/fntsmg1.wasm` changed in `2b3a488`. Its hash is now `20a97a96…`; the other wasm hashes (`motores.wasm`, `espejo.wasm`, `seq.wasm`, `vis.wasm`) match the baseline.
-- The firmware image changed with the source-string phase, not with the comment phases. It is about 387,368 B.
+- The firmware image changed with the source-string phase (`b6d9547`), not with the comment phases. Its hash is now `7d48bb83…` (`firmware/out/fntsmg-1.fwsc`); the pre-work hash was `4e97c7cc…`. The earlier check that comment commits leave the code unchanged is recorded in item 3.
 
-**Checks that pass now:** `firmware/build.sh` (pool and RAM OK), `motores/test/seq_compare.mjs` (both cases identical), `lang_test` ("the whole table is fine"), `hold_test`, `notas_test`, `proto_test` ("all ok"), `prueba.mjs` (39), `prueba-caja.mjs` (38), host simulator screenshots identical to the baseline.
+**Checks in the last pass:**
+- `./build.sh` and `./build.sh mt` both exit 0, and both pass the build's own checks. The numbers are under "Building and testing".
+- `sh firmware/host/pruebas.sh` (default list): all eight tests print `all ok` and the script exits 0, under ASan and UBSan.
+- `node motores/test/seq_compare.mjs`: both cases `OK`, LFO identical.
+- Host simulator: its 42 screenshots are byte-identical to the build at `d676264`, the commit before the host-only string changes.
+- Not run in the last pass; they last passed earlier in the session: `prueba.mjs` (39 checks), `puente.sh` with `prueba-caja.mjs` (38 checks), the wasm rebuilds and the `node --check` syntax checks. The last pass changed none of those files.
 
-**Known failures that were already there:** `fase1_test` "REC 1 s: clears the automation" and `v9_test` "METAL: 4 motores, 1 mudos". `samp_test` does not link here because `-lm` is missing from `pruebas.sh`. `usr_test` and `lang_test` only link when built standalone (`fg_now` is defined in `fase1_test`).
+**Test fixes in the last pass:**
+- `fase1_test`: the REC check holds for 1.6 s. REC needs 1.5 s, and the check held for 1.1 s. The label is now "REC 1.5 s". Four Spanish labels are now English.
+- `v9_test`: the sweep measured from 30 ms to 630 ms after each audition note. A closed hat is over in about 30 ms, so HAIL (METAL) read as silent: 4.7e5, against a threshold of 1e6. Its first 30 ms are 1.7e9, so it sounds. The sweep now measures the first 120 ms, the attack. All eight tracks pass with 0 mutes.
+- `samp_test`: it looked for the preset `CINTA`, but the preset is `TAPE`. It also linked without `-lm`, which `pruebas.sh` now passes.
+- `usr_test`: the CRC buffer was 60,000 bytes, but the "does not fit" case checks 140,000 bytes, so ASan reported a read past the buffer. The buffer is now 140,000 bytes. It also needed the `fg_now` and core-1 stubs that the other tests define.
+- `lang_test`: the same stubs. It prints "the whole table is fine", not "all ok".
+- `pruebas.sh`: `-lm` added, and `usr_test` and `lang_test` join the default list. The header said "(no names: all)", which was wrong; it now says "the default list".
+- `seq_compare.mjs`: the printed status `MAL` is now `BAD`. The case names stay, because `golden[name]` uses them as keys in `seq_golden.json.gz`.
 
-**Left in Spanish on purpose:** `estacion/js/i18n.js`'s ES table (that is the translation); `motores/tools/lang.tsv`'s español column; `gen_lang.py` and `gen_font.py` character sets; `firmware/samples/candidatos.py` and `banco.json`, which hold the user's own library paths; the `"SAMPLE"` input-name match in `midi.js`/`grabar.js`, which still includes the USB name «FNTSMG-1» and «Felucca»; the seq golden case names, which are keys in `seq_golden.json.gz`.
+**Known failures:** none in the default host list.
 
-**Next:** nothing in the plan is open. Possible follow-ups: `samp_test` `-lm` in `pruebas.sh`; the two known test failures; decide whether `HANDOFF.md`'s older sections (branch names, the Spanish preset labels in the history list) should also be rewritten.
+**Left in Spanish on purpose:** `estacion/js/i18n.js`'s ES table (that is the translation); `motores/tools/lang.tsv`'s español column; `gen_lang.py` and `gen_font.py` character sets; `firmware/samples/candidatos.py` and `banco.json`, which hold the user's own library paths; the `"SAMPLE"` input-name match in `midi.js`/`grabar.js`, which still includes the USB name «FNTSMG-1» and «Felucca»; the seq golden case names, which are keys in `seq_golden.json.gz`; the screenshot names in `firmware/host/box_sim.c` (`ranuras-…`, `bateria-baja`), which are output file names.
+
+**Next:**
+- The 11 commits from `350174f` through `1fad6e8` carry a model name in `Co-Authored-By`, against the no-model-names rule. Rewriting them needs a force-push, so decide whether to do that.
+- Hardware testing (see Known issues).
+- Optionally add `crash_test`, `mig_test`, `mig8_test` and `perf_test` to `pruebas.sh`. They were not run in the last pass.

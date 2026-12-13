@@ -101,7 +101,7 @@ int main(void)
     ok(B.pn == 1 && B.s.arp2[4][1] >= 1, "ARP again: second page (REPEAT)");
     fg_box_enc(&B, FE_K1, -6); run(20);
     tap(FB_ARP); fg_box_enc(&B, FE_K1, -6); run(20);
-    ok(!((B.s.arp_on >> 4) & 1u), "MODO en NO lo apaga");
+    ok(!((B.s.arp_on >> 4) & 1u), "MODE on NO turns it off");
     tap(FB_SEQ); run(20);
     ok(B.seqmode && B.page == PG_EDIT, "SEQ: the white keys are steps");
     tap(FB_SEQ); run(20);
@@ -127,7 +127,7 @@ int main(void)
     ok(B.Q.pat[1].tr[0].st[0].v && B.arm, "REC + white key: asks for confirmation and deletes nothing");
     wtap(1); btn(FB_REC, 0);
     ok(!B.Q.pat[1].tr[0].st[0].v && !B.rec, "REC + the same white key again: empties it (and REC does not turn on)");
-    ok(!strcmp(B.ov.label, "PATTERN 2") && !strcmp(B.ov.value, "EMPTY"), "y dice PATTERN 2 / EMPTY");
+    ok(!strcmp(B.ov.label, "PATTERN 2") && !strcmp(B.ov.value, "EMPTY"), "and says PATTERN 2 / EMPTY");
     btn(FB_HOME, 1); tap(FB_OCTDN); btn(FB_HOME, 0);
     ok(B.Q.pat[1].tr[0].st[0].v, "HOME + OCT −: the emptied pattern comes back");
     btn(FB_REC, 1); wtap(0); wtap(2); btn(FB_REC, 0);
@@ -150,7 +150,7 @@ int main(void)
     run(800);
     uint8_t before[8]; memcpy(before, B.s.p[5][B.s.model[5]], 8);
     btn(FB_HOME, 1); tap(FB_EDIT); btn(FB_HOME, 0); run(800);
-    ok(memcmp(before, B.s.p[5][B.s.model[5]], 8) != 0, "HOME + EDIT: sonido al azar");
+    ok(memcmp(before, B.s.p[5][B.s.model[5]], 8) != 0, "HOME + EDIT: random sound");
     btn(FB_HOME, 1); tap(FB_OCTDN); btn(FB_HOME, 0); run(20);
     ok(!memcmp(before, B.s.p[5][B.s.model[5]], 8), "HOME + OCT −: deshacer");
     /* COPIAR / PEGAR */
@@ -202,13 +202,13 @@ int main(void)
     btn(FB_FX, 1); wtap(FBX_PERF_FILL); btn(FB_FX, 0); tap(FB_PLAY); run(50);
     printf("      snare in a bar: %u without fill, %u with the automatic fill\n", plain, fillh);
     ok(plain == 0 && fillh >= 16, "FILL without fill steps: the snare provides the fill");
-    /* mantener 1 s */
+    /* mantener 1.5 s (REC: long_ms = 1500 ms) */
     tap(FB_SEQ); white(6, 1); white(6, 0);
     B.Q.pat[B.s.cur].tr[B.sel].st[6].au[0] = 1; B.Q.pat[B.s.cur].tr[B.sel].st[6].au[1] = 30;
     unsigned rec = B.rec;
-    btn(FB_REC, 1); run(1100); btn(FB_REC, 0);
-    ok(B.Q.pat[B.s.cur].tr[B.sel].st[6].au[0] == FG_NONE && B.rec == rec, "REC 1 s: clears the automation (and does not turn REC on)");
-    tap(FB_REC); ok(B.rec != rec, "REC tocado: prende o apaga"); tap(FB_REC);
+    btn(FB_REC, 1); run(1600); btn(FB_REC, 0);
+    ok(B.Q.pat[B.s.cur].tr[B.sel].st[6].au[0] == FG_NONE && B.rec == rec, "REC 1.5 s: clears the automation (and does not turn REC on)");
+    tap(FB_REC); ok(B.rec != rec, "REC tapped: turns it on or off"); tap(FB_REC);
     /* REC opens PLAY; turning REC off doesn't close it; only SEQ returns to steps */
     tap(FB_SEQ); if (B.page == PG_PASO) tap(FB_SEQ);
     B.rec = 0; tap(FB_REC);

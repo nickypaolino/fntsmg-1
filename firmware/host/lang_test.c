@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "fg_lang.h"
+uint32_t fg_now(void) { return 0; }
+int fg_core1_run(void (*fn)(uint32_t), uint32_t arg) { (void)fn; (void)arg; return 0; }
+int fg_core1_wait(void) { return 0; }
 int main(void)
 {
     static const char *T[] = {"KICK", "SLOT 3", "SYNTH A · PATTERN 12", "\1SNARE", "SNARE · \1SNARE", "3 CLAPS", "1 OF 4", "SAW·SQR",

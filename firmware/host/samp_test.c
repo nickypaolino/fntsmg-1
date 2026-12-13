@@ -65,7 +65,7 @@ int main(void)
         unsigned t0 = B.sel; while (B.sel != 4) fg_box_enc(&B, FE_SELECT, 1);
         printf("PRESET on synth A (SAMPLE):");
         int found = 0;
-        for (int k = 0; k < 40; k++) { fg_box_enc(&B, FE_PRESET, 1); printf(" %s", B.ov.value[0] == 1 ? B.ov.value + 1 : B.ov.value); if (!strcmp(B.ov.value + 1, "CINTA")) found = 1; }
+        for (int k = 0; k < 40; k++) { fg_box_enc(&B, FE_PRESET, 1); printf(" %s", B.ov.value[0] == 1 ? B.ov.value + 1 : B.ov.value); if (!strcmp(B.ov.value + 1, "TAPE")) found = 1; }
         printf("\n"); if (!found) { printf("BAD: TAPE did not come out\n"); bad++; }
         printf("SAMPLE ended at %d\n", B.s.p[4][FGY_SAMPLE][1]);
         (void)t0;

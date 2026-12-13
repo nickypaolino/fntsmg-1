@@ -54,8 +54,8 @@ int main(int argc, char **argv)
         while (B.sel != t) { fg_box_enc(&B, FE_SELECT, 1); run(100); }
         unsigned first = B.s.model[t], cnt = 0, mud = 0;
         do {
-            fg_box_enc(&B, FE_ALGO, 1); run(30);
-            double e = energy(600);
+            fg_box_enc(&B, FE_ALGO, 1);       /* the audition note: measure its attack (a closed hat is over in ~30 ms) */
+            double e = energy(120);
             cnt++;
             if (e < 1e6) { mud++; printf("      MUTE: %s · %s (%.3g)\n", NM8[t], fbx_model_name(t, B.s.model[t]) + 1, e); }
         } while (B.s.model[t] != first && cnt < 20);

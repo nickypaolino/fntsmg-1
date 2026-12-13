@@ -4,6 +4,9 @@
 #include <string.h>
 #include <stdlib.h>
 #include "fg_usr.h"
+uint32_t fg_now(void) { return 0; }
+int fg_core1_run(void (*fn)(uint32_t), uint32_t arg) { (void)fn; (void)arg; return 0; }
+int fg_core1_wait(void) { return 0; }
 #define BASE 0xBC000u
 #define SIZE (140u * 1024u)
 static uint8_t F[0x100000]; static long ops, cut = -1;
@@ -12,7 +15,7 @@ static int er(uint32_t o) { if (cut >= 0 && ops++ >= cut) return -9; memset(F + 
 static int pr(uint32_t o, const void *s, uint32_t n) { if (cut >= 0 && ops++ >= cut) return -9; const uint8_t *p = s; for (uint32_t i = 0; i < n; i++) F[o + i] &= p[i]; return 0; }
 static const uint8_t *ptr(uint32_t o) { return F + o; }
 static const fg_usr_io_t IO = {rd, er, pr, ptr, BASE, SIZE};
-static uint8_t D[3][60000];
+static uint8_t D[3][140000];   /* as big as the largest put(): 140000 bytes, the one that does not fit */
 static uint32_t crc(const uint8_t *p, uint32_t n) { uint32_t c = 0xFFFFFFFFu; while (n--) { c ^= *p++; for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u))); } return ~c; }
 static int put(unsigned k, int which, uint32_t bytes)
 {

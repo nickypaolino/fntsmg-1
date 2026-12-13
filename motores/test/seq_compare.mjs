@@ -173,7 +173,7 @@ async function run(name, blocks, ahead, golden) {
   let lfoBad = 0;
   for (let i = 0; i < a.length; i++) if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) lfoBad++;
   const ok = !bad && ref.rec.length === c.rec.length && !lfoBad && ref.lfo.length === c.lfo.length;
-  console.log(`${ok ? 'OK ' : 'MAL'} ${name}: ${c.rec.length} eventos (ref ${ref.rec.length}; ${Object.entries(kinds).map(([k, v]) => k + ' ' + v).join(', ')})`);
+  console.log(`${ok ? 'OK ' : 'BAD'} ${name}: ${c.rec.length} eventos (ref ${ref.rec.length}; ${Object.entries(kinds).map(([k, v]) => k + ' ' + v).join(', ')})`);
   console.log(`    LFO: ${c.lfo.length} changes (ref ${ref.lfo.length})${lfoBad ? ', ' + lfoBad + ' blocks differ' : ', identical'}`);
   return ok;
 }
