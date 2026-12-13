@@ -27,10 +27,11 @@ The Default cloud environment already allows these hosts: fantasmogenesis.art, p
 ```sh
 git clone https://github.com/nickypaolino/fntsmg-1 && cd fntsmg-1
 git checkout claude/determined-pascal-wz7jjl
-git submodule update --init vendor/Felucca
+git submodule update --init --recursive vendor/Felucca   # (its firmware/engines submodule too)
 (cd vendor/Felucca && git checkout claude/key-lighting)
 
 # JieLi toolchain: installs to ~/.jieli/toolchain. Retry if the download drops.
+pip install fonttools pillow numpy   # (the build's icon and font generators)
 sh vendor/Felucca/tools/get_toolchain.sh
 
 # AC79 SDK
@@ -202,4 +203,7 @@ Design lives on the canvas artifact (boards Main, Screens, QoL, Sigil*). Decisio
 - Review fixes: NEW with unsaved changes is a 1 s hold of black key 1 (it was a "press again" that never expired); tapping your own slot with nothing unsaved says ALREADY OPEN instead of reloading it and losing undo; the Projects hint says BLACK 1; devices that saw the 0.10 gestures notice get the new SAVE-SAVE one once (settings bit 16).
 - `pruebas.sh` compiles the shared sources once, in parallel, and links each test: the whole list runs in about 18 s instead of over 3 minutes.
 - Display savings: the sigil only animates while something moves (playing, keys, knobs) and now turns smoothly (~1 turn in 10 s; before, its phase wrapped and snapped back); a screen strip is only resent if a command that touches it changed (each command carries a hash); the visual is not computed under the Projects page, which covers the whole screen. Host bench, strips resent per frame out of 15: HEX idle 10.5 to 3.0; a changing text over HEX 15 to 2.5. Simulator screens are byte-identical to before except the sigil phase and the first screens after the Projects page (the visual's trails weren't advanced under it).
+- **Firmware build, measured** (`./build.sh`, Felucca pinned at `b9c5550`; 2026-12-13): image 390,524 B (was 387,368 at `ec5201a`, before the UX work), RAM 60,672 of 73,728 B (was 60,256), pool 354,672 of 368,640 B (was 354,652). Free pool is 13,968 B, so 5,776 B above the 8 KiB reserve: unchanged within 20 B. The image grew about 3 KB (sigils, hold gestures, translation rows); the checks (`.ram_text`, `.c1_text`, register access) pass.
+- **Felucca sync:** the fork's `main` is 18 commits ahead of the pin (Felucca 1.7.0, the hardware layer moved to the felucca-bsp submodule, PHASE and ADPCM engines). A trial merge into the pinned branch conflicts in `firmware/src/felucca.c`, `firmware/src/main.c`, `firmware/src/usb.c` (deleted upstream) and `tools/build.py`. It is a port, not a merge: not done, the pin stays at `b9c5550`.
+- **Savings done:** the sigil strokes are written straight into the 4-bit buffer (pixel-identical, about 35% less frame time); the morph knob is looked up once per track and engine; one copy of the track names; rectangle bounds clamped once; 35 dead translation rows removed (old confirmation and hint texts; `lang_test` examples updated).
 

@@ -424,15 +424,36 @@ static void renderPatterns(fg_vis_t *V, const fg_vis_ui_t *ui)
 #define SG_R4 36
 #define SG_CX 120
 #define SG_CY 116
+/* a full-strength disc of the sigil's strokes: the same pixels as disc(v = 255), but written a row at a time straight into the 4-bit
+ * buffer (only when the screen is the 240 × 240 design, so a design pixel is a screen pixel; otherwise the general routine) */
+static void sg_disc(fg_vis_t *V, int cx4, int cy4, int r4)
+{
+    if (V->w != FG_VIS_D || V->h != FG_VIS_D) { disc(V, cx4, cy4, r4, 255); return; }
+    int ya = (cy4 - r4 + 15) >> 4, yb = (cy4 + r4) >> 4, r2 = r4 * r4;
+    if (ya < 0) ya = 0;
+    if (yb > FG_VIS_D - 1) yb = FG_VIS_D - 1;
+    for (int y = ya; y <= yb; y++) {
+        int dy = y * 16 - cy4, hw = (int)isqrt((uint32_t)(r2 - dy * dy));
+        int xa = (cx4 - hw + 15) >> 4, xb = (cx4 + hw) >> 4;
+        if (xa < 0) xa = 0;
+        if (xb > FG_VIS_D - 1) xb = FG_VIS_D - 1;
+        if (xa > xb) continue;
+        uint8_t *r = V->buf + (unsigned)y * (FG_VIS_D >> 1);
+        int x = xa;
+        if (x & 1) { r[x >> 1] |= 15u; x++; }
+        for (; x + 1 <= xb; x += 2) r[x >> 1] = 0xFFu;
+        if (x <= xb) r[x >> 1] |= 0xF0u;
+    }
+}
 static void sg_pt(int x, int y, int *ox, int *oy) { *ox = (SG_CX + x) * 16; *oy = (SG_CY + y) * 16; }
-static void sg_dot(fg_vis_t *V, int x, int y, int r) { int a, b; sg_pt(x, y, &a, &b); disc(V, a, b, r * 16, 255); }
+static void sg_dot(fg_vis_t *V, int x, int y, int r) { int a, b; sg_pt(x, y, &a, &b); sg_disc(V, a, b, r * 16); }
 static void sg_line(fg_vis_t *V, int x0, int y0, int x1, int y1)
 {
     int ax, ay, bx, by;
     sg_pt(x0, y0, &ax, &ay); sg_pt(x1, y1, &bx, &by);
     int dx = bx - ax, dy = by - ay;
     int len = (int)isqrt((uint32_t)(dx * dx + dy * dy)), n = len / (SG_R4 - 4) + 1;
-    for (int i = 0; i <= n; i++) disc(V, ax + dx * i / n, ay + dy * i / n, SG_R4, 255);
+    for (int i = 0; i <= n; i++) sg_disc(V, ax + dx * i / n, ay + dy * i / n, SG_R4);
 }
 /* an ellipse arc from phase a0 forward by span (32-bit phases) */
 static void sg_arc(fg_vis_t *V, int cx, int cy, int rx, int ry, uint32_t a0, uint32_t span)
@@ -442,7 +463,7 @@ static void sg_arc(fg_vis_t *V, int cx, int cy, int rx, int ry, uint32_t a0, uin
     for (int i = 0; i <= n; i++) {
         uint32_t a = a0 + (uint32_t)(((uint64_t)span * (uint32_t)i) / (uint32_t)n);
         int ax, ay; sg_pt(cx + (int)((COS(a) * (int64_t)rx) >> 15), cy + (int)((SIN(a) * (int64_t)ry) >> 15), &ax, &ay);
-        disc(V, ax, ay, SG_R4, 255);
+        sg_disc(V, ax, ay, SG_R4);
     }
 }
 static void sg_ring(fg_vis_t *V, int cx, int cy, int r) { sg_arc(V, cx, cy, r, r, 0, 0xFFFFFFFFu); }

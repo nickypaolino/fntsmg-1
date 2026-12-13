@@ -264,6 +264,7 @@ void fg_box_audio(fg_box_t *b, int32_t *out, unsigned n);
 /* interfaz */
 void fg_box_button(fg_box_t *b, unsigned id, int down);
 void fg_box_key(fg_box_t *b, unsigned k, int down);
+extern const char *const fbx_tn[8];            /* the track names (the sigils) */
 int fbx_morph(const fg_box_t *b, unsigned t);   /* the sigil's driver for a track: 0..256, or -1 (use the level) */
 void fg_box_enc(fg_box_t *b, unsigned role, int steps);
 void fg_box_tick(fg_box_t *b, uint32_t now_ms);

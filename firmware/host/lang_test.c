@@ -7,8 +7,8 @@ int fg_core1_run(void (*fn)(uint32_t), uint32_t arg) { (void)fn; (void)arg; retu
 int fg_core1_wait(void) { return 0; }
 int main(void)
 {
-    static const char *T[] = {"KICK", "SLOT 3", "SYNTH A · PATTERN 12", "\1SNARE", "SNARE · \1SNARE", "3 CLAPS", "1 OF 4", "SAW·SQR",
-        "HOLD = OVERWRITE", "1/16 TRIPLET", "-2 OCT 127", "DEST 2", "SAMPLE · KICKS", "DIDN'T FIT IN 8 KB", "LOCK · 3 7", "SOMETHING NOT IN THE TABLE"};
+    static const char *T[] = {"KICK", "SLOT 3", "PATTERN 12 · SAMPLE", "\1SNARE", "SNARE · \1SNARE", "3 CLAPS", "1 OF 4", "SAW·SQR",
+        "HOLD = INITIAL MIX", "1/16 TRIPLET", "-2 OCT 127", "DEST 2", "SAMPLE · KICKS", "DOESN'T FIT", "LOCK · 3 7", "SOMETHING NOT IN THE TABLE"};
     for (int l = 0; l < 3; l++) { fg_lang = (uint8_t)l; for (unsigned i = 0; i < sizeof T / sizeof *T; i++) { char o[44]; fg_tr(T[i], o, sizeof o); printf("%s%s", i ? " | " : "", o); } printf("\n"); }
     /* that no translation goes over 43 bytes (the screen buffer) */
     FILE *f = fopen("../../motores/tools/lang.tsv", "r"); char ln[512]; int bad = 0;

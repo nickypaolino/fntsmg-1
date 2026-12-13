@@ -101,7 +101,7 @@ static void cati(char *d, int v, unsigned cap)
     char o[14]; unsigned k = 0; if (v < 0) o[k++] = '-'; while (n) o[k++] = t[--n]; o[k] = 0;
     scat(d, o, cap);
 }
-static const char *const TN[8] = {"TOMB", "HEX", "KNELL", "RITE", "WRAITH", "COVEN", "WARD", "OMEN"};   /* (the sigil names: the same in all three languages) */
+#define TN fbx_tn                                    /* (the sigil names: in fg_box.c) */
 /* (engine names: fbx_model_name in fg_box.c; they aren't translated) */
 static const char *const CONDS[12] = {"ALWAYS", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "FILL", "NO FILL"};
 static const char *const MIXL[4] = {"VOLUME", "PAN", "DELAY", "REVERB"};
@@ -473,8 +473,9 @@ int fg_box_band(fg_box_t *b, unsigned y0, uint16_t *px)
         const dcmd_t *d = &DL[k];
         if (d->kind == D_RECT) {
             int ya = d->y > (int)y0 ? d->y : (int)y0, yb = d->y + d->h < (int)y0 + FG_VIS_BAND ? d->y + d->h : (int)y0 + FG_VIS_BAND;
+            int xa = d->x < 0 ? 0 : d->x, xb = d->x + d->w > 240 ? 240 : d->x + d->w;
             uint16_t c = swp(d->col);
-            for (int y = ya; y < yb; y++) for (int x = d->x; x < d->x + d->w && x < 240; x++) if (x >= 0) px[(y - (int)y0) * 240 + x] = c;
+            for (int y = ya; y < yb; y++) { uint16_t *o = px + (y - (int)y0) * 240; for (int x = xa; x < xb; x++) o[x] = c; }
         } else if (d->kind == D_TEXT) draw_text(d, y0, px);
         else {
             uint16_t c = swp(d->col);

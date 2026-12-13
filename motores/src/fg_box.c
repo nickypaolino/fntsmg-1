@@ -13,7 +13,8 @@ static int px_take_buf(int user);                          /* (shares pack_buf w
 
 /* ------------------------------------------------------------------ tablas --- */
 
-static const char *const TN[8] = {"TOMB", "HEX", "KNELL", "RITE", "WRAITH", "COVEN", "WARD", "OMEN"};   /* (the sigil names: the same in all three languages) */
+const char *const fbx_tn[8] = {"TOMB", "HEX", "KNELL", "RITE", "WRAITH", "COVEN", "WARD", "OMEN"};   /* (the sigil names: the same in all three languages; the screen uses them too) */
+#define TN fbx_tn
 #define DSAMPLE 2u                                       /* SAMPLE on the percussion (on the synths: FGY_SAMPLE) */
 /* Each track's engines (0.10). Each has its place in the project (s.model, s.p[t][m]), which doesn't move between
  * versions: the old ones stay where they were and the new ones go after. ENGINE walks through them in ORD. The ones that were removed
@@ -156,12 +157,19 @@ int fbx_morph(const fg_box_t *b, unsigned t)
         {"DETUNE", "CHORUS", "BEATING", "SPREAD", "DRIFT", "MOTION", "LAYERS", "CROSS", "SUB", "WAVE"},
         {"FILTER", "BRIGHT", "POSITION", "LP", "EDGE", "WAVE", "ENVELOPE", "RELEASE", 0},
         {"MOTION", "POSITION", "WAVE", "MATERIAL", "SHAPE", "WARP", "SYNC", "SPIN", "STRETCH", "SYMMETRY"}};
+    static int8_t memo[8][FBX_NM]; static int memo_ready;                       /* which knob, for each track and engine (-1 none, -2 not looked up yet) */
     t &= 7u;
     if (is_samp(b, t)) return -1;
-    for (unsigned k = 0; k < 10 && W[t][k]; k++)
-        for (unsigned i = 0; i < 7; i++)
-            if (same_label(PL(b, t, i), W[t][k])) { int v = b->s.p[t][b->s.model[t]][i]; return v > 127 ? 256 : v * 256 / 127; }
-    return -1;
+    if (!memo_ready) { for (unsigned a = 0; a < 8; a++) for (unsigned c = 0; c < FBX_NM; c++) memo[a][c] = -2; memo_ready = 1; }
+    int8_t *m = &memo[t][b->s.model[t] % FBX_NM];
+    if (*m == -2) {
+        *m = -1;
+        for (unsigned k = 0; k < 10 && W[t][k] && *m < 0; k++)
+            for (unsigned i = 0; i < 7; i++) if (same_label(PL(b, t, i), W[t][k])) { *m = (int8_t)i; break; }
+    }
+    if (*m < 0) return -1;
+    int v = b->s.p[t][b->s.model[t]][*m];
+    return v > 127 ? 256 : v * 256 / 127;
 }
 static void note_name(char *d, int midi, unsigned cap) { scpy(d, NOTES[midi % 12], cap); cati(d, midi / 12 - 1, cap); }
 static int midi_of(int v) { return 24 + v * 61 / 128; }
