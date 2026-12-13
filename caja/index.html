@@ -1,6 +1,6 @@
 <meta charset="utf-8">
-<title>Caja FNTSMG-1</title>
-<meta name="description" content="El firmware FNTSMG-1 0.10 corriendo en tu navegador: el mismo código del FM-1, con su pantalla, sus luces y su sonido.">
+<title>Caja BobOS</title>
+<meta name="description" content="El firmware BobOS 0.10 corriendo en tu navegador: el mismo código del FM-1, con su pantalla, sus luces y su sonido.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;400;500;600;700;800&display=swap">
@@ -128,9 +128,9 @@ svg.dev{display:block;width:100%;height:auto}
 
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/fm1"><b>FNTSMG-1</b><span data-t="sub"></span></a>
+    <a class="brand" href="/fm1"><b>BobOS</b><span data-t="sub"></span></a>
     <div class="right">
-      <nav class="links" aria-label="FNTSMG-1"><a href="/fm1/guia" data-t="guia"></a><a href="/fm1/estacion" data-t="estacion"></a><a href="/fm1/instalar" data-t="instalar"></a></nav>
+      <nav class="links" aria-label="BobOS"><a href="/fm1/guia" data-t="guia"></a><a href="/fm1/estacion" data-t="estacion"></a><a href="/fm1/instalar" data-t="instalar"></a></nav>
       <select class="pill" id="lang" aria-label="Idioma"><option value="es">ES</option><option value="en">EN</option><option value="pt">PT</option></select>
       <button class="iconbtn" id="theme" type="button"><svg><use href="#i-sys"/></svg></button>
     </div>
@@ -162,9 +162,9 @@ svg.dev{display:block;width:100%;height:auto}
 
 <script>
 const T = {
-  es: { sub: 'caja · 0.10', guia: 'Guía', estacion: 'Estación', instalar: 'Instalar', landing: 'Qué es FNTSMG-1',
+  es: { sub: 'caja · 0.10', guia: 'Guía', estacion: 'Estación', instalar: 'Instalar', landing: 'Qué es BobOS',
     h1: 'El FM-1 <span>en tu navegador</span>',
-    lede: 'Es el firmware FNTSMG-1 0.10, el mismo código que corre en el aparato, compilado para la web. Suena igual, se ve igual y se toca igual. Sirve para probarlo antes de instalarlo o para aprender los botones.',
+    lede: 'Es el firmware BobOS 0.10, el mismo código que corre en el aparato, compilado para la web. Suena igual, se ve igual y se toca igual. Sirve para probarlo antes de instalarlo o para aprender los botones.',
     encender: 'Encender', apagado: 'Apagado: toca la pantalla para encender', sonando: 'Encendido', parado: 'Encendido, en pausa: toca PLAY',
     borrar: 'Borrar lo guardado', borrarQ: '¿Borrar los proyectos y sonidos guardados en este navegador? La caja vuelve a empezar de cero.',
     girar: 'En el celular se toca mejor de lado.',
@@ -173,9 +173,9 @@ const T = {
     h_teclado: 'Teclado', teclado: '<kbd>Espacio</kbd> es PLAY. Las teclas <kbd>A</kbd> a <kbd>K</kbd> son las blancas 1 a 8 y <kbd>Q</kbd> a <kbd>I</kbd> son las blancas 9 a 16.',
     h_guardar: 'Lo que guardas', guardar: 'SAVE guarda en este navegador, como en el aparato. Al volver, la caja abre tu último proyecto. El idioma de la pantalla se cambia en GLO.',
     foot: 'Proyecto independiente, no afiliado con M-VAVE. Basado en Felucca (GPL-3.0).', codigo: 'Código fuente' },
-  en: { sub: 'box · 0.10', guia: 'Guide', estacion: 'Estación', instalar: 'Install', landing: 'What FNTSMG-1 is',
+  en: { sub: 'box · 0.10', guia: 'Guide', estacion: 'Estación', instalar: 'Install', landing: 'What BobOS is',
     h1: 'The FM-1 <span>in your browser</span>',
-    lede: 'This is the FNTSMG-1 0.10 firmware, the same code that runs on the device, compiled for the web. It sounds the same, looks the same and plays the same. Use it to try it before installing, or to learn the buttons.',
+    lede: 'This is the BobOS 0.10 firmware, the same code that runs on the device, compiled for the web. It sounds the same, looks the same and plays the same. Use it to try it before installing, or to learn the buttons.',
     encender: 'Turn on', apagado: 'Off: tap the screen to turn it on', sonando: 'On', parado: 'On, paused: press PLAY',
     borrar: 'Erase saved data', borrarQ: 'Erase the projects and sounds saved in this browser? The box starts from scratch.',
     girar: 'On a phone it plays better sideways.',
@@ -184,9 +184,9 @@ const T = {
     h_teclado: 'Keyboard', teclado: '<kbd>Space</kbd> is PLAY. Keys <kbd>A</kbd> to <kbd>K</kbd> are white keys 1 to 8, and <kbd>Q</kbd> to <kbd>I</kbd> are white keys 9 to 16.',
     h_guardar: 'What you save', guardar: 'SAVE stores in this browser, like on the device. When you come back, the box opens your last project. The screen language is set in GLO.',
     foot: 'Independent project, not affiliated with M-VAVE. Based on Felucca (GPL-3.0).', codigo: 'Source code' },
-  pt: { sub: 'caixa · 0.10', guia: 'Guia', estacion: 'Estación', instalar: 'Instalar', landing: 'O que é o FNTSMG-1',
+  pt: { sub: 'caixa · 0.10', guia: 'Guia', estacion: 'Estación', instalar: 'Instalar', landing: 'O que é o BobOS',
     h1: 'O FM-1 <span>no seu navegador</span>',
-    lede: 'É o firmware FNTSMG-1 0.10, o mesmo código que roda no aparelho, compilado para a web. Soa igual, parece igual e se toca igual. Serve para testar antes de instalar ou para aprender os botões.',
+    lede: 'É o firmware BobOS 0.10, o mesmo código que roda no aparelho, compilado para a web. Soa igual, parece igual e se toca igual. Serve para testar antes de instalar ou para aprender os botões.',
     encender: 'Ligar', apagado: 'Desligado: toque na tela para ligar', sonando: 'Ligado', parado: 'Ligado, em pausa: toque PLAY',
     borrar: 'Apagar o que foi salvo', borrarQ: 'Apagar os projetos e sons salvos neste navegador? A caixa recomeça do zero.',
     girar: 'No celular, toca melhor na horizontal.',

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FNTSMG-1 Espejo</title>
+<title>BobOS Espejo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -35,7 +35,7 @@ body.lleno header:hover, body.lleno.mueve header { opacity: 1; }
 </head>
 <body>
 <header>
-  <h1>FNTSMG-1 · Espejo</h1>
+  <h1>BobOS · Espejo</h1>
   <span id="estado">Sin conectar</span>
   <button id="conectar" type="button"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/></svg>Conectar</button>
   <button id="demo" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Probar sin aparato</button>
@@ -50,7 +50,7 @@ body.lleno header:hover, body.lleno.mueve header { opacity: 1; }
 </header>
 <main>
   <canvas id="c" width="720" height="720"></canvas>
-  <div id="aviso">Conecta el FM-1 con FNTSMG-1 por USB y presiona <b>Conectar</b>.<br>Funciona en Chrome o Edge (computadora o Android).</div>
+  <div id="aviso">Conecta el FM-1 con BobOS por USB y presiona <b>Conectar</b>.<br>Funciona en Chrome o Edge (computadora o Android).</div>
 </main>
 <script>
 const PAL = { hueso: [[11, 11, 10], [242, 238, 228]], rojo: [[8, 4, 3], [214, 64, 46]], fosforo: [[3, 16, 9], [124, 255, 138]], negativo: [[242, 238, 228], [11, 11, 10]] };
@@ -92,8 +92,8 @@ async function conectar() {
   try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch (e) { estado('Sin permiso para MIDI'); return; }
   const buscar = () => {
     let inp = null; out = null;
-    midi.inputs.forEach(p => { if (/felucca|fntsmg/i.test(p.name)) inp = p; });
-    midi.outputs.forEach(p => { if (/felucca|fntsmg/i.test(p.name)) out = p; });
+    midi.inputs.forEach(p => { if (/felucca|fntsmg|bobos/i.test(p.name)) inp = p; });
+    midi.outputs.forEach(p => { if (/felucca|fntsmg|bobos/i.test(p.name)) out = p; });
     midi.inputs.forEach(p => { p.onmidimessage = p === inp ? e => sysex(e.data) : null; });
     if (inp && out) { estado('Conectado', true); $('aviso').style.display = 'none'; pedir(); } else estado('Buscando el FM-1…');
   };

@@ -27,7 +27,7 @@ def fm1_tty():
         name = re.search(r'"USB Product Name" = "([^"]*)"', blk)
         for tty in re.findall(r'"IOCalloutDevice" = "(/dev/cu\.usbmodem[^"]*)"', blk):
             found.append((name.group(1) if name else "?", tty))
-    mine = [t for n, t in found if re.search(r"fntsmg|felucca|fm-1", n, re.I)]
+    mine = [t for n, t in found if re.search(r"fntsmg|bobos|felucca|fm-1", n, re.I)]
     if len(mine) == 1:
         return mine[0]
     sys.exit("no encuentro un solo FM-1 por USB (puertos: %s). Usa FM1_TTY=/dev/cu.usbmodem..." % (", ".join("%s=%s" % x for x in found) or "ninguno"))

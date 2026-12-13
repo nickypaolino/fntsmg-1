@@ -97,7 +97,7 @@ export class AparatoDemo {
     switch (cmd) {
       case CMD.INFO:
         e.u7(1).u7(9).u7(16).u7(8).u7(32).u7(16).u21(RANURA).u7(96).u14(512).u21(ZONA).u21(this._libre()).u7(this.ajustes.idioma).u14(this.cont).u7(this.tocando ? 2 : 0)
-          .bloque(new TextEncoder().encode('FNTSMG-1 0.10 DEMO'));
+          .bloque(new TextEncoder().encode('BobOS 0.10 DEMO'));
         return [0, e];
       case CMD.ESCUCHA: this.escucha = l.u7(); this.escuchaHasta = performance.now() + 3000; return [0, e];
       case CMD.META: return [0, this._meta(l, e)];

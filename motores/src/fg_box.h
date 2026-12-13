@@ -228,7 +228,7 @@ typedef struct fg_box {
     uint16_t u_len[FBX_UNDO_N];
     uint8_t u_n, u_i, u_dirty;
     /* pantalla */
-    uint32_t intro_t0;                      /* el arranque: FNTSMG-1 (fg_box_draw.c), ~2 s o hasta tocar algo */
+    uint32_t intro_t0;                      /* el arranque: BobOS (fg_box_draw.c), ~2 s o hasta tocar algo */
     uint8_t intro, intro_k;
     fg_vis_t vis;
     fg_vis_ui_t vui;

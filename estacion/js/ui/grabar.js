@@ -8,7 +8,7 @@ import { mostrarEn, paleta, PALETAS, forzarCuadro } from './espejo.js';
 import { pref } from '../almacen.js';
 
 const FORMATOS = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-const PISTA = /felucca|fntsmg|fm-?1|m-?vave/i;
+const PISTA = /felucca|fntsmg|bobos|fm-?1|m-?vave/i;
 let raiz, entradas = [], elegida = pref('audioId') ?? '', stream = null, analizador = null, medT = 0, audioMal = null, buscando = false;
 const G = { rec: null, partes: [], t0: 0, lienzo: null, quitar: null, tomas: [], fondo: 0 };
 export const grabando = () => !!G.rec;

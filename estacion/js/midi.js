@@ -6,7 +6,7 @@
 //   demo     un FM-1 inventado dentro de la página (aparato-demo.js), que contesta el mismo protocolo.
 // El resto de la app no sabe cuál está usando.
 
-const PUERTO = /felucca|fntsmg|fm-?1|m-?vave/i;
+const PUERTO = /felucca|fntsmg|bobos|fm-?1|m-?vave/i;
 
 export function detectar() {
   const ua = navigator.userAgent, plat = navigator.platform || '';
@@ -68,7 +68,7 @@ export class TransportePuente {
 }
 
 export class TransporteDemo {
-  constructor(aparato) { this.tipo = 'demo'; this.nombre = 'FNTSMG-1 (demostración)'; this.a = aparato; this.onMensaje = () => {}; this.onEstado = () => {}; }
+  constructor(aparato) { this.tipo = 'demo'; this.nombre = 'BobOS (demostración)'; this.a = aparato; this.onMensaje = () => {}; this.onEstado = () => {}; }
   async conectar() { this.a.salida = d => this.onMensaje(d); }
   /* como el USB: la respuesta llega después, nunca en la misma vuelta */
   enviar(b) { const c = Uint8Array.from(b); setTimeout(() => this.a.recibir(c), 2); }

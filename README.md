@@ -1,6 +1,6 @@
-# FNTSMG-1
+# BobOS
 
-Firmware de groovebox para el **M-VAVE FM-1**, de [fantasmogenesis](https://fantasmogenesis.art). Corre sobre [Felucca](https://github.com/hugelton/Felucca) de Hügelton Instruments.
+BobOS (originally FNTSMG-1, by fantasmogenesis) — firmware de groovebox para el **M-VAVE FM-1**, de [fantasmogenesis](https://fantasmogenesis.art). Corre sobre [Felucca](https://github.com/hugelton/Felucca) de Hügelton Instruments.
 
 - 8 pistas: bombo, caja, metal, percusión y 4 sintes, con 17 motores propios (SH, ácido, FM, cuerdas, textura, dron, dub, resonador…) y SAMPLE en las 8.
 - La pantalla en español, inglés o portugués.

@@ -34,7 +34,7 @@ static void tick(unsigned ms)
 }
 int main(void)
 {
-    B.store_write = s_write; B.store_read = s_read; B.store_has = s_has; B.store_info = s_info; B.sysex_out = out; B.usr_io = &IO; B.version = "FNTSMG-1 0.9";
+    B.store_write = s_write; B.store_read = s_read; B.store_has = s_has; B.store_info = s_info; B.sysex_out = out; B.usr_io = &IO; B.version = "BobOS 0.9";
     memset(F, 0xFF, sizeof F); uint32_t m = 0x31555746u; memcpy(F + 0xBC000u, &m, 4);
     fg_box_init(&B, VMEM, 240, 240, 4, 1234); fg_box_boot(&B); tick(3000);
     setvbuf(stdout, NULL, _IOLBF, 0);

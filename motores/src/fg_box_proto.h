@@ -531,7 +531,7 @@ void fg_box_sysex(fg_box_t *b, const uint8_t *m, unsigned n)
     switch (cmd) {
     case PX_INFO: {
         uint8_t v[48]; unsigned k = 0;
-        const char *s = b->version ? b->version : "FNTSMG-1";
+        const char *s = b->version ? b->version : "BobOS";
         while (s[k] && k < sizeof v) { v[k] = (uint8_t)s[k]; k++; }
         head(PX_INFO, id, PX_BIEN);
         w7(PX_VERSION); w7(PACK_VER); w7(FBX_NP); w7(8); w7(FG_SEQ_NS); w7(FBX_SLOTS); w21(FBX_PROJ_MAX); w7(FBX_UBANK); w14(PX_TROZO);

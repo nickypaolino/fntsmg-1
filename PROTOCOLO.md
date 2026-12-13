@@ -1,6 +1,6 @@
-# Protocolo SysEx del FNTSMG-1 (companion)
+# Protocolo SysEx del BobOS (companion)
 
-Contrato entre el firmware FNTSMG-1 y la app companion (`estacion/`). La app solo habla con el aparato por lo que dice este documento. Si necesita algo que aquí no está, se pide un cambio a este documento antes de programarlo.
+Contrato entre el firmware BobOS y la app companion (`estacion/`). La app solo habla con el aparato por lo que dice este documento. Si necesita algo que aquí no está, se pide un cambio a este documento antes de programarlo.
 
 - **Versión del protocolo:** 1, revisión 8 (2-nov-2026). Es la que implementa el firmware; los cambios contra la revisión 1 están en el Historial, al final.
 - **Firmware que lo implementa:** 0.10 (formato de proyecto 9; la revisión 7 era el formato 8). La 0.9 implementa hasta la revisión 6. El 0.8.7 de la beta solo tiene el espejo (sección 9).
@@ -140,7 +140,7 @@ Respuesta:
 | idioma | `u7` | 0 español, 1 English, 2 português |
 | contador de cambios | `u14` | el mismo de `CAMBIO` |
 | banderas | `u7` | bit 0 modo seguro, bit 1 tocando |
-| versión | texto empacado | `"FNTSMG-1 0.9"` (UTF-8, sin cero al final) |
+| versión | texto empacado | `"BobOS 0.9"` (UTF-8, sin cero al final) |
 
 ### 0x11 ESCUCHA
 

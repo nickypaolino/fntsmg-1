@@ -103,11 +103,11 @@ static const char *const MIXL[4] = {"VOLUMEN", "PANEO", "DELAY", "REVERB"};
 static int held(const fg_box_t *b, unsigned id) { return (b->down >> id) & 1u; }
 static int heldb(const fg_box_t *b, unsigned i) { return (b->bdown >> i) & 1u; }
 
-/* el arranque: líneas de señal que se enganchan, FNTSMG-1 letra por letra con cortes, el punto rojo; ~2 s */
+/* el arranque: líneas de señal que se enganchan, BobOS letra por letra con cortes, el punto rojo; ~2 s */
 static uint32_t hsh(uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
 static void intro(uint32_t t)
 {
-    static const char NAME[] = "FNTSMG-1";
+    static const char NAME[] = "BobOS";
     uint32_t f = t / 45u;                                   /* el ruido cambia cada ~45 ms */
     if (t >= 400u && t < 1300u) {                           /* los visuales de las pistas (fg_box_tick les da golpes) */
         for (unsigned i = 0; i < 2u; i++) {
@@ -356,7 +356,7 @@ void fg_box_frame(fg_box_t *b)
     }
     int quiet = now >= b->ov.until && now >= b->names_until && now >= b->big_until && !nhs && !b->bdown && !b->down;
     if (!chainv && !slotv && u->view == FG_VIEW_VIS && quiet && !b->playing && now - b->idle_ms > 4000u) {   /* reposo: parado y sin tocar */
-        text("FNTSMG-1", 14, 124, 40, 212, C_FG, 0);
+        text("BobOS", 14, 124, 40, 212, C_FG, 0);
         scpy(s1, "PATRÓN ", sizeof s1); if (b->s.cur < 9) scat(s1, "0", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1);
         if (b->proj_slot) { scat(s1, " · RANURA ", sizeof s1); if (b->proj_slot < 10) scat(s1, "0", sizeof s1); cati(s1, b->proj_slot, sizeof s1); }
         text(s1, 14, 152, 13, 212, C_DIM, 0);

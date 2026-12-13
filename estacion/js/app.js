@@ -24,7 +24,7 @@ function tema(v) {
 
 function armar() {
   document.documentElement.lang = idiomaApp();
-  document.title = 'FNTSMG-1 · ' + t('app.nombre');
+  document.title = 'BobOS · ' + t('app.nombre');
   const espejo = h('canvas', { width: 360, height: 360 });
   mostrarEn(espejo);
   pill = h('button.pill', { onclick: () => E.conexion === 'sin' || E.conexion === 'error' ? ir('secuencia') : null });
@@ -32,7 +32,7 @@ function armar() {
   const temaBtn = h('button.ico', { 'aria-label': t('app.tema'), title: t('app.tema'), onclick: () => { const s = { auto: 'light', light: 'dark', dark: 'auto' }[tema()]; tema(s); temaBtn.replaceChildren(icono(s === 'dark' ? 'luna' : s === 'light' ? 'sol' : 'ojo')); aviso(t('app.tema_' + s)); } }, icono(tema() === 'dark' ? 'luna' : tema() === 'light' ? 'sol' : 'ojo'));
   const lang = h('select.sel', { 'aria-label': t('app.idioma'), onchange: e => { ponerIdioma(e.target.value); reiniciar(); } }, ...IDIOMAS.map(([c, n]) => h('option', { value: c, selected: c === idiomaApp() }, n)));
   const side = h('aside.side', {},
-    h('div.mark', {}, 'FNTSMG-1', h('b', {}, t('app.nombre').toUpperCase())),
+    h('div.mark', {}, 'BobOS', h('b', {}, t('app.nombre').toUpperCase())),
     h('div.pie', {}, h('div.fila.conex', {}, pill)),
     h('button.mirror', { 'aria-label': t('app.espejo'), onclick: () => ir('grabar') }, espejo, h('span.rotulo', {}, t('app.espejo')), h('span.rec-dot', { hidden: true }, h('i'), 'REC')),
     nav,
@@ -84,7 +84,7 @@ function bienvenida() {
 function pintarConexion() {
   const c = E.conexion, nombre = { conectado: E.tr?.nombre || 'FM-1', demo: t('con.demo') }[c];
   pill.dataset.e = c;
-  pill.replaceChildren(h('i'), h('span', {}, t('con.' + c) + (c === 'conectado' && E.info ? ' · ' + E.info.version.replace('FNTSMG-1 ', '') : '')));
+  pill.replaceChildren(h('i'), h('span', {}, t('con.' + c) + (c === 'conectado' && E.info ? ' · ' + E.info.version.replace(/^(BobOS|FNTSMG-1) /, '') : '')));
   pill.title = nombre || '';
   banda.replaceChildren();
   const b = (txt, mal, ...acc) => banda.append(h('div', { style: { padding: '12px 24px 0' } }, h('div.banda' + (mal ? '.mal' : ''), { role: mal ? 'alert' : 'status' }, h('p', {}, txt), ...acc)));
