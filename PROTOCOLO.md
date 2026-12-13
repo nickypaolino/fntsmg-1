@@ -1,483 +1,485 @@
-# Protocolo SysEx del BobOS (companion)
+# BobOS SysEx protocol (companion)
 
-Contrato entre el firmware BobOS y la app companion (`estacion/`). La app solo habla con el aparato por lo que dice este documento. Si necesita algo que aquí no está, se pide un cambio a este documento antes de programarlo.
+The contract between the BobOS firmware and the companion app (`estacion/`). The app talks to the device only through what this document says. If it needs something that is not here, a change to this document is requested before it is programmed.
 
-- **Versión del protocolo:** 1, revisión 8 (2-nov-2026). Es la que implementa el firmware; los cambios contra la revisión 1 están en el Historial, al final.
-- **Firmware que lo implementa:** 0.10 (formato de proyecto 9; la revisión 7 era el formato 8). La 0.9 implementa hasta la revisión 6. El 0.8.7 de la beta solo tiene el espejo (sección 9).
-- **Dueño:** la sesión del firmware (`motores/src/fg_box.c`, `vendor/Felucca/firmware/src/fgbox.c`). La sesión de la companion no toca firmware.
-- **Cuándo cambia el número de versión:** un comando nuevo no lo cambia, porque la app lo descubre con `INFO`. Cambiar el significado de un comando que ya existe sí lo sube.
+The names of commands, statuses and fields (`INFO`, `ESCUCHA`, `NO_ENTIENDO`, …) are the identifiers used in the code, so they stay as they are; the prose around them is English.
+
+- **Protocol version:** 1, revision 8 (2 Nov 2026). It is the one the firmware implements; the changes against revision 1 are in the History, at the end.
+- **Firmware that implements it:** 0.10 (project format 9; revision 7 was format 8). 0.9 implements up to revision 6. The beta's 0.8.7 only has the mirror (section 9).
+- **Owner:** the firmware session (`motores/src/fg_box.c`, `vendor/Felucca/firmware/src/fgbox.c`). The companion session does not touch firmware.
+- **When the version number changes:** a new command does not change it, because the app discovers it with `INFO`. Changing the meaning of a command that already exists does raise it.
 
 ---
 
-## 1. Forma de los mensajes
+## 1. Shape of the messages
 
-Todo viaja por USB-MIDI como SysEx con la cabecera del espejo:
-
-```
-F0 7D 46 47 cmd id datos… F7
-```
-
-- `7D` es el ID no comercial. `46 47` son las letras «FG».
-- `cmd` dice qué comando es (sección 4). Los tipos 1 y 2 ya los usa el espejo. Los comandos de la companion empiezan en `0x10`.
-- `id` es un número de 1 a 127 que pone la app y que el aparato repite en la respuesta. Así la app sabe qué respuesta es de qué pregunta. Los avisos que el aparato manda por su cuenta llevan `id = 0`, así que la app no usa el 0.
-- Entre `F0` y `F7` todos los bytes tienen el bit 7 en cero.
-
-### Respuesta
-
-Cada pregunta de la app tiene exactamente una respuesta, con el mismo `cmd` y el mismo `id`:
+Everything travels over USB-MIDI as SysEx with the mirror's header:
 
 ```
-F0 7D 46 47 cmd id estado datos… F7
+F0 7D 46 47 cmd id data… F7
 ```
 
-`estado` es 0 si salió bien. Si no, es un código de la sección 3, y en ese caso los datos pueden venir vacíos.
+- `7D` is the non-commercial ID. `46 47` are the letters «FG».
+- `cmd` says which command it is (section 4). Types 1 and 2 are already used by the mirror. The companion's commands start at `0x10`.
+- `id` is a number from 1 to 127 that the app sets and the device repeats in the reply. That way the app knows which reply belongs to which question. The notices the device sends on its own carry `id = 0`, so the app does not use 0.
+- Between `F0` and `F7` every byte has bit 7 at zero.
 
-### Números
+### Reply
 
-| Nombre | Bytes | Qué es |
+Each question from the app has exactly one reply, with the same `cmd` and the same `id`:
+
+```
+F0 7D 46 47 cmd id status data… F7
+```
+
+`status` (`estado`) is 0 if it went well. If not, it is a code from section 3, and in that case the data may be empty.
+
+### Numbers
+
+| Name | Bytes | What it is |
 |---|---|---|
 | `u7` | 1 | 0..127 |
-| `u14` | 2 | 0..16383, primero los 7 bits bajos |
-| `s14` | 2 | −8192..8191: se manda `valor + 8192` como `u14` (igual que el editor de Felucca) |
-| `u21` | 3 | 0..2 097 151, primero los 7 bits bajos |
-| `u32` | 5 | 32 bits (CRC), primero los 7 bits bajos |
+| `u14` | 2 | 0..16383, the low 7 bits first |
+| `s14` | 2 | −8192..8191: `value + 8192` is sent as a `u14` (same as the Felucca editor) |
+| `u21` | 3 | 0..2 097 151, the low 7 bits first |
+| `u32` | 5 | 32 bits (CRC), the low 7 bits first |
 
-### Bloques de bytes (empaque 7 en 8)
+### Byte blocks (7-in-8 packing)
 
-Lo que no son números sueltos (pasos, nombres, trozos de un archivo) va empacado en el mismo formato que usa Felucca (`ed_unpack7`):
+What is not a loose number (steps, names, pieces of a file) goes packed in the same format Felucca uses (`ed_unpack7`):
 
-- Cada grupo de hasta 7 bytes se manda como 1 byte con los bits altos y luego los 7 bytes sin su bit alto.
-- En el byte de bits altos, el bit `j` es el bit 7 del byte `j` del grupo.
-- El último grupo puede ser más corto. Los bits del byte de bits altos que no se usan van en cero; si no, el aparato rechaza el mensaje.
-- 512 bytes empacados ocupan 586.
+- Each group of up to 7 bytes is sent as 1 byte with the high bits and then the 7 bytes without their high bit.
+- In the high-bits byte, bit `j` is bit 7 of byte `j` of the group.
+- The last group can be shorter. The bits of the high-bits byte that are not used are zero; if not, the device rejects the message.
+- 512 packed bytes take up 586.
 
-### Tamaño
+### Size
 
-- Un mensaje que entra al aparato puede tener hasta **640 bytes** entre `F0` y `F7` (el búfer de Felucca). Uno más largo se descarta sin respuesta.
-- El aparato procesa un mensaje a la vez. Si llega otro mientras procesa, se pierde, así que la app espera la respuesta antes de mandar el siguiente.
-- `INFO` dice el trozo máximo de datos por mensaje (`trozo`, hoy 512 bytes).
+- A message coming into the device can have up to **640 bytes** between `F0` and `F7` (Felucca's buffer). A longer one is dropped with no reply.
+- The device processes one message at a time. If another arrives while it is processing, it is lost, so the app waits for the reply before sending the next one.
+- `INFO` states the maximum piece of data per message (`trozo`, today 512 bytes).
 
-### Integridad
+### Integrity
 
-El CRC es CRC-32 estándar (el de zlib, polinomio `0xEDB88320`), el mismo con el que el aparato guarda las ranuras.
-
----
-
-## 2. Reglas de la plática
-
-1. **Primero `INFO`.** La app pregunta `INFO` al conectarse y se ajusta a lo que dice: cuántos patrones, pasos, ranuras, espacio para samples y versión.
-2. **Esperar respuesta.** Si no llega en 1 s, la app repite con el mismo `id`. Si la pregunta que llega tiene el mismo comando y el mismo `id` que la anterior, el aparato no la aplica otra vez: repite su última respuesta. Por eso la app cambia de `id` en cada pregunta nueva (también en cada trozo de un traslado).
-3. **`ESCUCHA` para los avisos.** El aparato solo manda avisos (`CAMBIO`, el espejo) mientras la app pida `ESCUCHA` al menos cada 2 s. Si deja de pedir, a los 3 s el aparato se calla.
-4. **Un traslado a la vez.** Leer o escribir algo grande (proyecto, banco, ranura, sample) se hace en un traslado: `ABRIR`, trozos, `CERRAR`. Mientras hay uno abierto, otro `ABRIR` responde `OCUPADO`. Si pasan 5 s sin trozos, el aparato lo cierra solo sin aplicar nada. El traslado usa el mismo espacio de memoria con el que el aparato guarda: mientras está abierto, el autoguardado espera; si la persona guarda o abre una ranura en el aparato, el traslado se cancela y el siguiente trozo responde `SIN_TRASLADO`.
-5. **La flash se escribe parado.** Borrar la flash detiene un momento el código que corre desde ella, así que tocando se oiría un corte. Escribir una ranura, el banco o un sample con el aparato tocando responde `TOCANDO`. La app le pide a la persona que pare, o manda `TRANSPORTE` parar.
-6. **El aparato manda.** Lo que la app escribe pasa por el mismo camino que la perilla o el botón del aparato: se acota igual, se puede deshacer igual y se autoguarda igual. Si el aparato acota un valor, la respuesta trae el valor que quedó.
-7. **Modo seguro.** Si el aparato arrancó en modo seguro (un arranque anterior falló), no escribe nada en la flash: toda escritura responde `SIN_FLASH`. Leer sí se puede, y así la app rescata los proyectos antes de reinstalar.
+The CRC is the standard CRC-32 (zlib's, polynomial `0xEDB88320`), the same one the device saves its slots with.
 
 ---
 
-## 3. Estados
+## 2. Rules of the conversation
 
-| Código | Nombre | Cuándo |
+1. **`INFO` first.** The app asks `INFO` when it connects and adjusts to what it says: how many patterns, steps, slots, space for samples, and the version.
+2. **Wait for the reply.** If it does not arrive within 1 s, the app repeats with the same `id`. If the question that arrives has the same command and the same `id` as the previous one, the device does not apply it again: it repeats its last reply. That is why the app changes the `id` on every new question (also on every piece of a transfer).
+3. **`ESCUCHA` for the notices.** The device only sends notices (`CAMBIO`, the mirror) while the app asks `ESCUCHA` at least every 2 s. If it stops asking, after 3 s the device goes quiet.
+4. **One transfer at a time.** Reading or writing something big (project, bank, slot, sample) is done in a transfer: `ABRIR`, pieces, `CERRAR`. While one is open, another `ABRIR` replies `OCUPADO`. If 5 s pass with no pieces, the device closes it by itself without applying anything. The transfer uses the same memory space the device saves with: while it is open, autosave waits; if the person saves or opens a slot on the device, the transfer is cancelled and the next piece replies `SIN_TRASLADO`.
+5. **Flash is written while stopped.** Erasing the flash stops for a moment the code that runs from it, so while playing a cut would be heard. Writing a slot, the bank or a sample while the device is playing replies `TOCANDO`. The app asks the person to stop, or sends `TRANSPORTE` stop.
+6. **The device is in charge.** What the app writes goes through the same path as the device's knob or button: it is clamped the same way, can be undone the same way and is autosaved the same way. If the device clamps a value, the reply carries the value that remained.
+7. **Safe mode.** If the device booted in safe mode (an earlier boot failed), it writes nothing to the flash: every write replies `SIN_FLASH`. Reading is still possible, and that is how the app rescues the projects before reinstalling.
+
+---
+
+## 3. Statuses
+
+| Code | Name | When |
 |---|---|---|
-| 0 | `BIEN` | |
-| 1 | `NO_ENTIENDO` | El comando no existe en este firmware o el mensaje está mal formado |
-| 2 | `FUERA` | Un índice fuera de rango (pista, patrón, paso, ranura, sample) |
-| 3 | `OCUPADO` | Ya hay un traslado abierto, o el aparato está a media operación |
-| 4 | `TOCANDO` | Hay que parar para hacer esto (sección 2, regla 5) |
-| 5 | `NO_CABE` | No hay espacio; la respuesta trae cuánto cabe (`u21`) |
-| 6 | `CRC` | Lo recibido no coincide con el CRC anunciado |
-| 7 | `SIN_TRASLADO` | Un trozo o un `CERRAR` sin `ABRIR`, o con otro objeto |
-| 8 | `FALLO_FLASH` | La flash no aceptó la escritura |
-| 9 | `SIN_FLASH` | Modo seguro: no se escribe |
-| 10 | `FORMATO` | Un proyecto o banco que el aparato no sabe abrir (versión, tamaño) |
-| 11 | `VACIO` | Se pidió leer algo que no existe (ranura o sample vacíos) |
+| 0 | `BIEN` (OK) | |
+| 1 | `NO_ENTIENDO` | The command does not exist in this firmware or the message is malformed |
+| 2 | `FUERA` | An index out of range (track, pattern, step, slot, sample) |
+| 3 | `OCUPADO` | A transfer is already open, or the device is in the middle of an operation |
+| 4 | `TOCANDO` | You have to stop to do this (section 2, rule 5) |
+| 5 | `NO_CABE` | There is no space; the reply carries how much fits (`u21`) |
+| 6 | `CRC` | What was received does not match the announced CRC |
+| 7 | `SIN_TRASLADO` | A piece or a `CERRAR` without `ABRIR`, or with another object |
+| 8 | `FALLO_FLASH` | The flash did not accept the write |
+| 9 | `SIN_FLASH` | Safe mode: nothing is written |
+| 10 | `FORMATO` | A project or bank the device does not know how to open (version, size) |
+| 11 | `VACIO` | Something was asked to be read that does not exist (empty slot or sample) |
 
 ---
 
-## 4. Comandos
+## 4. Commands
 
-| cmd | Nombre | Dirección |
+| cmd | Name | Direction |
 |---|---|---|
-| 0x01 | `GOLPE` (espejo) | aparato → app |
-| 0x02 | `ESTADO` (espejo) | aparato → app |
-| 0x10 | `INFO` | app → aparato |
-| 0x11 | `ESCUCHA` | app → aparato |
-| 0x12 | `CAMBIO` | aparato → app (aviso) |
-| 0x13 | `META` | app → aparato |
-| 0x20 | `ABRIR` | app → aparato |
-| 0x21 | `LEER` | app → aparato |
-| 0x22 | `ESCRIBIR` | app → aparato |
-| 0x23 | `CERRAR` | app → aparato |
-| 0x24 | `BORRAR` | app → aparato |
-| 0x25 | `LISTA` | app → aparato |
-| 0x30 | `PERILLA` | app → aparato |
-| 0x31 | `PERILLAS` | app → aparato |
-| 0x32 | `PASO` | app → aparato |
-| 0x33 | `PISTA` | app → aparato |
-| 0x34 | `TRANSPORTE` | app → aparato |
-| 0x35 | `NOMBRE` | app → aparato |
-| 0x40 | `AJUSTE` | app → aparato |
+| 0x01 | `GOLPE` (mirror) | device → app |
+| 0x02 | `ESTADO` (mirror) | device → app |
+| 0x10 | `INFO` | app → device |
+| 0x11 | `ESCUCHA` | app → device |
+| 0x12 | `CAMBIO` | device → app (notice) |
+| 0x13 | `META` | app → device |
+| 0x20 | `ABRIR` | app → device |
+| 0x21 | `LEER` | app → device |
+| 0x22 | `ESCRIBIR` | app → device |
+| 0x23 | `CERRAR` | app → device |
+| 0x24 | `BORRAR` | app → device |
+| 0x25 | `LISTA` | app → device |
+| 0x30 | `PERILLA` | app → device |
+| 0x31 | `PERILLAS` | app → device |
+| 0x32 | `PASO` | app → device |
+| 0x33 | `PISTA` | app → device |
+| 0x34 | `TRANSPORTE` | app → device |
+| 0x35 | `NOMBRE` | app → device |
+| 0x40 | `AJUSTE` | app → device |
 
 ### 0x10 INFO
 
-Pregunta: sin datos.
+Question: no data.
 
-Respuesta:
+Reply:
 
-| Campo | Tipo | Hoy |
+| Field | Type | Today |
 |---|---|---|
-| protocolo | `u7` | 1 |
-| formato del proyecto | `u7` | 8 (0.10); 7 en 0.9 |
-| patrones | `u7` | 16 |
-| pistas | `u7` | 8 |
-| pasos por pista | `u7` | 32 |
-| ranuras de proyecto | `u7` | 16 |
-| tamaño de ranura | `u21` | bytes de proyecto que caben en una ranura |
-| sonidos en el banco | `u7` | máximo 96 |
-| trozo máximo | `u14` | 512 |
-| zona de samples | `u21` | bytes en total |
-| zona de samples libre | `u21` | bytes libres |
-| idioma | `u7` | 0 español, 1 English, 2 português |
-| contador de cambios | `u14` | el mismo de `CAMBIO` |
-| banderas | `u7` | bit 0 modo seguro, bit 1 tocando |
-| versión | texto empacado | `"BobOS 0.9"` (UTF-8, sin cero al final) |
+| protocol | `u7` | 1 |
+| project format | `u7` | 8 (0.10); 7 in 0.9 |
+| patterns | `u7` | 16 |
+| tracks | `u7` | 8 |
+| steps per track | `u7` | 32 |
+| project slots | `u7` | 16 |
+| slot size | `u21` | bytes of project that fit in a slot |
+| sounds in the bank | `u7` | at most 96 |
+| maximum piece | `u14` | 512 |
+| sample area | `u21` | bytes in total |
+| sample area free | `u21` | free bytes |
+| language | `u7` | 0 Spanish, 1 English, 2 Portuguese |
+| change counter | `u14` | the same one as in `CAMBIO` |
+| flags | `u7` | bit 0 safe mode, bit 1 playing |
+| version | packed text | `"BobOS 0.9"` (UTF-8, no trailing zero) |
 
 ### 0x11 ESCUCHA
 
-Pregunta: `qué` (`u7`).
+Question: `what` (`u7`).
 
-- bit 0: el espejo (golpes y estado de cada cuadro, sección 9).
-- bit 1: los avisos `CAMBIO`.
-- 0 deja de escuchar.
+- bit 0: the mirror (hits and state of each frame, section 9).
+- bit 1: the `CAMBIO` notices.
+- 0 stops listening.
 
-Hay que repetirlo cada 2 s o menos. El CC 119 en el canal 16 que usa la página del espejo sigue funcionando igual.
+It has to be repeated every 2 s or less. CC 119 on channel 16, which the mirror page uses, keeps working the same.
 
-Respuesta: sin datos.
+Reply: no data.
 
-### 0x12 CAMBIO (aviso)
+### 0x12 CAMBIO (notice)
 
-El aparato lo manda cuando algo cambió por su lado: la persona movió una perilla, editó pasos, cargó un proyecto o deshizo.
+The device sends it when something changed on its side: the person moved a knob, edited steps, loaded a project or undid.
 
-Tiene la misma forma que una respuesta: `F0 7D 46 47 12 00 00 datos… F7`, es decir, `id = 0` y el byte de estado (siempre 0) antes de los campos de la tabla. Lo manda como mucho una vez cada 100 ms, y junta en uno los cambios de ese rato.
+It has the same shape as a reply: `F0 7D 46 47 12 00 00 data… F7`, that is, `id = 0` and the status byte (always 0) before the fields of the table. It sends it at most once every 100 ms, and merges the changes of that interval into one.
 
-| Campo | Tipo | Qué es |
+| Field | Type | What it is |
 |---|---|---|
-| contador | `u14` | sube con cada cambio (al llegar a 16383 vuelve a 0) |
-| qué | `u14` | máscara, abajo |
-| patrón | `u7` | el patrón con pasos tocados; 127 si fueron varios o ninguno |
-| pistas | `u7` | máscara de pistas con pasos tocados en ese patrón |
+| counter | `u14` | goes up with every change (at 16383 it returns to 0) |
+| what | `u14` | mask, below |
+| pattern | `u7` | the pattern with touched steps; 127 if there were several or none |
+| tracks | `u7` | mask of tracks with touched steps in that pattern |
 
-Máscara `qué`:
+`what` mask:
 
-| bit | Cambió |
+| bit | What changed |
 |---|---|
-| 0 | perillas de sonido, mezcla, LFO, ARP, AZAR o modelos. Desde la 0.10 el sonido es de cada patrón: cambiar de patrón también prende este bit |
-| 1 | pasos o largo de pista |
-| 2 | patrón que suena, cola, cadena, mutes, solos, transporte |
-| 3 | el proyecto entero (cargar, nuevo, deshacer): hay que volver a leerlo |
-| 4 | el banco de sonidos |
-| 5 | las ranuras de proyecto |
-| 6 | los samples del usuario |
-| 7 | los ajustes del aparato (idioma) |
+| 0 | sound knobs, mix, LFO, ARP, RANDOM or models. Since 0.10 the sound belongs to each pattern: changing pattern also turns this bit on |
+| 1 | steps or track length |
+| 2 | the pattern that is playing, queue, chain, mutes, solos, transport |
+| 3 | the whole project (load, new, undo): it has to be read again |
+| 4 | the sound bank |
+| 5 | the project slots |
+| 6 | the user's samples |
+| 7 | the device's settings (language) |
 
-Lo que cambia la app también sube el contador, y la respuesta a cada escritura trae el contador nuevo. Así la app distingue sus propios cambios de los del aparato: si el contador de un `CAMBIO` es el mismo que el de su última respuesta, no hay nada que releer.
+What the app changes also raises the counter, and the reply to each write carries the new counter. That way the app tells its own changes from the device's: if the counter of a `CAMBIO` is the same as that of its last reply, there is nothing to read again.
 
-Qué hacer con cada bit:
+What to do with each bit:
 
-- bit 3: volver a leer el proyecto completo.
-- bit 1: `PISTA` leer de las pistas que dice `pistas`.
-- bit 0: `PERILLAS` de lo que la app tenga a la vista.
+- bit 3: read the complete project again.
+- bit 1: `PISTA` read of the tracks that `tracks` names.
+- bit 0: `PERILLAS` of whatever the app has in view.
 
 ### 0x13 META
 
-Los nombres de las cosas, en el idioma del aparato, sacados de las mismas tablas que dibuja la pantalla. La app arma su interfaz con esto y no copia las tablas a mano.
+The names of things, in the device's language, taken from the same tables the screen draws. The app builds its interface from this and does not copy the tables by hand.
 
-Pregunta: `tipo` (`u7`) y luego argumentos.
+Question: `type` (`u7`) and then arguments.
 
-| tipo | Argumentos (`u7` cada uno, salvo el valor) | Respuesta |
+| type | Arguments (`u7` each, except the value) | Reply |
 |---|---|---|
-| 0 pistas | | 8 textos |
-| 1 modelos | pista | cuántos (1 byte) y sus nombres, por lugar (rev. 8: los que salieron van con nombre vacío; ver 6.2, v9) |
-| 2 perillas | pista, página, subpágina | 4 grupos: nombre, mínimo y máximo (`int16` little endian cada uno). Nombre vacío: esa perilla no hace nada ahí (mínimo y máximo en 0) |
-| 3 valores | pista, página, subpágina, perilla, valor `s14` | el texto que mostraría la pantalla para ese valor («1/16», «MENOR», «−3 ST») |
-| 4 presets | pista, modelo | cuántos (1 byte) y sus nombres, en el orden de la perilla PRESET: EDITADO (si hay), INICIAL, los de fábrica, en SAMPLE todos los samples (de fábrica y TUYOS, en orden de lugar), los del banco |
-| 5 samples | banco (0 BOMBOS, 1 CAJAS, 2 TEXTURAS, 3 TUYOS) | cuántos (1 byte) y, por sample, su lugar (1 byte: el valor de la perilla SAMPLE) y su nombre |
-| 6 listas | 0 condiciones, 1 escalas, 2 formas de LFO, 3 destinos de LFO (+ pista), 4 efectos de performance | cuántos (1 byte) y sus nombres |
+| 0 tracks | | 8 texts |
+| 1 models | track | how many (1 byte) and their names, by place (rev. 8: the ones that were removed go with an empty name; see 6.2, v9) |
+| 2 knobs | track, page, subpage | 4 groups: name, minimum and maximum (`int16` little endian each). Empty name: that knob does nothing there (minimum and maximum at 0) |
+| 3 values | track, page, subpage, knob, value `s14` | the text the screen would show for that value («1/16», «MINOR», «−3 ST») |
+| 4 presets | track, model | how many (1 byte) and their names, in the order of the PRESET knob: EDITED (if there is one), INITIAL, the factory ones, in SAMPLE all the samples (factory and YOURS, in order of place), those of the bank |
+| 5 samples | bank (0 KICKS, 1 SNARES, 2 TEXTURES, 3 YOURS) | how many (1 byte) and, per sample, its place (1 byte: the value of the SAMPLE knob) and its name |
+| 6 lists | 0 conditions, 1 scales, 2 LFO shapes, 3 LFO destinations (+ track), 4 performance effects | how many (1 byte) and their names |
 
-La respuesta entera es un solo bloque empacado (7 en 8). Adentro, los textos van en UTF-8, cada uno terminado en 0, y los números en binario como dice la tabla. Las páginas son las de `PERILLA`; la 7 (ARP) solo tiene perillas en los sintes (pistas 4..7).
+The whole reply is a single packed block (7-in-8). Inside, the texts go in UTF-8, each ended with a 0, and the numbers in binary as the table says. The pages are those of `PERILLA`; page 7 (ARP) only has knobs on the synths (tracks 4..7).
 
-La regla aprobada sigue: los nombres de motores y de presets no se traducen, en ningún idioma.
+The approved rule still holds: the names of engines and presets are not translated, in any language.
 
 ### 0x20 ABRIR
 
-Abre un traslado de un objeto (sección 5).
+Opens a transfer of an object (section 5).
 
-Pregunta:
+Question:
 
-| Campo | Tipo |
+| Field | Type |
 |---|---|
-| objeto | `u7` |
-| índice | `u7` (ranura o sample; 0 si no aplica) |
-| modo | `u7`: 0 leer, 1 escribir |
-| largo | `u21` (solo al escribir) |
-| CRC | `u32` (solo al escribir) |
-| extra | según el objeto (solo samples al escribir, sección 8) |
-| nombre | texto empacado, al final (solo samples al escribir) |
+| object | `u7` |
+| index | `u7` (slot or sample; 0 if it does not apply) |
+| mode | `u7`: 0 read, 1 write |
+| length | `u21` (only when writing) |
+| CRC | `u32` (only when writing) |
+| extra | depends on the object (only samples when writing, section 8) |
+| name | packed text, at the end (only samples when writing) |
 
-Respuesta al leer: `largo` (`u21`) y `CRC` (`u32`).
+Reply when reading: `length` (`u21`) and `CRC` (`u32`).
 
-- Al abrir para leer, el aparato saca una foto del objeto. Los trozos se leen de esa foto, aunque la persona siga editando. Así lo que llega es consistente.
+- When opening to read, the device takes a snapshot of the object. The pieces are read from that snapshot, even if the person keeps editing. That way what arrives is consistent.
 
-Respuesta al escribir: sin datos, o `NO_CABE` con lo que cabe.
+Reply when writing: no data, or `NO_CABE` with what fits.
 
-- Para un sample, el aparato aparta el espacio al abrir.
+- For a sample, the device sets the space aside when opening.
 
 ### 0x21 LEER
 
-Pregunta: `desde` (`u21`) y `cuántos` (`u14`, hasta el trozo máximo).
+Question: `from` (`u21`) and `how many` (`u14`, up to the maximum piece).
 
-Respuesta: `desde` (`u21`) y el trozo empacado.
+Reply: `from` (`u21`) and the packed piece.
 
 ### 0x22 ESCRIBIR
 
-Pregunta: `desde` (`u21`) y el trozo empacado.
+Question: `from` (`u21`) and the packed piece.
 
-Los trozos van en orden y sin huecos: `desde` tiene que ser lo que ya llegó. Si no lo es, la respuesta es `FUERA` y trae lo que ya llegó (`u21`), para que la app siga desde ahí.
+The pieces go in order and with no gaps: `from` has to be what has already arrived. If it is not, the reply is `FUERA` and carries what has already arrived (`u21`), so the app continues from there.
 
-Respuesta: `llegó` (`u21`), el total recibido.
+Reply: `arrived` (`u21`), the total received.
 
 ### 0x23 CERRAR
 
-Pregunta: `aplicar` (`u7`). 1 aplica lo escrito; 0 cancela, y es la manera normal de terminar una lectura.
+Question: `apply` (`u7`). 1 applies what was written; 0 cancels, and it is the normal way to end a read.
 
-Al escribir, el aparato revisa el largo y el CRC y aplica:
+When writing, the device checks the length and the CRC and applies:
 
-- **proyecto:** lo abre como si se cargara de una ranura;
-- **banco:** lo reemplaza;
-- **ranura:** la escribe en la flash;
-- **sample:** escribe su entrada en el índice al final, así que un corte a medias no deja un sample roto.
+- **project:** opens it as if it were loaded from a slot;
+- **bank:** replaces it;
+- **slot:** writes it to the flash;
+- **sample:** writes its entry in the index at the end, so a cut halfway does not leave a broken sample.
 
-Respuesta: contador de cambios (`u14`).
+Reply: change counter (`u14`).
 
 ### 0x24 BORRAR
 
-Pregunta: `objeto`, `índice`.
+Question: `object`, `index`.
 
-Sirve para ranuras, sonidos del banco (índice = lugar en el banco) y samples del usuario (con la flash, solo parado).
+It works for slots, bank sounds (index = place in the bank) and user samples (with the flash, only while stopped).
 
-Al borrar un sample, lo que estaba sonando de TUYOS se calla. El proyecto guarda el número del lugar. Mientras ese lugar esté vacío, la pista toca el sample más cercano hacia abajo que sí exista: es la misma regla que el aparato usa cuando AZAR o un lock caen en un lugar vacío. Si el lugar se vuelve a llenar, suena el nuevo.
+When a sample is deleted, whatever was sounding from YOURS goes quiet. The project stores the number of the place. While that place is empty, the track plays the nearest sample downwards that does exist: it is the same rule the device uses when RANDOM or a lock lands on an empty place. If the place is filled again, the new one sounds.
 
-Respuesta: contador de cambios.
+Reply: change counter.
 
 ### 0x25 LISTA
 
-Pregunta: `objeto`.
+Question: `object`.
 
-Respuesta para ranuras: `cuántas` (`u7`, hoy 17) y, por ranura, `largo` (`u21`: bytes del proyecto, 0 = vacía) y `CRC` (`u32`). La ranura 16 es el autoguardado.
+Reply for slots: `how many` (`u7`, today 17) and, per slot, `length` (`u21`: bytes of the project, 0 = empty) and `CRC` (`u32`). Slot 16 is the autosave.
 
-Respuesta para samples: `libre` (`u21`), `cuántos` (`u7`) y, por sample:
+Reply for samples: `free` (`u21`), `how many` (`u7`) and, per sample:
 
-| Campo | Tipo |
+| Field | Type |
 |---|---|
-| índice | `u7` |
-| largo en muestras | `u21` |
+| index | `u7` |
+| length in samples | `u21` |
 | bytes | `u21` |
 | CRC | `u32` |
-| tasa | `u21` |
-| raíz MIDI | `u7` |
-| lazo | `u7` |
-| inicio del lazo | `u21` |
-| fin del lazo | `u21` |
-| largo del nombre | `u7` (bytes, sin 0 al final) |
-| nombre | el texto empacado (ocupa `largo + ⌈largo / 7⌉` bytes) |
+| rate | `u21` |
+| MIDI root | `u7` |
+| loop | `u7` |
+| loop start | `u21` |
+| loop end | `u21` |
+| name length | `u7` (bytes, no trailing 0) |
+| name | the packed text (takes `length + ⌈length / 7⌉` bytes) |
 
-Respuesta para el banco: `cuántos` (`u7`) y los nombres empacados (cada uno terminado en 0).
+Reply for the bank: `how many` (`u7`) and the packed names (each ended with a 0).
 
 ### 0x30 PERILLA
 
-Mueve una perilla como si la persona la girara con esa pista y esa página a la vista, pero con un valor absoluto.
+Moves a knob as if the person turned it with that track and that page in view, but with an absolute value.
 
-Pregunta:
+Question:
 
-| Campo | Tipo |
+| Field | Type |
 |---|---|
-| pista | `u7` (0..7; en CADENA, la fila 0..15) |
-| página | `u7`: 0 EDIT, 1 ENV, 2 FX, 3 SCL, 4 LFO, 5 GLO, 6 CADENA, 7 ARP |
-| subpágina | `u7` (0 o 1, la segunda vuelta del botón) |
-| perilla | `u7` (0..3, K1..K4) |
-| valor | `s14` |
+| track | `u7` (0..7; in CHAIN, the row 0..15) |
+| page | `u7`: 0 EDIT, 1 ENV, 2 FX, 3 SCL, 4 LFO, 5 GLO, 6 CHAIN, 7 ARP |
+| subpage | `u7` (0 or 1, the second press of the button) |
+| knob | `u7` (0..3, K1..K4) |
+| value | `s14` |
 
-Respuesta: el valor que quedó (`s14`) y el contador de cambios.
+Reply: the value that remained (`s14`) and the change counter.
 
-Qué hay en cada página: lo da `META` tipo 2. Hoy:
+What is on each page: `META` type 2 gives it. Today:
 
-| Página | Subpágina 0 | Subpágina 1 |
+| Page | Subpage 0 | Subpage 1 |
 |---|---|---|
-| EDIT | perillas 1–4 del motor | perillas 5–7 del motor y AZAR |
-| ENV | VOLUMEN, PANEO, DELAY, REVERB | FILTRO, ANCHO, SATURA, SIDECHAIN |
-| FX (global) | DELAY TIEMPO, DELAY REPITE, REVERB TAMAÑO, FILTRO | DELAY TONO, REVERB TONO, DRIVE, COMPRESIÓN |
-| SCL | LARGO, VELOCIDAD, GOLPES, ROTAR (del patrón que suena) | MOVER, TRANSPONER, HUMANO, DENSIDAD |
-| LFO | DESTINO, VELOCIDAD, PROFUNDIDAD, FORMA | lo mismo del LFO 2 |
-| GLO (global) | TEMPO, SWING, RAÍZ, ESCALA | MUTES, RELOJ, IDIOMA, NOTAS Y CC (0.9) |
-| CADENA | PATRÓN, VECES, (nada), CADENA | |
-| ARP (sintes) | MODO, VELOCIDAD, OCTAVAS, SOSTENER | LARGO, REPETIR, PROBABILIDAD, ACENTO (0.10) |
+| EDIT | knobs 1–4 of the engine | knobs 5–7 of the engine and RANDOM |
+| ENV | VOLUME, PAN, DELAY, REVERB | FILTER, WIDTH, SATURATE, SIDECHAIN |
+| FX (global) | DELAY TIME, DELAY REPEAT, REVERB SIZE, FILTER | DELAY TONE, REVERB TONE, DRIVE, COMPRESSION |
+| SCL | LENGTH, SPEED, HITS, ROTATE (of the pattern that is playing) | SHIFT, TRANSPOSE, HUMAN, DENSITY |
+| LFO | TARGET, SPEED, DEPTH, SHAPE | the same for LFO 2 |
+| GLO (global) | TEMPO, SWING, ROOT, SCALE | MUTES, CLOCK, LANGUAGE, NOTES & CC (0.9) |
+| CHAIN | PATTERN, TIMES, (nothing), CHAIN | |
+| ARP (synths) | MODE, SPEED, OCTAVES, HOLD | LENGTH, REPEAT, PROBABILITY, ACCENT (0.10) |
 
-Desde la 0.10 (revisión 7):
+Since 0.10 (revision 7):
 
-- **El sonido es de cada patrón.** EDIT (las 8 perillas y el modelo), ENV (las dos páginas), LFO (los dos), SCL pág. 2 (TRANSPONER, HUMANO, DENSIDAD), AZAR y ARP (las dos páginas) son del patrón que se ve, que es el que suena. `PERILLA` cambia el de ese patrón. Al cambiar de patrón cambian todos, en el primer paso del patrón nuevo, y `CAMBIO` avisa con el bit 0. FX, GLO, la cadena y los silencios siguen siendo de todo el proyecto.
-- **ARP MODO** va de 0 a 5: 0 es NO (el arpegiador apagado) y 1 a 5 son ARRIBA, ABAJO, SUBE Y BAJA, AL AZAR y COMO TOCAS. Prender el arpegiador es poner MODO en 1 o más; ya no hay botón aparte. En el proyecto sigue igual: `arp[t][0]` guarda el modo 0..4 y `arp_on` el bit.
-- **ARP subpágina 1:** LARGO 0..127 (64 = como siempre; abajo más corto, arriba más largo), REPETIR 0..3 (cada nota 1 a 4 veces), PROBABILIDAD 0..100 (de que suene cada nota), ACENTO 0..3 (no, o la primera de cada 2, 3 o 4 notas más fuerte).
+- **The sound belongs to each pattern.** EDIT (the 8 knobs and the model), ENV (both pages), LFO (both), SCL page 2 (TRANSPOSE, HUMAN, DENSITY), RANDOM and ARP (both pages) belong to the pattern in view, which is the one that is playing. `PERILLA` changes that pattern's. When the pattern changes, they all change, on the first step of the new pattern, and `CAMBIO` announces it with bit 0. FX, GLO, the chain and the mutes are still for the whole project.
+- **ARP MODE** goes from 0 to 5: 0 is OFF (the arpeggiator off) and 1 to 5 are UP, DOWN, UP & DOWN, RANDOM and AS PLAYED. Turning the arpeggiator on is setting MODE to 1 or more; there is no separate button any more. In the project it stays the same: `arp[t][0]` stores the mode 0..4 and `arp_on` the bit.
+- **ARP subpage 1:** LENGTH 0..127 (64 = as always; below it shorter, above it longer), REPEAT 0..3 (each note 1 to 4 times), PROBABILITY 0..100 (that each note sounds), ACCENT 0..3 (none, or the first of every 2, 3 or 4 notes louder).
 
-SOSTENER (página 7, perilla 3, 0 o 1, por pista) vale también con el arpegiador apagado: las notas que se sueltan siguen sonando hasta que se toca otra nota o acorde (un pad), y apagarlo las calla. Es el HOLD de la app. Lo grabado con REC suena hasta el siguiente golpe de la pista, así que una nota sostenida se graba igual.
+HOLD (page 7, knob 3, 0 or 1, per track) also applies with the arpeggiator off: the notes that are released keep sounding until another note or chord is played (a pad), and turning it off silences them. It is the app's HOLD. What is recorded with REC sounds until the next hit of the track, so a held note is recorded the same way.
 
-Notas:
+Notes:
 
-- MOVER es una acción, no un valor guardado: mueve los pasos de la pista `valor` lugares.
-- IDIOMA es ajuste del aparato. También se cambia con `AJUSTE`.
-- Para cambiar de modelo, la página es 0 y la perilla es 4 (la perilla ALGO del aparato). Para el preset, la perilla es 5 (PRESET): el valor es el número de preset de `META` tipo 4, y cargarlo pisa las 8 perillas del motor. Si el sonido de ahora no es el del preset elegido, antes queda guardado como EDITADO, igual que al girar PRESET.
-- La perilla SAMPLE (página 0, perilla 1 en SAMPLE) solo acepta lugares con sample. Si llega un lugar vacío, el aparato pone el más cercano hacia abajo (o hacia arriba, si abajo no hay) y la respuesta trae cuál quedó.
+- SHIFT is an action, not a stored value: it moves the steps of the track `value` places.
+- LANGUAGE is a device setting. It is also changed with `AJUSTE`.
+- To change the model, the page is 0 and the knob is 4 (the device's ALGO knob). For the preset, the knob is 5 (PRESET): the value is the preset number from `META` type 4, and loading it overwrites the engine's 8 knobs. If the current sound is not that of the chosen preset, it is first saved as EDITED, the same as when turning PRESET.
+- The SAMPLE knob (page 0, knob 1 on SAMPLE) only accepts places with a sample. If an empty place arrives, the device sets the nearest one downwards (or upwards, if there is none below) and the reply carries which one remained.
 
 ### 0x31 PERILLAS
 
-Pregunta: `pista`, `página`, `subpágina`.
+Question: `track`, `page`, `subpage`.
 
-Respuesta: los 4 valores (`s14`). Las perillas sin función dan 0.
+Reply: the 4 values (`s14`). Knobs with no function give 0.
 
 ### 0x32 PASO
 
-Escribe un paso completo. Lo que no viene en el registro queda como paso vacío.
+Writes a complete step. What is not in the record is left as an empty step.
 
-Pregunta: `patrón`, `pista`, `paso` (`u7` cada uno) y el **registro de paso** empacado (formato en la sección 6.3, desde el byte de banderas).
+Question: `pattern`, `track`, `step` (`u7` each) and the packed **step record** (format in section 6.3, from the flags byte).
 
-Respuesta: contador de cambios.
+Reply: change counter.
 
-Para borrar un paso se manda el registro `00` (banderas en cero). Un registro con los locks de un motor se aplica tal cual, aunque la pista tenga otro motor (como en el aparato: el lock es de la perilla, no del motor).
+To delete a step the record `00` is sent (flags at zero). A record with an engine's locks is applied as it is, even if the track has another engine (as on the device: the lock belongs to the knob, not to the engine).
 
 ### 0x33 PISTA
 
-Lee o escribe una pista entera de un patrón.
+Reads or writes a whole track of a pattern.
 
-Pregunta: `patrón`, `pista`, `modo` (0 leer, 1 escribir) y, al escribir, la pista empacada en el formato de la sección 6.3 (largo, velocidad, máscaras, pasos, `FF`).
+Question: `pattern`, `track`, `mode` (0 read, 1 write) and, when writing, the track packed in the format of section 6.3 (length, speed, masks, steps, `FF`).
 
-Respuesta al leer: `golpes` y `rotar` del euclidiano (`u7` cada uno) y después la pista empacada en ese mismo formato. Una pista de más de 512 bytes (muchos pasos con muchos locks) no cabe en un mensaje: responde `NO_CABE` con su tamaño, y la app la lee con el proyecto entero.
+Reply when reading: `hits` and `rotate` of the Euclidean (`u7` each) and then the track packed in that same format. A track of more than 512 bytes (many steps with many locks) does not fit in a message: it replies `NO_CABE` with its size, and the app reads it with the whole project.
 
-Respuesta al escribir: contador de cambios.
+Reply when writing: change counter.
 
 ### 0x34 TRANSPORTE
 
-Pregunta: `qué` (`u7`) y `valor` (`u7`).
+Question: `what` (`u7`) and `value` (`u7`).
 
-| qué | valor |
+| what | value |
 |---|---|
-| 0 tocar / parar | 1 tocar, 0 parar |
-| 1 patrón | 0..15. Tocando, entra al terminar el patrón que suena, como el program change; parado, queda como el patrón de ahora. Apaga la CADENA si estaba prendida |
-| 2 mute | máscara de 8 pistas (2 bytes: bits 0–6 y bit 7) |
-| 3 solo | igual |
+| 0 play / stop | 1 play, 0 stop |
+| 1 pattern | 0..15. While playing, it comes in when the pattern that is playing ends, like the program change; stopped, it becomes the current pattern. It turns the CHAIN off if it was on |
+| 2 mute | mask of 8 tracks (2 bytes: bits 0–6 and bit 7) |
+| 3 solo | the same |
 
-Respuesta: contador de cambios.
+Reply: change counter.
 
 ### 0x35 NOMBRE
 
-Renombra un sonido del banco.
+Renames a sound of the bank.
 
-Pregunta: `lugar` (`u7`) y el nombre empacado (hasta 10 bytes, se cortan si son más).
+Question: `place` (`u7`) and the packed name (up to 10 bytes, cut if there are more).
 
-Las letras que la fuente de la pantalla no tiene salen como espacio. En 0.9 la fuente suma Ã, Õ, Â, Ê, Ô y Ç para el portugués.
+The letters the screen font does not have come out as a space. In 0.9 the font adds Ã, Õ, Â, Ê, Ô and Ç for Portuguese.
 
-Respuesta: contador de cambios.
+Reply: change counter.
 
 ### 0x40 AJUSTE
 
-Pregunta: `cuál` (`u7`), `modo` (0 leer, 1 escribir) y `valor` (`s14`, solo al escribir).
+Question: `which` (`u7`), `mode` (0 read, 1 write) and `value` (`s14`, only when writing).
 
-| cuál | Qué | Valores |
+| which | What | Values |
 |---|---|---|
-| 0 | IDIOMA | 0 español, 1 English, 2 português |
+| 0 | LANGUAGE | 0 Spanish, 1 English, 2 Portuguese |
 
-Los ajustes del aparato se guardan aparte de los proyectos. Si volver a la V15 los borra, el idioma regresa a español. RELOJ y NOTAS Y CC son del proyecto y se cambian con `PERILLA` en GLO.
+The device's settings are stored apart from the projects. If going back to V15 erases them, the language goes back to Spanish. CLOCK and NOTES & CC belong to the project and are changed with `PERILLA` on GLO.
 
-Respuesta: el valor (`s14`).
+Reply: the value (`s14`).
 
 ---
 
-## 5. Objetos de los traslados
+## 5. Transfer objects
 
-| objeto | Qué | Leer | Escribir |
+| object | What | Read | Write |
 |---|---|---|---|
-| 0 | El proyecto en la memoria (lo que suena), formato de la sección 6 | sí | sí: lo abre, como cargar una ranura (el aparato para un bloque) |
-| 1 | El banco de sonidos del usuario, sección 7 | sí | sí: lo reemplaza entero (parado) |
-| 2 | Una ranura de proyecto (índice 0..15), formato de la sección 6 | sí | sí (parado) |
-| 3 | El autoguardado | sí | no |
-| 4 | Un sample del usuario (índice), sección 8 | sí | sí (parado) |
+| 0 | The project in memory (what is sounding), format of section 6 | yes | yes: it opens it, like loading a slot (the device stops a block) |
+| 1 | The user's sound bank, section 7 | yes | yes: it replaces it whole (stopped) |
+| 2 | A project slot (index 0..15), format of section 6 | yes | yes (stopped) |
+| 3 | The autosave | yes | no |
+| 4 | A user sample (index), section 8 | yes | yes (stopped) |
 
-Con estos objetos se resuelven:
+With these objects the following are solved:
 
-- **Respaldo completo:** la app lee el banco, las 16 ranuras y los samples.
-- **Devolver un respaldo al aparato:** la app escribe las ranuras y el banco. Hoy no hay manera de hacerlo.
-- **Pasar un proyecto de un FM-1 a otro.**
+- **Full backup:** the app reads the bank, the 16 slots and the samples.
+- **Giving a backup back to the device:** the app writes the slots and the bank. Today there is no way to do it.
+- **Moving a project from one FM-1 to another.**
 
 ---
 
-## 6. Formato del proyecto
+## 6. Project format
 
-Es exactamente lo que el aparato guarda en una ranura, sin la cabecera de la ranura (`FGS1`, largo, CRC). Todos los números de más de un byte van en little endian.
+It is exactly what the device stores in a slot, without the slot's header (`FGS1`, length, CRC). All numbers of more than one byte are little endian.
 
-### 6.1 Cabecera (8 bytes)
+### 6.1 Header (8 bytes)
 
-| Bytes | Qué |
+| Bytes | What |
 |---|---|
 | 0–3 | `46 47 42 31` («FGB1») |
-| 4 | versión del formato (6 en 0.8.6 y 0.8.7; 7 en 0.9; 8 en la primera 0.10; **9 en la 0.10 con los motores nuevos**) |
-| 5 | patrones (16) |
-| 6–7 | `sizeof` de la canción (6052 en v6 y v7; 6084 en v8; **6724 en v9**) |
+| 4 | format version (6 in 0.8.6 and 0.8.7; 7 in 0.9; 8 in the first 0.10; **9 in 0.10 with the new engines**) |
+| 5 | patterns (16) |
+| 6–7 | `sizeof` of the song (6052 in v6 and v7; 6084 in v8; **6724 in v9**) |
 
-El aparato abre las versiones 1 a 9. La app solo necesita entender la 9 (y, si quiere, la 8): si lee una ranura vieja, se la pide al aparato como objeto 2 y la recibe tal como está guardada. Si la quiere en v8, la carga (objeto 0, escribir) y la vuelve a leer. La 0.9 no abre la v8.
+The device opens versions 1 to 9. The app only needs to understand 9 (and, if it wants, 8): if it reads an old slot, it asks the device for it as object 2 and receives it just as it is stored. If it wants it in v8, it loads it (object 0, write) and reads it again. 0.9 does not open v8.
 
-### 6.2 La canción
+### 6.2 The song
 
-Así está en v6. La v7 y la v8 cambian lo marcado.
+This is how it is in v6. v7 and v8 change what is marked.
 
-Primero van los bytes 0 a 1069 de la tabla. Después, los bytes 5166 a 6051 (v8: 5166 a 6083).
+First go bytes 0 to 1069 of the table. Then bytes 5166 to 6051 (v8: 5166 to 6083).
 
-En v8 la canción trae el sonido del patrón `cur` (el que se veía al guardar). Las perillas `p[t][m]` de los modelos que ese patrón no usa son de todo el proyecto: son las que aparecen al cambiar de modelo. El sonido de cada patrón va al final (sección 6.5).
+In v8 the song carries the sound of pattern `cur` (the one in view when saving). The knobs `p[t][m]` of the models that this pattern does not use belong to the whole project: they are the ones that appear when changing model. The sound of each pattern goes at the end (section 6.5).
 
-| Desde | Bytes | Campo | Qué es |
+| From | Bytes | Field | What it is |
 |---|---|---|---|
-| 0 | 8 | `model[8]` | el modelo de cada pista (índice en la lista de `META` tipo 1) |
-| 8 | 704 | `p[8][11][8]` | las 8 perillas de cada modelo de cada pista (0..127); la 8.ª es el NIVEL del motor (por MIDI CC), no AZAR |
-| 712 | 32 | `mix[8][4]` | ENV pág. 1: VOLUMEN, PANEO, DELAY, REVERB |
-| 744 | 8 | `fx[8]` | FX global, en el orden de la tabla de FX |
-| 752 | 32 | `lfo[8][4]` | DESTINO, VELOCIDAD, PROFUNDIDAD, FORMA |
-| 784 | 8 | `azar[8]` | AZAR de cada pista (la 8.ª perilla de EDIT) |
+| 0 | 8 | `model[8]` | the model of each track (index in the list of `META` type 1) |
+| 8 | 704 | `p[8][11][8]` | the 8 knobs of each model of each track (0..127); the 8th is the engine's LEVEL (by MIDI CC), not RANDOM |
+| 712 | 32 | `mix[8][4]` | ENV page 1: VOLUME, PAN, DELAY, REVERB |
+| 744 | 8 | `fx[8]` | global FX, in the order of the FX table |
+| 752 | 32 | `lfo[8][4]` | TARGET, SPEED, DEPTH, SHAPE |
+| 784 | 8 | `azar[8]` | RANDOM of each track (the 8th knob of EDIT) |
 | 792 | 1 | `bpm` | 40..250 |
 | 793 | 1 | `swing` | 0..75 |
 | 794 | 1 | `scale` | 0..7 |
-| 795 | 1 | `muteq` | MUTES al compás |
-| 796 | 1 | `cur` | el patrón que suena |
-| 797 | 1 | `transp` | RAÍZ, con signo −12..12 |
-| 798 | 256 | `eu[16][8][2]` | euclidiano: golpes, rotar |
-| 1054 | 16 | `has_hand[16]` | bit `t`: la pista `t` de ese patrón trae pasos a mano guardados |
-| (1070) | — | `hand` | no viaja aquí: va en 6.4 |
-| 5166 | 704 | `edited[8][11][8]` | la versión del usuario de cada preset (PRESETS, el primero de la lista) |
-| 5870 | 16 | `has_edited[8]` | 16 bits por pista |
-| 5886 | 16 | `crow[16]` | CADENA: patrón de cada fila (255 = vacía) |
-| 5902 | 16 | `crep[16]` | veces de cada fila (1..16) |
+| 795 | 1 | `muteq` | MUTES on the bar |
+| 796 | 1 | `cur` | the pattern that is playing |
+| 797 | 1 | `transp` | ROOT, signed −12..12 |
+| 798 | 256 | `eu[16][8][2]` | Euclidean: hits, rotate |
+| 1054 | 16 | `has_hand[16]` | bit `t`: track `t` of that pattern carries hand-made steps that were saved |
+| (1070) | — | `hand` | does not travel here: it goes in 6.4 |
+| 5166 | 704 | `edited[8][11][8]` | the user's version of each preset (PRESETS, the first of the list) |
+| 5870 | 16 | `has_edited[8]` | 16 bits per track |
+| 5886 | 16 | `crow[16]` | CHAIN: pattern of each row (255 = empty) |
+| 5902 | 16 | `crep[16]` | times of each row (1..16) |
 | 5918 | 1 | `chain_on` | |
-| 5919 | 1 | `mclk_in` | v6: RELOJ ENTRA. **v7: `reloj`**: 0 NO, 1 ENTRA, 2 SALE, 3 ENTRA Y SALE (de fábrica, 3) |
-| 5920 | 1 | `mclk_out` | v6: RELOJ SALE. **v7: sin uso** (0) |
-| 5921 | 1 | `mnotes` | NOTAS Y CC: 0 no, 1 entran, 2 salen, 3 las dos |
-| 5922 | 32 | `mix2[8][4]` | ENV pág. 2: FILTRO, ANCHO, SATURA, SIDECHAIN |
-| 5954 | 32 | `scl2[8][4]` | SCL pág. 2: (MOVER, sin uso), TRANSPONER (64 = 0), HUMANO, DENSIDAD |
-| 5986 | 32 | `lfo2[8][4]` | el LFO 2 |
-| 6018 | 32 | `arp[8][4]` | MODO, VELOCIDAD, OCTAVAS, SOSTENER |
-| 6050 | 1 | `arp_on` | bit `t`: el ARP de la pista `t` prendido |
-| 6051 | 1 | — | v6 y v7: relleno |
-| 6051 | 32 | `arp2[8][4]` | **v8:** ARP pág. 2: LARGO (64 = como siempre), REPETIR, PROBABILIDAD, ACENTO |
-| 6083 | 1 | — | v8: relleno |
+| 5919 | 1 | `mclk_in` | v6: CLOCK IN. **v7: `reloj`**: 0 NO, 1 IN, 2 OUT, 3 IN AND OUT (factory, 3) |
+| 5920 | 1 | `mclk_out` | v6: CLOCK OUT. **v7: unused** (0) |
+| 5921 | 1 | `mnotes` | NOTES & CC: 0 no, 1 in, 2 out, 3 both |
+| 5922 | 32 | `mix2[8][4]` | ENV page 2: FILTER, WIDTH, SATURATE, SIDECHAIN |
+| 5954 | 32 | `scl2[8][4]` | SCL page 2: (SHIFT, unused), TRANSPOSE (64 = 0), HUMAN, DENSITY |
+| 5986 | 32 | `lfo2[8][4]` | LFO 2 |
+| 6018 | 32 | `arp[8][4]` | MODE, SPEED, OCTAVES, HOLD |
+| 6050 | 1 | `arp_on` | bit `t`: the ARP of track `t` is on |
+| 6051 | 1 | — | v6 and v7: padding |
+| 6051 | 32 | `arp2[8][4]` | **v8:** ARP page 2: LENGTH (64 = as always), REPEAT, PROBABILITY, ACCENT |
+| 6083 | 1 | — | v8: padding |
 
-**v9: 16 motores por pista.** La canción es la misma con `p` y `edited` de `[8][16][8]` (1024 bytes cada uno) en vez de `[8][11][8]`: todo lo que va después de `p` se recorre 320 bytes, y lo que va después de `edited`, 640. Viajan los bytes 0 a 1389 y luego 5486 a 6723. Los campos en v9:
+**v9: 16 engines per track.** The song is the same with `p` and `edited` of `[8][16][8]` (1024 bytes each) instead of `[8][11][8]`: everything that comes after `p` moves 320 bytes, and what comes after `edited`, 640. Bytes 0 to 1389 travel and then 5486 to 6723. The fields in v9:
 
-| Desde | Bytes | Campo |
+| From | Bytes | Field |
 |---|---|---|
 | 0 | 8 | `model[8]` |
 | 8 | 1024 | `p[8][16][8]` |
@@ -488,291 +490,291 @@ En v8 la canción trae el sonido del patrón `cur` (el que se veía al guardar).
 | 1112 | 6 | `bpm`, `swing`, `scale`, `muteq`, `cur`, `transp` |
 | 1118 | 256 | `eu[16][8][2]` |
 | 1374 | 16 | `has_hand[16]` |
-| (1390) | — | `hand` (va en 6.4) |
+| (1390) | — | `hand` (goes in 6.4) |
 | 5486 | 1024 | `edited[8][16][8]` |
 | 6510 | 16 | `has_edited[8]` |
 | 6526 | 36 | `crow`, `crep`, `chain_on`, `reloj`, `rsv_clk`, `mnotes` |
-| 6562 | 128 | `mix2`, `scl2`, `lfo2`, `arp` (32 cada uno) |
+| 6562 | 128 | `mix2`, `scl2`, `lfo2`, `arp` (32 each) |
 | 6690 | 1 | `arp_on` |
 | 6691 | 32 | `arp2[8][4]` |
-| 6723 | 1 | relleno |
+| 6723 | 1 | padding |
 
-**v9, motores.** El índice de `model` es el lugar del motor en la pista, que no se mueve entre versiones: los de siempre siguen en el mismo número y los nuevos van después. Los que salieron conservan su número, pero el aparato ya no los elige: al abrir un proyecto los cambia por su reemplazo.
+**v9, engines.** The index of `model` is the engine's place in the track, which does not move between versions: the usual ones stay at the same number and the new ones come after. The ones that were removed keep their number, but the device no longer chooses them: when a project is opened it swaps them for their replacement.
 
-| Pista | Lugares (en v9) | Orden de ALGO | Salieron (reemplazo) |
+| Track | Places (in v9) | ALGO order | Removed (replacement) |
 |---|---|---|---|
-| BOMBO | 0 BARRIDO, 1 MEMBRANA, 2 SAMPLE, 3 IMPACTO | 0, 3, 1, 2 | — |
-| CAJA | 0 CAJA, 1 APLAUSO, 2 SAMPLE, 3 CAJA 909, 4 PALMAS | 0, 3, 4, 2 | 1 APLAUSO (→ 4) |
-| METAL | 0 GRANIZO, 1 PLACA, 2 SAMPLE, 3 METÁLICO | 0, 3, 1, 2 | — |
-| PERC | 0 GOTA, 1 CHATARRA, 2 SAMPLE, 3 PARCHE, 4 PLACA | 0, 1, 3, 4, 2 | — |
-| SINTES | 0 SH, 1 ÁCIDO, 2 FM, 3 CUERDAS, 4 TEXTURA, 5 DRON, 6 DUB, 7 RESONADOR, 8 SAMPLE, 9 CUATRO, 10 PLIEGUE, 11 TABLA, 12 ÓXIDO, 13 ENJAMBRE, 14 FASE, 15 ÓRGANO | 0, 1, 2, 9, 13, 14, 10, 11, 12, 15, 5, 6, 7, 8 | 3 CUERDAS y 4 TEXTURA (→ 11) |
+| KICK | 0 SWEEP, 1 MEMBRANE, 2 SAMPLE, 3 IMPACT | 0, 3, 1, 2 | — |
+| SNARE | 0 SNARE, 1 CLAP, 2 SAMPLE, 3 909 SNARE, 4 CLAPS | 0, 3, 4, 2 | 1 CLAP (→ 4) |
+| METAL | 0 HAIL, 1 PLATE, 2 SAMPLE, 3 METALLIC | 0, 3, 1, 2 | — |
+| PERC | 0 DROP, 1 SCRAP, 2 SAMPLE, 3 DRUMHEAD, 4 PLATE | 0, 1, 3, 4, 2 | — |
+| SYNTHS | 0 SH, 1 ACID, 2 FM, 3 STRINGS, 4 TEXTURE, 5 DRONE, 6 DUB, 7 RESONATOR, 8 SAMPLE, 9 FOUR, 10 FOLD, 11 TABLE, 12 RUST, 13 SWARM, 14 PHASE, 15 ORGAN | 0, 1, 2, 9, 13, 14, 10, 11, 12, 15, 5, 6, 7, 8 | 3 STRINGS and 4 TEXTURE (→ 11) |
 
-Las perillas de los motores nuevos (`META` tipo 2) y sus nombres (`META` tipo 1) salen del aparato; los motores nuevos tocan una nota a la vez. El banco TEXTURAS de SAMPLE quedó vacío (sus lugares, 48 a 95, dicen «NO HAY»); TUYOS no se movió.
+The knobs of the new engines (`META` type 2) and their names (`META` type 1) come from the device; the new engines play one note at a time. The TEXTURES bank of SAMPLE was left empty (its places, 48 to 95, say «NONE»); YOURS did not move.
 
-**v7, modelos.** MUESTRA desaparece y se suma SAMPLE:
+**v7, models.** MUESTRA (the old sample engine) disappears and SAMPLE is added:
 
-| Pista | Modelos en v7 |
+| Track | Models in v7 |
 |---|---|
-| bombo | 0 BARRIDO, 1 MEMBRANA, 2 SAMPLE |
-| caja | 0 CAJA, 1 APLAUSO, 2 SAMPLE |
-| metal | 0 GRANIZO, 1 PLACA, 2 SAMPLE |
-| perc | 0 GOTA, 1 CHATARRA, 2 SAMPLE |
-| sintes | 0..7 como hoy, 8 SAMPLE |
+| kick | 0 SWEEP, 1 MEMBRANE, 2 SAMPLE |
+| snare | 0 SNARE, 1 CLAP, 2 SAMPLE |
+| metal | 0 HAIL, 1 PLATE, 2 SAMPLE |
+| perc | 0 DROP, 1 SCRAP, 2 SAMPLE |
+| synths | 0..7 as today, 8 SAMPLE |
 
-Las 8 perillas de SAMPLE, en `p[t][modelo SAMPLE]`. AFINA va primero porque en los sintes la perilla 0 siempre es la nota: las teclas y los pasos la mueven, y así SAMPLE se toca cromático. Es el mismo orden que tenían MUESTRA (TONO, MUESTRA) y TEXTURA (NOTA, MUESTRA).
+The 8 knobs of SAMPLE, in `p[t][SAMPLE model]`. TUNE goes first because on the synths knob 0 is always the note: the keys and the steps move it, and that way SAMPLE is played chromatically. It is the same order that MUESTRA (PITCH, SAMPLE) and TEXTURE (NOTE, SAMPLE) had.
 
-| # | Perilla | Qué hace |
+| # | Knob | What it does |
 |---|---|---|
-| 0 | AFINA | percusión: 40..88, 64 = como es (±24 st). Sintes: la nota, como la NOTA de los otros sintes; 76 (C4) = como es |
-| 1 | SAMPLE | el lugar del sample: BOMBOS 0–23, CAJAS 24–47, TEXTURAS 48–95, TUYOS 96–127 (el lugar 96 + n es TUYOS n). Los lugares son fijos: agregar un sample no cambia los demás |
-| 2 | INICIO | desde dónde: 0..127 es la fracción del largo |
-| 3 | CAÍDA | lo acorta; de 120 para arriba suena entero |
-| 4 | CORTE | 63..65 abierto; abajo quita agudos (paso bajo), arriba quita graves (paso alto) |
-| 5 | CRUJIDO | 0 limpio; arriba menos bits y menos muestras |
-| 6 | MODO | 0–42 GOLPE, 43–85 LAZO (en los sintes, mientras se sostiene la nota), 86–127 REVERSA |
-| 7 | NIVEL | el volumen del motor: 64 = tal cual; arriba satura suave. No está en las páginas EDIT (llega por MIDI CC, igual que el NIVEL de los otros motores) |
+| 0 | TUNE | percussion: 40..88, 64 = as it is (±24 st). Synths: the note, like the NOTE of the other synths; 76 (C4) = as it is |
+| 1 | SAMPLE | the place of the sample: KICKS 0–23, SNARES 24–47, TEXTURES 48–95, YOURS 96–127 (place 96 + n is YOURS n). The places are fixed: adding a sample does not change the others |
+| 2 | START | from where: 0..127 is the fraction of the length |
+| 3 | DECAY | shortens it; from 120 up it sounds whole |
+| 4 | CUTOFF | 63..65 open; below it removes highs (low pass), above it removes lows (high pass) |
+| 5 | CRUSH | 0 clean; higher means fewer bits and fewer samples |
+| 6 | MODE | 0–42 HIT, 43–85 LOOP (on the synths, while the note is held), 86–127 REVERSE |
+| 7 | LEVEL | the engine's volume: 64 = as it is; above it saturates softly. It is not on the EDIT pages (it arrives by MIDI CC, the same as the LEVEL of the other engines) |
 
-En el aparato, EDIT página 1 es AFINA, SAMPLE, INICIO, CAÍDA y la página 2 es CORTE, CRUJIDO, MODO y AZAR. En los sintes, SAMPLE toca hasta 2 notas a la vez.
+On the device, EDIT page 1 is TUNE, SAMPLE, START, DECAY and page 2 is CUTOFF, CRUSH, MODE and RANDOM. On the synths, SAMPLE plays up to 2 notes at a time.
 
-Un proyecto de antes (v1 a v6) se migra solo al abrirlo:
+A project from before (v1 to v6) is migrated by itself when opened:
 
-- RELOJ: `reloj = mclk_in + 2 × mclk_out`.
-- El bombo y la caja con MUESTRA pasan a SAMPLE: el mismo sample, la misma altura (TONO), el mismo filtro (FILTRO → CORTE) y el mismo arranque (ARRANQUE → INICIO). PEGADA sostenía el golpe: ese sostén pasa a una CAÍDA más larga, y su empujón, junto con SATURA (y el NIVEL de la caja), pasa al NIVEL. Medido con un proyecto de prueba, el bombo queda a menos de 0.7 dB del 0.8 y la caja 2.5 dB abajo en el golpe. Los locks y la automatización de MUESTRA se convierten igual; los sonidos de MUESTRA del banco y del proyecto, también.
-- METAL, PERC y los sintes reciben SAMPLE con sus valores de fábrica.
+- CLOCK: `reloj = mclk_in + 2 × mclk_out`.
+- The kick and the snare with MUESTRA become SAMPLE: the same sample, the same pitch (PITCH), the same filter (FILTER → CUTOFF) and the same start (START). PUNCH used to sustain the hit: that sustain becomes a longer DECAY, and its push, together with SATURATE (and the snare's LEVEL), goes to LEVEL. Measured with a test project, the kick ends up within 0.7 dB of 0.8 and the snare 2.5 dB below on the hit. The locks and automation of MUESTRA are converted the same way; the MUESTRA sounds of the bank and of the project, too.
+- METAL, PERC and the synths receive SAMPLE with its factory values.
 
-### 6.3 Pistas (128, al final del proyecto)
+### 6.3 Tracks (128, at the end of the project)
 
-Las 128 pistas van en orden, patrón por patrón y dentro de cada patrón pista por pista (0..7). Cada pista es:
+The 128 tracks go in order, pattern by pattern and within each pattern track by track (0..7). Each track is:
 
-| Bytes | Qué |
+| Bytes | What |
 |---|---|
-| 1 | largo (1..32) |
-| 1 | velocidad: 0 ½, 1 normal, 2 doble |
-| 1 | máscaras: bit 0 viene la de golpes, bit 1 la de acentos |
-| 4 | máscara de golpes (bit `s` = el paso `s` es golpe y no tiene nada más), si el bit 0 |
-| 4 | máscara de acentos, igual, si el bit 1 |
-| … | los demás pasos con algo: un **registro de paso** por cada uno |
-| 1 | `FF`: fin de la pista |
+| 1 | length (1..32) |
+| 1 | speed: 0 ½, 1 normal, 2 double |
+| 1 | masks: bit 0 = the hits mask is present, bit 1 = the accents mask is present |
+| 4 | hits mask (bit `s` = step `s` is a hit and has nothing else), if bit 0 |
+| 4 | accents mask, the same, if bit 1 |
+| … | the other steps with something in them: one **step record** for each |
+| 1 | `FF`: end of the track |
 
-Registro de paso:
+Step record:
 
-| Bytes | Qué |
+| Bytes | What |
 |---|---|
-| 1 | número de paso (0..31). No va dentro de `PASO`, porque ahí el paso ya viene en la pregunta. |
-| 1 | banderas: 1 golpe, 2 condición, 4 probabilidad, 8 ratchet, 16 micro, 32 locks, 64 automatización |
-| 1 | golpe: 1 golpe, 2 acento (si bandera 1) |
-| 1 | condición 0..11 (si 2) |
-| 1 | probabilidad 0..100 (si 4) |
-| 1 | ratchet 1..4 (si 8) |
-| 1 | micro, con signo −8..7 (si 16) |
-| 2 + n | locks (si 32): máscara de 12 bits (2 bytes, little endian) y un byte por cada lock prendido. Locks 0..7 son las perillas del motor (en sintes, el 0 es la NOTA relativa: 64 = sin mover); 8..11 son VOLUMEN, PANEO, DELAY y REVERB |
-| 1 + n | automatización (si 64): máscara de 8 bits y un byte por perilla grabada (como mucho 2) |
+| 1 | step number (0..31). It does not go inside `PASO`, because there the step is already in the question. |
+| 1 | flags: 1 hit, 2 condition, 4 probability, 8 ratchet, 16 micro, 32 locks, 64 automation |
+| 1 | hit: 1 hit, 2 accent (if flag 1) |
+| 1 | condition 0..11 (if 2) |
+| 1 | probability 0..100 (if 4) |
+| 1 | ratchet 1..4 (if 8) |
+| 1 | micro, signed −8..7 (if 16) |
+| 2 + n | locks (if 32): a 12-bit mask (2 bytes, little endian) and one byte for each lock that is on. Locks 0..7 are the engine's knobs (on synths, 0 is the relative NOTE: 64 = not moved); 8..11 are VOLUME, PAN, DELAY and REVERB |
+| 1 + n | automation (if 64): an 8-bit mask and one byte for each recorded knob (at most 2) |
 
-Lo que no viene en el registro vale:
+What does not come in the record is worth:
 
-- golpe 0, condición 0 (SIEMPRE), probabilidad 100, ratchet 1, micro 0;
-- sin locks y sin automatización.
+- hit 0, condition 0 (ALWAYS), probability 100, ratchet 1, micro 0;
+- no locks and no automation.
 
-### 6.4 Pasos a mano, sonidos viejos
+### 6.4 Hand-made steps, old sounds
 
-Después de la canción, y antes de las pistas, van:
+After the song, and before the tracks, go:
 
-1. Por cada bit prendido en `has_hand`, en orden de patrón y de pista: 32 bytes. Son los pasos que la persona dibujó con GOLPES en 0.
-2. `nupre` (1 byte) y `nupre × 21` bytes de sonidos guardados dentro del proyecto. Es formato de antes de la 0.7: al abrir, el aparato los pasa al banco. La app escribe `nupre = 0`.
+1. For each bit that is on in `has_hand`, in order of pattern and track: 32 bytes. These are the steps the person drew with HITS at 0.
+2. `nupre` (1 byte) and `nupre × 21` bytes of sounds saved inside the project. It is a format from before 0.7: when opening, the device moves them to the bank. The app writes `nupre = 0`.
 
-### 6.5 El sonido de cada patrón (v8)
+### 6.5 The sound of each pattern (v8)
 
-Después de las 128 pistas, al final:
+After the 128 tracks, at the end:
 
-1. `kit_own` (2 bytes, little endian): bit `p` = el patrón `p` tiene sonido propio. Un patrón vacío sin sonido propio toma el del que suena cuando se elige.
-2. 16 registros, uno por patrón en orden. Cada uno dice el sonido del patrón contra el del registro anterior; el del patrón 0, contra el que trae la canción. El primer byte dice cómo:
-   - `0`: igual al anterior (1 byte en total).
-   - `1`: un mapa de 35 bytes (bit `i` = cambia el byte `i` del sonido) y, en orden, los bytes que cambian.
-   - `2`: el sonido entero (273 bytes).
+1. `kit_own` (2 bytes, little endian): bit `p` = pattern `p` has its own sound. An empty pattern without its own sound takes that of the one that is playing when it is chosen.
+2. 16 records, one per pattern in order. Each one states the pattern's sound against that of the previous record; that of pattern 0, against the one the song carries. The first byte says how:
+   - `0`: the same as the previous one (1 byte in total).
+   - `1`: a map of 35 bytes (bit `i` = byte `i` of the sound changes) and, in order, the bytes that change.
+   - `2`: the whole sound (273 bytes).
 
-El sonido de un patrón (273 bytes):
+The sound of a pattern (273 bytes):
 
-| Desde | Bytes | Campo | Qué es |
+| From | Bytes | Field | What it is |
 |---|---|---|---|
-| 0 | 8 | `model[8]` | el modelo de cada pista |
-| 8 | 64 | `kp[8][8]` | las 8 perillas del modelo de cada pista |
-| 72 | 32 | `mix[8][4]` | ENV pág. 1 |
-| 104 | 32 | `mix2[8][4]` | ENV pág. 2 |
+| 0 | 8 | `model[8]` | the model of each track |
+| 8 | 64 | `kp[8][8]` | the 8 knobs of the model of each track |
+| 72 | 32 | `mix[8][4]` | ENV page 1 |
+| 104 | 32 | `mix2[8][4]` | ENV page 2 |
 | 136 | 32 | `lfo[8][4]` | LFO 1 |
 | 168 | 32 | `lfo2[8][4]` | LFO 2 |
-| 200 | 32 | `scl2[8][4]` | SCL pág. 2 |
-| 232 | 8 | `azar[8]` | AZAR |
-| 240 | 16 | `arp[4][4]` | ARP pág. 1 de los sintes (pistas 4..7) |
-| 256 | 16 | `arp2[4][4]` | ARP pág. 2 de los sintes |
-| 272 | 1 | `arp_on` | bit `t`: el ARP de la pista `t` prendido (solo 4..7) |
+| 200 | 32 | `scl2[8][4]` | SCL page 2 |
+| 232 | 8 | `azar[8]` | RANDOM |
+| 240 | 16 | `arp[4][4]` | ARP page 1 of the synths (tracks 4..7) |
+| 256 | 16 | `arp2[4][4]` | ARP page 2 of the synths |
+| 272 | 1 | `arp_on` | bit `t`: the ARP of track `t` is on (only 4..7) |
 
-Un proyecto de la 0.9 (v7 o antes) se abre con su único sonido en los 16 patrones, y los patrones con pasos quedan con sonido propio.
+A project from 0.9 (v7 or earlier) opens with its single sound in the 16 patterns, and the patterns with steps are left with their own sound.
 
-Después de los 16 sonidos, opcional (0.10, lanzamiento): `A5`, la ranura del proyecto (1..16; 0 = ninguna) y 1 si tenía cambios sin guardar en esa ranura. Lo usa el autoguardado para recordar dónde estabas; al abrir una ranura se ignora. Quien no lo conoce lo salta (nadie lee más allá de los sonidos).
+After the 16 sounds, optional (0.10, release): `A5`, the project's slot (1..16; 0 = none) and 1 if it had unsaved changes in that slot. The autosave uses it to remember where you were; when a slot is opened it is ignored. Whoever does not know it skips it (nobody reads past the sounds).
 
-### 6.6 Cuánto pesa
+### 6.6 How much it weighs
 
-| Proyecto | Bytes |
+| Project | Bytes |
 |---|---|
-| vacío | 2 650 (v8: 2 668, con los 16 patrones con el mismo sonido) |
-| real típico (respaldos de Cris) | 3 100 |
-| 16 patrones × 8 pistas × 32 golpes | 3 655 |
-| peor caso (todos los pasos con todo) | ≈ 130 000: no cabe en ninguna ranura |
+| empty | 2 650 (v8: 2 668, with the 16 patterns with the same sound) |
+| typical real one (Cris's backups) | 3 100 |
+| 16 patterns × 8 tracks × 32 hits | 3 655 |
+| worst case (every step with everything) | ≈ 130 000: it fits in no slot |
 
-Un paso con 4 locks ocupa 9 bytes. En v8, cada patrón con un sonido distinto del anterior suma de 36 a 274 bytes; en el peor caso (16 sonidos que no se parecen en nada) un proyecto real pesa unos 7 500 bytes y cabe en la ranura. Lo que no cabe en la ranura responde `NO_CABE`, igual que SAVE en el aparato («NO CABE»).
+A step with 4 locks takes 9 bytes. In v8, each pattern with a sound different from the previous one adds 36 to 274 bytes; in the worst case (16 sounds that look nothing alike) a real project weighs about 7 500 bytes and fits in the slot. What does not fit in the slot replies `NO_CABE`, the same as SAVE on the device («DOESN'T FIT»).
 
 ---
 
-## 7. Formato del banco de sonidos
+## 7. Sound bank format
 
-| Bytes | Qué |
+| Bytes | What |
 |---|---|
-| 1 | `0x82` (versión 2) |
-| 1 | cuántos (0..96) |
-| 21 × n | cada sonido |
+| 1 | `0x82` (version 2) |
+| 1 | how many (0..96) |
+| 21 × n | each sound |
 
-Cada sonido (21 bytes):
+Each sound (21 bytes):
 
-| Bytes | Qué |
+| Bytes | What |
 |---|---|
-| 1 | pista |
-| 1 | modelo |
-| 11 | nombre, terminado en 0 |
-| 8 | perillas |
+| 1 | track |
+| 1 | model |
+| 11 | name, ended with 0 |
+| 8 | knobs |
 
-En 0.9 el modelo usa la numeración v7, y el banco sube a versión 3 (`0x83`). El aparato abre la 1, la 2 y la 3; al abrir una 1 o una 2, los sonidos de MUESTRA pasan a SAMPLE. La app escribe la 3. Los nombres terminan en 0 dentro de sus 11 bytes.
+In 0.9 the model uses the v7 numbering, and the bank goes up to version 3 (`0x83`). The device opens 1, 2 and 3; when opening a 1 or a 2, the MUESTRA sounds become SAMPLE. The app writes 3. The names end in 0 within their 11 bytes.
 
 ---
 
-## 8. Samples del usuario
+## 8. User samples
 
-### Formato del audio
+### Audio format
 
-Es el mismo de los samples de fábrica (`motores/src/fg_samples.h`):
+It is the same as the factory samples (`motores/src/fg_samples.h`):
 
-- ADPCM IMA mono, en bloques de 64 muestras;
-- cada bloque ocupa 36 bytes: 4 de cabecera (la muestra anterior en 16 bits con signo y el índice de paso en 1 byte, más 1 de relleno) y 32 de datos;
-- la cabecera de cada bloque deja empezar o tocar al revés desde cualquier bloque.
+- mono IMA ADPCM, in blocks of 64 samples;
+- each block takes 36 bytes: 4 of header (the previous sample as signed 16 bits and the step index in 1 byte, plus 1 of padding) and 32 of data;
+- each block's header lets playback start, or run backwards, from any block.
 
-La app convierte el audio antes de mandarlo: lo pasa a mono, lo lleva a 44.1 kHz (u otra tasa, si la anuncia) y lo codifica.
+The app converts the audio before sending it: it makes it mono, brings it to 44.1 kHz (or another rate, if it announces it) and encodes it.
 
-Cada bloque de 64 muestras ocupa 36 bytes, así que caben unas 1 800 muestras por KB. Con 140 KB de zona (136 KB para datos) caben unos **5.6 s** en total, a 44.1 kHz: por ejemplo, unos 40 golpes cortos de 0.14 s.
+Each block of 64 samples takes 36 bytes, so about 1 800 samples fit per KB. With 140 KB of area (136 KB for data) about **5.6 s** fit in total, at 44.1 kHz: for example, about 40 short hits of 0.14 s.
 
-El aparato revisa al abrir: `bytes` ≥ `⌈largo / 64⌉ × 36`, tasa entre 4 000 y 96 000 y, con lazo, `inicio < fin ≤ largo`. Si no, responde `FORMATO`. La raíz MIDI es la nota en la que el sample suena tal cual en los sintes (60 = C4).
+The device checks on opening: `bytes` ≥ `⌈length / 64⌉ × 36`, rate between 4 000 and 96 000 and, with a loop, `start < end ≤ length`. If not, it replies `FORMATO`. The MIDI root is the note at which the sample sounds as it is on the synths (60 = C4).
 
-### Escribir uno
+### Writing one
 
-`ABRIR` con objeto 4, modo escribir y estos datos:
+`ABRIR` with object 4, write mode and this data:
 
-- índice: el lugar en TUYOS, 0..31;
-- largo y CRC de los datos;
-- nombre (hasta 11 bytes; empacado, al final de la pregunta, después del extra);
-- extra: tasa (`u21`), largo en muestras (`u21`), raíz MIDI (`u7`), lazo (`u7`: 0 no, 1 sí), inicio y fin del lazo (`u21` cada uno).
+- index: the place in YOURS, 0..31;
+- length and CRC of the data;
+- name (up to 11 bytes; packed, at the end of the question, after the extra);
+- extra: rate (`u21`), length in samples (`u21`), MIDI root (`u7`), loop (`u7`: 0 no, 1 yes), loop start and end (`u21` each).
 
-El aparato:
+The device:
 
-- aparta espacio en sectores de 4 KB, todos seguidos (si no hay un hueco seguido del tamaño, responde `NO_CABE` con el hueco seguido más grande);
-- calla lo que esté sonando de TUYOS;
-- borra cada sector cuando le llega su primer trozo;
-- al `CERRAR`, vuelve a leer lo escrito, revisa el CRC y escribe la entrada en el índice.
+- sets space aside in 4 KB sectors, all contiguous (if there is no contiguous gap of that size, it replies `NO_CABE` with the biggest contiguous gap);
+- silences whatever is sounding from YOURS;
+- erases each sector when its first piece arrives;
+- on `CERRAR`, reads back what was written, checks the CRC and writes the entry in the index.
 
-Hasta ese momento el sample no existe para el motor SAMPLE.
+Until that moment the sample does not exist for the SAMPLE engine.
 
-Escribir en un lugar que ya tiene sample lo reemplaza: el viejo se borra al `CERRAR` bien.
+Writing to a place that already has a sample replaces it: the old one is erased when `CERRAR` goes well.
 
-### La zona
+### The area
 
-Va después de las ranuras (sección 10). Tiene:
+It goes after the slots (section 10). It has:
 
-- un sector de 4 KB de índice: un registro de entradas de 48 bytes (lugar, posición, bytes, CRC, largo, tasa, raíz, lazo y nombre). Cada entrada se escribe completa con su marca al final; una entrada nueva para el mismo lugar gana sobre la anterior, que después se anula. Un corte de corriente a medias deja el sample de antes o el nuevo, nunca uno roto. Cuando el registro se llena (85 entradas), el aparato lo reescribe con lo que sigue vivo;
-- 34 sectores de 4 KB (136 KB) para los datos.
+- a 4 KB index sector: a log of 48-byte entries (place, position, bytes, CRC, length, rate, root, loop and name). Each entry is written complete with its mark at the end; a new entry for the same place wins over the previous one, which is then voided. A power cut halfway leaves the sample from before or the new one, never a broken one. When the log fills up (85 entries), the device rewrites it with what is still alive;
+- 34 sectors of 4 KB (136 KB) for the data.
 
-Volver a la V15 borra la zona, igual que las ranuras. La app guarda una copia de todo lo que mandó, para devolverlo después de reinstalar.
+Going back to V15 erases the area, the same as the slots. The app keeps a copy of everything it sent, to give it back after reinstalling.
 
 ---
 
-## 9. El espejo (ya existe, 0.8.x)
+## 9. The mirror (already exists, 0.8.x)
 
-Lo usa `espejo/index.html` y sigue igual. La app lo recibe con `ESCUCHA` bit 0, o pidiendo CC 119 = 127 en el canal 16 cada segundo.
+It is used by `espejo/index.html` and stays the same. The app receives it with `ESCUCHA` bit 0, or by asking CC 119 = 127 on channel 16 every second.
 
-**Tipo 1, `GOLPE`:**
+**Type 1, `GOLPE`:**
 
 ```
-F0 7D 46 47 01 pista modelo fuerza p0..p7 F7
+F0 7D 46 47 01 track model velocity p0..p7 F7
 ```
 
-Llega cada golpe, en cuanto suena.
+Each hit arrives as soon as it sounds.
 
-**Tipo 2, `ESTADO`:**
+**Type 2, `ESTADO`:**
 
 ```
 F0 7D 46 47 02 … F7
 ```
 
-Llega una vez por cuadro, unos 30 por segundo, con estos campos en orden:
+It arrives once per frame, about 30 per second, with these fields in order:
 
-- vista;
+- view;
 - tempo (2 bytes);
-- pista;
-- patrón;
-- en cola (127 = nada);
-- patrones con pasos (3 bytes);
+- track;
+- pattern;
+- queued (127 = nothing);
+- patterns with steps (3 bytes);
 - mutes (2);
 - solos (2);
-- al compás (2);
-- hay al compás (1);
-- efectos de performance (3);
-- niveles de las 8 pistas;
-- mezcla 8 × 4;
-- desde 0.9: el paso que suena en cada pista (8 bytes; 127 = parada), porque cada pista puede tener otro largo y otra velocidad;
-- desde 0.9: tocando (1 byte: 0 o 1).
+- on the bar (2);
+- has on the bar (1);
+- performance effects (3);
+- levels of the 8 tracks;
+- mix 8 × 4;
+- since 0.9: the step that is sounding on each track (8 bytes; 127 = stopped), because each track can have another length and another speed;
+- since 0.9: playing (1 byte: 0 or 1).
 
-El mensaje entero mide 74 bytes de `F0` a `F7` (65 en 0.8). Quien lea solo los primeros campos no se rompe.
+The whole message measures 74 bytes from `F0` to `F7` (65 in 0.8). Whoever reads only the first fields does not break.
 
-Los dos tipos no llevan `id` ni `estado`, porque son avisos del espejo, anteriores a este protocolo.
+The two types carry no `id` or `estado`, because they are mirror notices, from before this protocol.
 
 ---
 
-## 10. Mapa de la flash
+## 10. Flash map
 
-**0.8.x:** 18 ranuras de 16 KB desde `0x97000` (0..15 proyectos, 16 autoguardado, 17 banco), con cabecera «FGS1». Llegan hasta `0xDF000`. En `0xE0000` empieza la zona de actualización.
+**0.8.x:** 18 slots of 16 KB from `0x97000` (0..15 projects, 16 autosave, 17 bank), with the header «FGS1». They reach `0xDF000`. At `0xE0000` the update area begins.
 
-**0.9 (decidido por Cris el 29-oct: ranuras de 8 KB):**
+**0.9 (decided by Cris on 29 Oct: 8 KB slots):**
 
-| Desde | Zona | Tamaño |
+| From | Area | Size |
 |---|---|---|
-| `0x97000` | 16 ranuras de proyecto | 8 KB cada una (128 KB): caben 8 180 bytes de proyecto |
-| `0xB7000` | autoguardado | 16 KB |
-| `0xBB000` | banco de sonidos | 4 KB (96 × 21 + 2 = 2 018 bytes) |
-| `0xBC000` | samples del usuario: índice | 4 KB |
-| `0xBD000` | samples del usuario: datos | 136 KB |
-| `0xDF000` | ajustes del aparato (idioma) | 4 KB |
+| `0x97000` | 16 project slots | 8 KB each (128 KB): 8 180 bytes of project fit |
+| `0xB7000` | autosave | 16 KB |
+| `0xBB000` | sound bank | 4 KB (96 × 21 + 2 = 2 018 bytes) |
+| `0xBC000` | user samples: index | 4 KB |
+| `0xBD000` | user samples: data | 136 KB |
+| `0xDF000` | device settings (language) | 4 KB |
 
-Las cabeceras de 0.9 dicen «FGS0». La app no depende del mapa: lee los tamaños en `INFO` y en `LISTA`.
+The 0.9 headers say «FGS0». The app does not depend on the map: it reads the sizes from `INFO` and `LISTA`.
 
-**Al pasar de 0.8 a 0.9** el aparato acomoda las ranuras viejas en el primer arranque: copia cada ranura, el autoguardado y el banco a su lugar nuevo y al final escribe el índice de samples, que marca que ya está hecho. Un corte de corriente a medias no pierde nada: el siguiente arranque sigue donde iba (probado con un corte en cada una de las 285 escrituras). Un proyecto de 0.8 que pase de 8 KB no cabe en su ranura nueva: se pierde, y la pantalla lo dice al arrancar («NO CUPO EN 8 KB»). Los proyectos reales pesan unos 3 KB; antes de instalar conviene respaldar las ranuras.
+**When going from 0.8 to 0.9** the device rearranges the old slots on the first boot: it copies each slot, the autosave and the bank to their new place and at the end writes the samples index, which marks that it is done. A power cut halfway loses nothing: the next boot continues where it was (tested with a cut at each of the 285 writes). A 0.8 project that goes over 8 KB does not fit in its new slot: it is lost, and the screen says so at boot («DIDN'T FIT IN 8 KB»). Real projects weigh about 3 KB; before installing it is advisable to back up the slots.
 
-Con ranuras de 8 KB caben unos 5 500 bytes de pasos por encima del proyecto vacío: los proyectos reales (3.1 KB), todos los golpes en los 16 patrones (3.7 KB) o unos 600 pasos con 4 locks. Un proyecto más cargado se queda en el autoguardado (16 KB) y SAVE en una ranura dice NO CABE. Cuando lleguen los 64 pasos, hay que volver a medir esto.
+With 8 KB slots about 5 500 bytes of steps fit above the empty project: the real projects (3.1 KB), all the hits in the 16 patterns (3.7 KB) or about 600 steps with 4 locks. A heavier project stays in the autosave (16 KB) and SAVE to a slot says DOESN'T FIT. When the 64 steps arrive, this has to be measured again.
 
 ---
 
-## Historial
+## History
 
-- 1 (29-oct-2026): primera versión, antes de programar el firmware 0.9.
-- 1, revisión 2 (29-oct-2026), al programarlo:
-  - SAMPLE: AFINA es la perilla 0 y SAMPLE la 1 (antes al revés). La 8.ª perilla de `p` es NIVEL, no AZAR. Lugares fijos de cada banco en la perilla SAMPLE.
-  - `META`: la respuesta es un solo bloque empacado; mínimo y máximo de las perillas en `int16`; los samples traen su lugar; los destinos de LFO piden la pista.
-  - `id` de 1 a 127, y una pregunta repetida es la que repite comando e `id` de la anterior.
-  - En una respuesta, lo empacado va siempre al final: `PISTA` (leer) trae primero el euclidiano; `LISTA` de samples trae el largo de cada nombre antes del nombre; en `ABRIR` de un sample el nombre va después del extra.
-  - Borrar un sample: la pista toca el más cercano hacia abajo mientras el lugar esté vacío.
-  - Traslados: comparten memoria con el guardado del aparato (el autoguardado espera; guardar o abrir en el aparato cancela el traslado).
-  - TUYOS: sectores seguidos, `NO_CABE` con el hueco seguido más grande, revisión del formato al abrir, índice como registro.
-  - Mapa de la flash decidido (sección 10) y la mudanza desde 0.8.
-- 1, revisión 8 (2-nov-2026), firmware 0.10 con los motores nuevos: formato 9 (16 motores por pista; tabla en 6.2), `META` tipo 1 por lugar con los que salieron vacíos, `PERILLA` de ALGO acepta el lugar y cambia uno que salió por su reemplazo. El banco TEXTURAS quedó vacío.
-- 1, revisión 7 (1-nov-2026), firmware 0.10, a pedido de Cris: el sonido es de cada patrón (formato 8, sección 6.5); `PERILLA` cambia el del patrón que suena y cambiar de patrón avisa con `CAMBIO` bit 0. ARP: MODO 0 = NO (prende y apaga el arpegiador) y subpágina 1 con LARGO, REPETIR, PROBABILIDAD y ACENTO (`arp2`, al final de la canción).
-- 1, revisión 6 (30-oct-2026), a pedido de Cris: SOSTENER sostiene notas también sin arpegiador (el HOLD). No hay comando nuevo: es `PERILLA` página 7 perilla 3, y avisa con `CAMBIO` bit 0.
-- 1, revisión 5 (30-oct-2026): el aviso `CAMBIO` trae el byte de estado (0) después del `id` 0, igual que una respuesta. El firmware siempre lo mandó así; el documento no lo decía.
-- 1, revisión 4 (30-oct-2026), a pedido de Cris: en SAMPLE, la perilla PRESET también recorre los samples. Cada uno es el sonido de ahora con ese sample en la perilla SAMPLE. `META` 4 los lista después de los de fábrica; `PERILLA` perilla 5 los elige por su número en esa lista.
-- 1, revisión 3 (29-oct-2026), a pedido de la companion:
-  - `ESTADO` del espejo suma al final el paso de cada pista y el byte «tocando».
-  - Textos dentro de una lista: se quedan como en la revisión 2. `META` responde un solo bloque empacado con los textos terminados en 0 adentro (se desempaca entero y luego se parte por los 0). En `LISTA` de samples cada nombre trae su largo (`u7`) antes y va empacado solo, sin 0. La companion había implementado nombres empacados por separado con su 0 al final; la regla de aquí es la que vale.
+- 1 (29 Oct 2026): first version, before programming the 0.9 firmware.
+- 1, revision 2 (29 Oct 2026), while programming it:
+  - SAMPLE: TUNE is knob 0 and SAMPLE is 1 (before, the other way round). The 8th knob of `p` is LEVEL, not RANDOM. Fixed places of each bank on the SAMPLE knob.
+  - `META`: the reply is a single packed block; minimum and maximum of the knobs in `int16`; the samples carry their place; the LFO targets ask for the track.
+  - `id` from 1 to 127, and a repeated question is one that repeats the command and `id` of the previous one.
+  - In a reply, what is packed always goes at the end: `PISTA` (read) carries the Euclidean first; `LISTA` of samples carries the length of each name before the name; in `ABRIR` of a sample the name goes after the extra.
+  - Deleting a sample: the track plays the nearest one downwards while the place is empty.
+  - Transfers: they share memory with the device's saving (the autosave waits; saving or opening on the device cancels the transfer).
+  - YOURS: contiguous sectors, `NO_CABE` with the biggest contiguous gap, format check on opening, index as a log.
+  - Flash map decided (section 10) and the move from 0.8.
+- 1, revision 8 (2 Nov 2026), firmware 0.10 with the new engines: format 9 (16 engines per track; table in 6.2), `META` type 1 by place with the removed ones empty, `PERILLA` of ALGO accepts the place and swaps one that was removed for its replacement. The TEXTURES bank was left empty.
+- 1, revision 7 (1 Nov 2026), firmware 0.10, at Cris's request: the sound belongs to each pattern (format 8, section 6.5); `PERILLA` changes that of the pattern that is playing and changing pattern announces it with `CAMBIO` bit 0. ARP: MODE 0 = OFF (turns the arpeggiator on and off) and subpage 1 with LENGTH, REPEAT, PROBABILITY and ACCENT (`arp2`, at the end of the song).
+- 1, revision 6 (30 Oct 2026), at Cris's request: HOLD sustains notes also without the arpeggiator (the HOLD). There is no new command: it is `PERILLA` page 7 knob 3, and it announces with `CAMBIO` bit 0.
+- 1, revision 5 (30 Oct 2026): the `CAMBIO` notice carries the status byte (0) after the `id` 0, the same as a reply. The firmware always sent it that way; the document did not say so.
+- 1, revision 4 (30 Oct 2026), at Cris's request: on SAMPLE, the PRESET knob also walks through the samples. Each one is the current sound with that sample on the SAMPLE knob. `META` 4 lists them after the factory ones; `PERILLA` knob 5 chooses them by their number in that list.
+- 1, revision 3 (29 Oct 2026), at the companion's request:
+  - The mirror's `ESTADO` adds at the end the step of each track and the byte «playing».
+  - Texts inside a list: they stay as in revision 2. `META` replies a single packed block with the texts ended with 0 inside (it is unpacked whole and then split at the 0s). In `LISTA` of samples each name carries its length (`u7`) before it and goes packed on its own, without 0. The companion had implemented separately packed names with their 0 at the end; the rule here is the one that holds.
