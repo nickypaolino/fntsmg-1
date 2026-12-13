@@ -130,5 +130,8 @@ To check for memory errors, compile the simulator sources (the list is in `firmw
   - **Files:** `caja/fntsmg1.wasm`, `caja/motores.wasm`, `motores/lab/motores.wasm`, `motores/test/{seq,vis}.wasm` and `espejo/espejo.wasm`.
   - **Rebuild:** `sh motores/build.sh && sh caja/build.sh && sh espejo/build.sh`. They need Docker with `emscripten/emsdk:4.0.10`.
   - **Starting Docker in a cloud container:** run `dockerd &` first.
-  - **Pre-existing failure:** `motores/build.sh` ends with `node test/seq_compare.mjs`, which fails (`w.runLfo` undefined) even with the author's committed wasm. Run the other two scripts on their own.
+  - **Sequencer test:** `motores/build.sh` ends with `node motores/test/seq_compare.mjs`.
+    - It's a regression test against `motores/test/seq_golden.json.gz`: the event log of the author's original `fg_seq.c` and `fg_seq.h`, built from source.
+    - The old JavaScript reference sequencer no longer exists.
+    - After a deliberate sequencer change, re-record the log with `--update`.
 - **Flashing:** see the project page and `firmware/tools/fm1.py`. For development, `FELUCCA_CDC_DEFAULT=1 ./build.sh mt` turns on the USB serial console.

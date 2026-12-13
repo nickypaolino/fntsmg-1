@@ -1,16 +1,21 @@
-// Prueba de igualdad: corre caja/worklet.js (con los motores simulados) y fg_seq compilado a WASM con los mismos
-// patrones y los mismos comandos, y compara la lista de eventos muestra por muestra. El azar usa la misma semilla
-// en los dos lados (xorshift32 de fg_rand), así que también tiene que coincidir. El LFO se compara aparte con
-// tolerancia: el JS usa float y Math.sin; el C, fase de 32 bits y tabla.
-//   node test/seq_compare.mjs            (después de ./build.sh)
+// Prueba de regresión del secuenciador: corre fg_seq compilado a WASM (test/seq.wasm) con patrones y comandos fijos
+// (los mismos de siempre: azar con semilla, cadenas, mutes, swing, LFO, perf...) y compara la lista de eventos, muestra
+// por muestra, con la grabada en test/seq_golden.json.gz.
+//   node test/seq_compare.mjs              (después de ./build.sh)
+//   node test/seq_compare.mjs --update     (graba la referencia: solo cuando un cambio del secuenciador es a propósito)
+//   node test/seq_compare.mjs --wasm X     (corre otro seq.wasm, p. ej. para grabar la referencia con otro build)
+// Antes comparaba contra el secuenciador en JS de caja/worklet.js; ese JS ya no existe (la caja corre el firmware en
+// C), así que la referencia es la salida grabada del C. La actual salió del fg_seq.c/.h del autor (upstream 742f133).
 import fs from 'node:fs';
-import vm from 'node:vm';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WORKLET = path.join(HERE, '../../caja/worklet.js');
-const WASM = path.join(HERE, 'seq.wasm');
+const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
+const WASM = arg('--wasm') || path.join(HERE, 'seq.wasm');
+const GOLDEN = path.join(HERE, 'seq_golden.json.gz');
+const UPDATE = process.argv.includes('--update');
 const SR = 44118, SEED = 0x2545F491;
 
 const xorshift = s => () => { let x = s; x = (x ^ (x << 13)) >>> 0; x = (x ^ (x >>> 17)) >>> 0; x = (x ^ (x << 5)) >>> 0; s = x; return x; };
@@ -79,46 +84,6 @@ function scenario(model) {
   at(2600, { type: 'chain', list: [0, 1] });
   at(3000, { type: 'bpm', bpm: 200 });
   return c;
-}
-
-// ---------- lado JS: el worklet real con motores simulados ----------
-function runJS(pats, cmds, blocks, ahead) {
-  // el S&H del LFO saca de otro generador (como en fg_seq): el worklet llama Math.random() en cada vuelta del LFO,
-  // aunque la forma no sea AZAR, y eso movería el azar de los pasos según en qué bloque cae la vuelta
-  const rnd = xorshift(SEED), rndLfo = xorshift(1);
-  let Cls = null, cursor = 0, inLfo = false;
-  const rec = [], lfo = [];
-  const mem = new ArrayBuffer(1 << 16), LK = 4096;
-  const post = m => {
-    if (m.type === 'step') rec.push(`${cursor} STEP t${m.t} s${m.s}`);
-    else if (m.type === 'pat') rec.push(`${cursor} PAT ${m.cur} ${m.queued < 0 ? 255 : m.queued} ${m.chainPos}`);
-    else if (m.type === 'muted') rec.push(`${cursor} MUTE ${mask(m.mute)} ${mask(m.solo)}`);
-  };
-  const ctx = vm.createContext({ AudioWorkletProcessor: class { constructor() { this.port = { postMessage: post }; } }, registerProcessor: (n, c) => { Cls = c; }, sampleRate: SR, __rnd: () => (inLfo ? rndLfo() : rnd()) / 4294967296 });
-  vm.runInContext(fs.readFileSync(WORKLET, 'utf8') + '\nMath.random = __rnd;', ctx);
-  const w = new Cls();
-  w.ex = {
-    memory: { buffer: mem },
-    lab_locks: t => LK + t * 8, lab_ahead: t => (t === 1 ? ahead : 0), lab_levels: () => 2048, lab_row: () => -1,
-    lab_trig(t, vel, m, gate) { const b = new Uint8Array(mem, LK + t * 8, 8); rec.push(`${cursor} TRIG t${t} v${vel} g${gate} ${locks(m, b)}`); },
-    lab_pre(t, len) { rec.push(`${cursor} PRE t${t} ${len}`); },
-    lab_param(t, m, i, v) { if (inLfo) lfo.push([cursor, t, m, i, v]); else rec.push(`${cursor} PARAM t${t} m${m} i${i} v${v}`); },
-    lab_mix(t, i, v) { rec.push(`${cursor} MIX t${t} i${i} v${v}`); },
-    lab_render(k) { cursor += k; return 0; },
-    lab_mute() {}, lab_tempo() {}, lab_perf() {}, lab_model() {},
-  };
-  const runLfo = w.runLfo.bind(w);
-  w.runLfo = n => { inLfo = true; runLfo(n); inLfo = false; };
-  w.pats = structuredClone(pats);
-  const L = new Float32Array(256), Rr = new Float32Array(256);
-  let ci = 0;
-  for (let b = 0; b < blocks.length; b++) {
-    cursor = w.clock;
-    while (ci < cmds.length && cmds[ci][0] === b) w.msg(structuredClone(cmds[ci++][1]));
-    cursor = w.clock;
-    w.process([], [[L.subarray(0, blocks[b]), Rr.subarray(0, blocks[b])]]);
-  }
-  return { rec, lfo };
 }
 
 // ---------- lado C ----------
@@ -192,32 +157,31 @@ function lfoTrack(lfo, blocks) {
   return out.map(s => JSON.parse(s));
 }
 
-async function run(name, blocks, ahead) {
+async function run(name, blocks, ahead, golden) {
   const pats = makePats(0xC0FFEE);
   const model = [0, 0, 0, 0, 0, 0, 0, 0];
-  const cmds = scenario(model);
-  const js = runJS(pats, cmds, blocks, ahead), c = await runC(pats, cmds, blocks, ahead);
+  const c = await runC(pats, scenario(model), blocks, ahead);
+  if (UPDATE) { golden[name] = c; console.log(`grabado ${name}: ${c.rec.length} eventos, ${c.lfo.length} cambios de LFO`); return true; }
+  const ref = golden[name];
+  if (!ref) { console.log(`MAL ${name}: no está en ${path.basename(GOLDEN)} (corre con --update)`); return false; }
   let bad = 0;
-  const n = Math.max(js.rec.length, c.rec.length);
-  for (let i = 0; i < n && bad < 12; i++) if (js.rec[i] !== c.rec[i]) { if (!bad) console.log(`  primera diferencia en el evento ${i}:`); console.log(`    js: ${js.rec[i]}\n    c:  ${c.rec[i]}`); bad++; }
-  const kinds = {}; for (const r of js.rec) { const k = r.split(' ')[1]; kinds[k] = (kinds[k] || 0) + 1; }
-  const a = lfoTrack(js.lfo, blocks), b = lfoTrack(c.lfo, blocks);
-  // en sierra y cuadrada, si la vuelta cae un bloque antes o después, ese bloque salta todo el rango: se cuentan aparte
-  let lfoMax = 0, lfoBad = 0, jumps = 0, n2 = 0;
-  for (let i = 0; i < a.length; i++) for (const t in a[i]) {
-    const x = a[i][t], y = b[i][t]; n2++;
-    if (!y || x[0] !== y[0] || x[1] !== y[1]) { lfoBad++; continue; }
-    const d = Math.abs(x[2] - y[2]);
-    if (d > 2) jumps++; else lfoMax = Math.max(lfoMax, d);
-  }
-  const ok = !bad && js.rec.length === c.rec.length && !lfoBad && jumps <= n2 * .002;
-  console.log(`${ok ? 'OK ' : 'MAL'} ${name}: ${js.rec.length} eventos js / ${c.rec.length} c (${Object.entries(kinds).map(([k, v]) => k + ' ' + v).join(', ')})`);
-  console.log(`    LFO: ${js.lfo.length} cambios js / ${c.lfo.length} c; diferencia máx ${lfoMax}, ${jumps} de ${n2} bloques con la vuelta corrida un bloque${lfoBad ? ', ' + lfoBad + ' sin par' : ''}`);
+  const n = Math.max(ref.rec.length, c.rec.length);
+  for (let i = 0; i < n && bad < 12; i++) if (ref.rec[i] !== c.rec[i]) { if (!bad) console.log(`  primera diferencia en el evento ${i}:`); console.log(`    ref: ${ref.rec[i]}\n    c:   ${c.rec[i]}`); bad++; }
+  const kinds = {}; for (const r of c.rec) { const k = r.split(' ')[1]; kinds[k] = (kinds[k] || 0) + 1; }
+  // el LFO: el mismo C, así que tiene que ser idéntico (valor vigente por pista al final de cada bloque)
+  const a = lfoTrack(ref.lfo, blocks), b = lfoTrack(c.lfo, blocks);
+  let lfoBad = 0;
+  for (let i = 0; i < a.length; i++) if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) lfoBad++;
+  const ok = !bad && ref.rec.length === c.rec.length && !lfoBad && ref.lfo.length === c.lfo.length;
+  console.log(`${ok ? 'OK ' : 'MAL'} ${name}: ${c.rec.length} eventos (ref ${ref.rec.length}; ${Object.entries(kinds).map(([k, v]) => k + ' ' + v).join(', ')})`);
+  console.log(`    LFO: ${c.lfo.length} cambios (ref ${ref.lfo.length})${lfoBad ? ', ' + lfoBad + ' bloques distintos' : ', idéntico'}`);
   return ok;
 }
 
 const fixed = new Array(20000).fill(128);
 const R = xorshift(77), varied = Array.from({ length: 20000 }, () => 16 + (R() % 241));
-const r1 = await run('bloques de 128, sin anticipación', fixed, 0);
-const r2 = await run('bloques de 16–256, caja con anticipación 1', varied, 1);
+const golden = UPDATE ? {} : JSON.parse(zlib.gunzipSync(fs.readFileSync(GOLDEN)));
+const r1 = await run('bloques de 128, sin anticipación', fixed, 0, golden);
+const r2 = await run('bloques de 16–256, caja con anticipación 1', varied, 1, golden);
+if (UPDATE) fs.writeFileSync(GOLDEN, zlib.gzipSync(JSON.stringify(golden), { level: 9 }));
 process.exit(r1 && r2 ? 0 : 1);
