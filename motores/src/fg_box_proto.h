@@ -1,6 +1,6 @@
-/* La app companion (PROTOCOLO.md en la raíz): SysEx F0 7D 46 47 cmd id datos F7. Se incluye una sola vez, al final
- * de fg_box.c, porque usa sus funciones de adentro: lo que la app escribe pasa por el mismo camino que las perillas,
- * las teclas y los botones (se acota, se deshace y se autoguarda igual). */
+/* The companion app (PROTOCOLO.md at the root): SysEx F0 7D 46 47 cmd id data F7. Included only once, at the end
+ * of fg_box.c, because it uses its internal functions: what the app writes goes through the same path as the knobs,
+ * keys and buttons (it's bounded, undone and autosaved the same way). */
 #include "fg_usr.h"
 
 enum { PX_BIEN, PX_NO_ENTIENDO, PX_FUERA, PX_OCUPADO, PX_TOCANDO, PX_NO_CABE, PX_CRC, PX_SIN_TRASLADO, PX_FALLO_FLASH,
@@ -12,12 +12,12 @@ enum { PO_PROYECTO, PO_BANCO, PO_RANURA, PO_AUTO, PO_SAMPLE };
 #define PX_TROZO 512u
 
 static struct {
-    uint8_t out[720]; unsigned on;                /* la última respuesta (una pregunta repetida la vuelve a mandar) */
+    uint8_t out[720]; unsigned on;                /* the last reply (a repeated question sends it again) */
     uint8_t last_cmd, last_id, has_last;
-    const uint8_t *in; unsigned ip, in_n, bad;    /* la pregunta que se está leyendo */
+    const uint8_t *in; unsigned ip, in_n, bad;    /* the question being read */
     uint8_t listen; uint32_t listen_ms;
     uint16_t count;
-    uint8_t open, obj, idx, wr; uint32_t len, crc, got, ms;   /* el traslado abierto */
+    uint8_t open, obj, idx, wr; uint32_t len, crc, got, ms;   /* the open transfer */
     uint32_t h_song, h_tr[FBX_NP][8], h_tp, h_bank, h_lang, h_usr, h_slots, gen, seen_gen;
     uint32_t last_ms; uint8_t rr, base_ok;
 } PX FG_POOL;                                            /* (fg_box_init lo limpia: px_init) */
@@ -29,7 +29,7 @@ static void w14(unsigned v) { w7(v); w7(v >> 7); }
 static void ws14(int v) { w14((unsigned)(clampi(v, -8192, 8191) + 8192)); }
 static void w21(uint32_t v) { w7(v); w7(v >> 7); w7(v >> 14); }
 static void w32(uint32_t v) { w7(v); w7(v >> 7); w7(v >> 14); w7(v >> 21); w7(v >> 28); }
-static void wpack(const uint8_t *d, unsigned n)   /* 7 en 8, como ed_unpack7 de Felucca */
+static void wpack(const uint8_t *d, unsigned n)   /* 7 in 8, like Felucca's ed_unpack7 */
 {
     for (unsigned i = 0; i < n; i += 7u) {
         unsigned k = n - i < 7u ? n - i : 7u, hi = 0;
@@ -43,7 +43,7 @@ static unsigned r14(void) { unsigned a = r7(); return a | r7() << 7; }
 static int rs14(void) { return (int)r14() - 8192; }
 static uint32_t r21(void) { uint32_t a = r7(), c = r7(); return a | c << 7 | (uint32_t)r7() << 14; }
 static uint32_t r32(void) { uint32_t v = 0; for (unsigned i = 0; i < 5u; i++) v |= (uint32_t)r7() << (7u * i); return v; }
-static unsigned rpack(uint8_t *d, unsigned cap)   /* lo que queda de la pregunta; cap de más: mal formado */
+static unsigned rpack(uint8_t *d, unsigned cap)   /* what's left of the question; cap exceeded: malformed */
 {
     unsigned n = 0;
     while (PX.ip < PX.in_n) {
@@ -65,7 +65,7 @@ static void head(unsigned cmd, unsigned id, unsigned st)
     PX.out[PX.on++] = 0xF0; w7(0x7D); w7(0x46); w7(0x47); w7(cmd); w7(id); w7(st);
 }
 static void send(fg_box_t *b) { if (PX.on < sizeof PX.out) PX.out[PX.on++] = 0xF7; if (b->sysex_out) b->sysex_out(PX.out, PX.on); }
-/* un texto: sin la marca "no traducir" y en el idioma del aparato, con su 0 */
+/* a text: without the "don't translate" mark and in the device's language, with its 0 */
 static unsigned put_text(uint8_t *o, unsigned cap, const char *s)
 {
     char t[48];
@@ -76,7 +76,7 @@ static unsigned put_text(uint8_t *o, unsigned cap, const char *s)
     return n;
 }
 
-/* ----------------------------------------- cambios (el aviso CAMBIO) --- */
+/* ----------------------------------------- changes (the CHANGE notice) --- */
 static uint32_t hsh(uint32_t h, const void *p, unsigned n) { const uint8_t *q = p; while (n--) { h ^= *q++; h *= 16777619u; } return h; }
 static uint32_t h_track(const fg_track_t *t) { return hsh(2166136261u, t, sizeof *t); }
 static uint32_t h_transport(const fg_box_t *b)
@@ -92,7 +92,7 @@ static void px_baseline(fg_box_t *b)
     PX.h_tp = h_transport(b); PX.h_bank = h_bank(); PX.h_lang = fg_lang; PX.h_usr = fg_usr_gen(); PX.h_slots = b->slots;
     PX.seen_gen = PX.gen; PX.base_ok = 1;
 }
-/* lo que cambió la app: sube el contador y no se avisa de vuelta */
+/* what the app changed: raises the counter and isn't announced back */
 static unsigned px_own(fg_box_t *b) { PX.count = (uint16_t)((PX.count + 1u) & 16383u); px_baseline(b); return PX.count; }
 static void px_tick(fg_box_t *b)
 {
@@ -105,7 +105,7 @@ static void px_tick(fg_box_t *b)
     unsigned what = 0, pat = 127, trk = 0;
     uint32_t h = hsh(2166136261u, &b->s, sizeof b->s);
     if (h != PX.h_song) { PX.h_song = h; what |= 1u; }
-    for (unsigned k = 0; k < 2u; k++) {                  /* el patrón que suena y otro más, por turnos */
+    for (unsigned k = 0; k < 2u; k++) {                  /* the pattern that's playing and one more, in turns */
         unsigned p = k ? (PX.rr = (uint8_t)((PX.rr + 1u) % FBX_NP)) : b->s.cur;
         for (unsigned t = 0; t < 8u; t++) {
             uint32_t x = h_track(&b->Q.pat[p].tr[t]);
@@ -123,17 +123,17 @@ static void px_tick(fg_box_t *b)
     if (fg_lang != PX.h_lang) { PX.h_lang = fg_lang; what |= 128u; }
     if (!what) return;
     PX.count = (uint16_t)((PX.count + 1u) & 16383u);
-    uint8_t keep[720]; unsigned kn = PX.on;             /* (el aviso no pisa la respuesta guardada) */
+    uint8_t keep[720]; unsigned kn = PX.on;             /* (the notice doesn't overwrite the saved reply) */
     fg_copy(keep, PX.out, kn);
     head(PX_CAMBIO, 0, PX_BIEN); w14(PX.count); w14(what); w7(pat); w7(trk);
     send(b);
     fg_copy(PX.out, keep, kn); PX.on = kn;
 }
 
-/* ------------------------------------------ una perilla desde la app --- */
+/* ------------------------------------------ a knob from the app --- */
 static const uint8_t PX_PAGE[7] = {PG_EDIT, PG_ENV, PG_FX, PG_SCL, PG_LFO, PG_GLO, PG_CHAIN};
 typedef struct { uint8_t sel, page, pn, nhw, seqmode, crow; uint16_t down, bdown, wdown; } px_view_t;
-/* la vista de esa pista y página, sin nada sostenido (lo que se haría con la perilla); 0 = no existe */
+/* the view of that track and page, with nothing held (what would be done with the knob); 0 = doesn't exist */
 static int px_view(fg_box_t *b, px_view_t *sv, unsigned t, unsigned pg, unsigned sub)
 {
     sv->sel = b->sel; sv->page = b->page; sv->pn = b->pn; sv->nhw = b->nhw; sv->seqmode = b->seqmode; sv->crow = b->crow_cur;
@@ -150,13 +150,13 @@ static void px_unview(fg_box_t *b, const px_view_t *sv)
     b->sel = sv->sel; b->page = sv->page; b->pn = sv->pn; b->nhw = sv->nhw; b->seqmode = sv->seqmode; b->crow_cur = sv->crow;
     b->down = sv->down; b->bdown = sv->bdown; b->wdown = sv->wdown;
 }
-static void px_preset(fg_box_t *b, unsigned t, unsigned i)   /* como girar PRESET hasta ahí */
+static void px_preset(fg_box_t *b, unsigned t, unsigned i)   /* like turning PRESET to there */
 {
     unsigned m = b->s.model[t], n = preset_count(b, t), cur = b->preset_idx[t][m];
     uint8_t pv[8];
     if (cur >= n) cur = n - 1u;
     preset_at(b, t, cur, pv);
-    if (!same(P(b, t), pv, 8)) {                         /* tu versión queda primera en la lista */
+    if (!same(P(b, t), pv, 8)) {                         /* your version goes first in the list */
         fg_copy(b->s.edited[t][m], P(b, t), 8); b->s.has_edited[t] |= (uint16_t)(1u << m);
         n = preset_count(b, t);
     }
@@ -183,7 +183,7 @@ static void px_meta(fg_box_t *b, unsigned id)
     case 0: for (unsigned t = 0; t < 8u; t++) n += put_text(o + n, sizeof o - n, TN[t]); break;
     case 1:
         if (a >= 8u) { head(PX_META, id, PX_FUERA); return; }
-        o[n++] = NSTORE[a];                              /* (rev. 8: por lugar; los que salieron van vacíos: no se eligen) */
+        o[n++] = NSTORE[a];                              /* (rev. 8: by place; the ones that were removed are empty: they can't be chosen) */
         for (unsigned m = 0; m < NSTORE[a]; m++) n += put_text(o + n, sizeof o - n, gone(a, m) != 255u ? "" : fbx_model_name(a, m));
         break;
     case 2: case 3: {
@@ -203,7 +203,7 @@ static void px_meta(fg_box_t *b, unsigned id)
     case 4: {
         if (a >= 8u || bb >= NSTORE[a]) { head(PX_META, id, PX_FUERA); return; }
         uint8_t m0 = b->s.model[a], pv[8];
-        b->s.model[a] = (uint8_t)bb;                     /* (solo para leer la lista: no se manda al audio) */
+        b->s.model[a] = (uint8_t)bb;                     /* (only to read the list: it isn't sent to the audio) */
         unsigned cnt = preset_count(b, a), ed = b->s.has_edited[a] >> bb & 1u;
         o[n++] = (uint8_t)cnt;
         for (unsigned i = 0; i < cnt && n + 16u < sizeof o; i++) {
@@ -261,7 +261,7 @@ static void px_abrir(fg_box_t *b, unsigned id)
             if (PX.bad) { head(PX_ABRIR, id, PX_NO_ENTIENDO); return; }
             for (unsigned i = 0; i < 11u; i++) e.name[i] = i < nn && nm[i] ? (char)nm[i] : 0;
             uint32_t room = 0;
-            post(b, M_SAMPOFF, 0, 0, 0, 0); pause_audio(b); resume_audio(b);   /* (lo que suene de TUYOS se calla antes de borrar) */
+            post(b, M_SAMPOFF, 0, 0, 0, 0); pause_audio(b); resume_audio(b);   /* (whatever of YOURS is sounding is silenced before deleting) */
             int r = fg_usr_begin(&e, &room);
             if (r == FGU_NO_CABE) { head(PX_ABRIR, id, PX_NO_CABE); w21(room); return; }
             if (r) { head(PX_ABRIR, id, r == FGU_FORMATO ? PX_FORMATO : r == FGU_FUERA ? PX_FUERA : PX_FALLO_FLASH); return; }
@@ -350,7 +350,7 @@ static void px_borrar(fg_box_t *b, unsigned id)
     if (PX.open) { head(PX_BORRAR, id, PX_OCUPADO); return; }
     if (obj == PO_RANURA) {
         if (ix >= FBX_SLOTS) st = PX_FUERA;
-        else if (b->store_write(ix, pack_buf, 0)) st = PX_FALLO_FLASH;   /* (largo 0: la ranura queda vacía) */
+        else if (b->store_write(ix, pack_buf, 0)) st = PX_FALLO_FLASH;   /* (length 0: the slot is left empty) */
         else b->slots &= (uint16_t)~(1u << ix);
     } else if (obj == PO_BANCO) {
         if (ix >= UBN) st = PX_FUERA;
@@ -382,7 +382,7 @@ static void px_lista(fg_box_t *b, unsigned id)
             uint8_t nm[12]; unsigned nn = 0;
             while (nn < 11u && e->name[nn]) { nm[nn] = (uint8_t)e->name[nn]; nn++; }
             w7(k); w21(e->len); w21(e->bytes); w32(e->crc); w21(e->rate); w7(e->root); w7(e->loop); w21(e->loop_s); w21(e->loop_e);
-            w7(nn); wpack(nm, nn);                        /* (el largo antes: la app sabe dónde termina) */
+            w7(nn); wpack(nm, nn);                        /* (the previous length: the app knows where it ends) */
         }
         return;
     }
@@ -398,13 +398,13 @@ static void px_lista(fg_box_t *b, unsigned id)
     head(PX_LISTA, id, PX_NO_ENTIENDO);
 }
 
-/* ------------------------------------------------- perillas y pasos --- */
+/* ------------------------------------------------- knobs and steps --- */
 static void px_perilla(fg_box_t *b, unsigned id, int many)
 {
     unsigned t = r7(), pg = r7(), sub = r7(), k = many ? 0u : r7();
     int v = many ? 0 : rs14();
     if (PX.bad) { head(PX_PERILLA + (unsigned)many, id, PX_NO_ENTIENDO); return; }
-    if (!many && pg == 0u && k >= 4u && t < 8u) {        /* ALGO y PRESET */
+    if (!many && pg == 0u && k >= 4u && t < 8u) {        /* ENGINE and PRESET */
         if (k == 4u) {
             v = (int)model_ok(t, (unsigned)clampi(v, 0, NSTORE[t] - 1));
             if (b->s.model[t] != v) { b->s.model[t] = (uint8_t)v; post(b, M_MODEL, t, (unsigned)v, 0, 0); clear_acc(b); mark(b); }
@@ -427,7 +427,7 @@ static void px_perilla(fg_box_t *b, unsigned id, int many)
     if (!target(b, k, &g)) { px_unview(b, &sv); head(PX_PERILLA, id, PX_FUERA); return; }
     v = clampi(v, g.min, g.max);
     if ((g.kind == TK_PARAM || g.kind == TK_PLOCK) && g.idx == 1u && is_samp(b, b->sel) && !fg_samp_valid((unsigned)v)) {
-        unsigned w = fg_samp_step((unsigned)v, -1);   /* (un lugar vacío: el sample de antes o, si no hay, el siguiente) */
+        unsigned w = fg_samp_step((unsigned)v, -1);   /* (an empty place: the previous sample or, if there's none, the next) */
         v = (int)(fg_samp_valid(w) ? w : fg_samp_step((unsigned)v, 1));
     }
     if (g.kind == TK_SCL2 && g.idx == 0u) move_steps(b, v);
@@ -436,7 +436,7 @@ static void px_perilla(fg_box_t *b, unsigned id, int many)
     px_unview(b, &sv);
     head(PX_PERILLA, id, PX_BIEN); ws14(got); w14(px_own(b));
 }
-/* un paso o una pista en el formato del proyecto (sección 6.3): el mismo codificador de las ranuras */
+/* a step or a track in the project format (section 6.3): the same encoder as the slots */
 static void px_paso(fg_box_t *b, unsigned id)
 {
     uint8_t q[64];
@@ -449,7 +449,7 @@ static void px_paso(fg_box_t *b, unsigned id)
     static fg_track_t tmp FG_POOL;
     uint32_t at = 0;
     fg_step_t st;
-    if (n == 5u || (n == 6u && q[4] == 0)) { fg_seq_clear_track(&tmp); st = tmp.st[0]; }   /* registro 00: paso vacío */
+    if (n == 5u || (n == 6u && q[4] == 0)) { fg_seq_clear_track(&tmp); st = tmp.st[0]; }   /* record 00: empty step */
     else { if (dec_track(&tmp, q, n, &at, PACK_VER)) { head(PX_PASO, id, PX_FORMATO); return; } st = tmp.st[s]; }
     pause_audio(b);
     b->Q.pat[p].tr[t].st[s] = st;
@@ -466,7 +466,7 @@ static void px_pista(fg_box_t *b, unsigned id)
     if (!wr) {
         uint32_t n = enc_track(&b->Q.pat[p].tr[t], q, sizeof q);
         if (n > PX_TROZO) { head(PX_PISTA, id, PX_NO_CABE); w21(n); return; }
-        head(PX_PISTA, id, PX_BIEN); w7(b->s.eu[p][t][0]); w7(b->s.eu[p][t][1]); wpack(q, n);   /* (lo empacado, al final) */
+        head(PX_PISTA, id, PX_BIEN); w7(b->s.eu[p][t][0]); w7(b->s.eu[p][t][1]); wpack(q, n);   /* (the packed part, at the end) */
         return;
     }
     unsigned n = rpack(q, sizeof q);
@@ -505,7 +505,7 @@ static void px_nombre(fg_box_t *b, unsigned id)
     if (k >= UBN) { head(PX_NOMBRE, id, PX_FUERA); return; }
     unsigned j = 0;
     while (j < n && j < 10u && nm[j]) j++;
-    while (j && (nm[j] & 0xC0u) == 0x80u) j--;           /* (sin partir una letra con acento) */
+    while (j && (nm[j] & 0xC0u) == 0x80u) j--;           /* (without splitting an accented letter) */
     fg_copy(UB[k].name, nm, j); UB[k].name[j] = 0;
     ub_dirty = 1;
     head(PX_NOMBRE, id, PX_BIEN); w14(px_own(b));
@@ -520,12 +520,12 @@ static void px_ajuste(fg_box_t *b, unsigned id)
     head(PX_AJUSTE, id, PX_BIEN); ws14(fg_lang);
 }
 
-/* m: desde cmd (después de 7D 46 47) */
+/* m: from cmd (after 7D 46 47) */
 void fg_box_sysex(fg_box_t *b, const uint8_t *m, unsigned n)
 {
     if (n < 2u) return;
     unsigned cmd = m[0], id = m[1];
-    if (cmd < 0x10u) return;                             /* (los del espejo van del aparato a la app) */
+    if (cmd < 0x10u) return;                             /* (the mirror ones go from the device to the app) */
     if (PX.has_last && cmd == PX.last_cmd && id == PX.last_id && id && cmd != PX_ESCUCHA) { if (b->sysex_out) b->sysex_out(PX.out, PX.on); return; }
     PX.in = m; PX.ip = 2; PX.in_n = n; PX.bad = 0;
     switch (cmd) {
@@ -559,8 +559,8 @@ void fg_box_sysex(fg_box_t *b, const uint8_t *m, unsigned n)
     send(b);
 }
 unsigned fg_box_listening(const fg_box_t *b) { (void)b; return PX.listen; }
-/* el aparato usa pack_buf para guardar o abrir: un traslado abierto se cancela (manda la persona) o se espera (lo
- * automático); 1 = puede seguir */
+/* the device uses pack_buf to save or open: an open transfer is canceled (the person is in charge) or waited for (the
+ * automatic one); 1 = can continue */
 static int px_take_buf(int user)
 {
     if (!PX.open) return 1;

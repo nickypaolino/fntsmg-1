@@ -1,57 +1,57 @@
-/* Visuales del FM-1: puerto de la pantalla de caja/index.html (draw, lifeOf, spawn, post2, renderMixer,
- * renderPatterns) a enteros, sobre una pantalla de 1 bit de W×H cualquiera (240×240 en el FM-1).
+/* FM-1 visuals: a port of the screen from caja/index.html (draw, lifeOf, spawn, post2, renderMixer,
+ * renderPatterns) to integers, on a 1-bit screen of any W×H (240×240 on the FM-1).
  *
- * Cada pista dibuja lo que suena; su tamaño sigue a su volumen. Se dibuja en coordenadas de diseño de
- * 240×240 (las de la caja) sobre un buffer de intensidad de 8 bits del tamaño real de la pantalla: las
- * estelas viven ahí, se apagan un poco cada cuadro. Luego, por bandas de 16 filas, se aplican los efectos
- * de performance y el dither Bayer 4×4 a 1 bit: así el host sólo necesita un buffer de banda para la LCD.
+ * Each track draws what sounds; its size follows its volume. It's drawn in 240×240 design coordinates
+ * (the box's) onto an 8-bit intensity buffer of the screen's real size: the
+ * trails live there, fading a little each frame. Then, in bands of 16 rows, the performance effects
+ * and the 4×4 Bayer dither to 1 bit are applied: so the host only needs one band buffer for the LCD.
  *
- * Memoria (la da el host, sin malloc): fg_vis_size(w, h, hist). En 240×240 son 57.6 KB de intensidad, 8.4 KB
- * de bandas y 7.2 KB por cuadro de historia (repite, stutter y reversa leen de ahí). Sin historia esos
- * efectos se ven en vivo.
+ * Memory (the host provides it, no malloc): fg_vis_size(w, h, hist). At 240×240 that's 57.6 KB of intensity, 8.4 KB
+ * of bands and 7.2 KB per history frame (repeat, stutter and reverse read from there). Without history those
+ * effects are shown live.
  *
- * Lo que NO está aquí: el texto de la pantalla (perillas, nombres, condición del paso). Eso lo dibuja la
- * plataforma con su propia letra encima de la banda. */
+ * What is NOT here: the screen's text (knobs, names, step condition). The platform draws that with its own font
+ * on top of the band. */
 #pragma once
 #include <stdint.h>
 
 #define FG_VIS_ENTS 160
 #define FG_VIS_BAND 16
-#define FG_VIS_D 240                   /* lado del espacio de diseño */
+#define FG_VIS_D 240                   /* side of the design space */
 
 enum { FG_VIEW_VIS, FG_VIEW_MIX, FG_VIEW_PAT };
-/* efectos: los mismos bits que FGP_* de fg_mix.h, más los de repite del secuenciador */
+/* effects: the same bits as FGP_* in fg_mix.h, plus the sequencer's repeat ones */
 enum { FG_VIS_REP4 = 1u << 12, FG_VIS_REP8 = 1u << 13 };
 
 typedef struct {
     uint8_t t, m, p[8];
-    uint16_t q[8], vq;                 /* p y velocidad como fracción Q8 (0..256) */
+    uint16_t q[8], vq;                 /* p and speed as a Q8 fraction (0..256) */
     uint32_t seed, born;
 } fg_vis_ent_t;
 
-/* lo que la pantalla necesita saber de la caja en cada cuadro */
+/* what the screen needs to know about the box on each frame */
 typedef struct {
     uint32_t now_ms, perf;             /* perf: FGP_* | FG_VIS_REP4/8 */
     uint8_t view, bpm, sel, cur, queued;   /* queued: 255 = nada */
-    uint16_t used;                     /* patrones con pasos */
+    uint16_t used;                     /* patterns with steps */
     uint8_t mix[8][4];
-    uint8_t mute, solo, pend, has_pend;    /* pend: mutes esperando al compás */
-    uint16_t kmov[4];                  /* las perillas: K1 ondula, K2 alarga las estelas, K3 pixelea, K4 hace brillar (0..256) */
+    uint8_t mute, solo, pend, has_pend;    /* pend: mutes waiting for the bar */
+    uint16_t kmov[4];                  /* the knobs: K1 undulates, K2 lengthens the trails, K3 pixelates, K4 makes it glow (0..256) */
 } fg_vis_ui_t;
 
 typedef struct {
     uint16_t w, h, hist_n, stride;
-    uint16_t xm[FG_VIS_D + 1], ym[FG_VIS_D + 1];   /* dónde empieza en pantalla cada pixel de diseño */
+    uint16_t xm[FG_VIS_D + 1], ym[FG_VIS_D + 1];   /* where each design pixel starts on screen */
     uint8_t *buf, *hist, *sa, *sb, *row;
 
     fg_vis_ent_t ents[FG_VIS_ENTS];
     uint16_t nents;
-    int32_t level[8];                  /* Q15, con caída */
+    int32_t level[8];                  /* Q15, with decay */
     uint8_t mute, solo;
 
     uint32_t rng, last_ms, brk, beat_ph;
 
-    /* historia y lo que el cuadro le deja dicho a las bandas */
+    /* history and what the frame leaves said for the bands */
     uint16_t hp, hn, loop_n, loop_fr, loop_base;
     uint8_t loop_id, view;
     int16_t push_slot, src_slot;
@@ -59,18 +59,18 @@ typedef struct {
     uint8_t gate_off;
     uint16_t kmov[4];
     uint32_t kph;
-    uint8_t tex, dash;                 /* la textura del sinte que se dibuja (0 sólida, 1 punteada, 2 a rayas, 3 doble) y el anillo punteado del bombo */
-    int16_t clip0, clip1;              /* la columna del sinte (x de diseño; clip1 = 0: sin columna) */
+    uint8_t tex, dash;                 /* the texture of the synth being drawn (0 solid, 1 dotted, 2 striped, 3 double) and the kick's dotted ring */
+    int16_t clip0, clip1;              /* the synth's column (design x; clip1 = 0: no column) */
 } fg_vis_t;
 
 uint32_t fg_vis_size(unsigned w, unsigned h, unsigned hist);
 void fg_vis_init(fg_vis_t *v, void *mem, unsigned w, unsigned h, unsigned hist, uint32_t seed);
 
-/* un golpe (FG_EV_TRIG con FG_EVF_FIRST o MANUAL): p son las 8 perillas ya con locks (fg_seq_params) */
+/* a hit (FG_EV_TRIG with FG_EVF_FIRST or MANUAL): p are the 8 knobs already with locks (fg_seq_params) */
 void fg_vis_hit(fg_vis_t *v, unsigned t, unsigned m, unsigned vel, const uint8_t p[8], uint32_t now_ms);
-void fg_vis_level(fg_vis_t *v, unsigned t, int32_t peak);      /* pico posfader de la pista, Q15; cada ~4 bloques */
+void fg_vis_level(fg_vis_t *v, unsigned t, int32_t peak);      /* the track's post-fader peak, Q15; every ~4 blocks */
 
-/* un cuadro: estelas, golpes vivos, vista; luego fg_vis_band() para y0 = 0, 16, 32… */
+/* one frame: trails, live hits, view; then fg_vis_band() for y0 = 0, 16, 32… */
 void fg_vis_frame(fg_vis_t *v, const fg_vis_ui_t *ui);
-/* rows ≤ 16 filas desde y0 (múltiplo de 8) a 1 bit, MSB primero, (w + 7) / 8 bytes por fila */
+/* rows ≤ 16 rows from y0 (a multiple of 8) at 1 bit, MSB first, (w + 7) / 8 bytes per row */
 void fg_vis_band(fg_vis_t *v, unsigned y0, unsigned rows, uint8_t *out);

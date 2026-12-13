@@ -36,7 +36,7 @@ static void put(out_t *w, const char *s, unsigned n)
 }
 static void puts0(out_t *w, const char *s) { while (*s && w->k + 1u < w->cap) w->o[w->k++] = *s++; }   /* (a table entry: no marks) */
 static int dig(char c) { return c >= '0' && c <= '9'; }
-/* s[0..n): el pedazo con sus espacios de los lados; se busca sin ellos */
+/* s[0..n): the piece with its surrounding spaces; it's looked up without them */
 static int word(out_t *w, const char *s, unsigned n)
 {
     unsigned a = 0, z = n;
@@ -51,13 +51,13 @@ static void seg(out_t *w, const char *s, unsigned n)
 {
     unsigned a = 0;
     while (a < n && s[a] == ' ') a++;
-    if (a < n && s[a] == 1) {                         /* nombres: solo si la tabla los tiene (motores, presets, samples) */
+    if (a < n && s[a] == 1) {                         /* names: only if the table has them (engines, presets, samples) */
         put(w, s, a);
         if (!word(w, s + a + 1u, n - a - 1u)) put(w, s + a + 1u, n - a - 1u);
         return;
     }
     if (word(w, s, n)) return;
-    for (unsigned i = 0; i < n;) {                    /* los números se quedan; lo de en medio, por su lado */
+    for (unsigned i = 0; i < n;) {                    /* digits stay; what's between them, on its own */
         unsigned j = i;
         if (dig(s[i])) { while (j < n && dig(s[j])) j++; put(w, s + i, j - i); }
         else { while (j < n && !dig(s[j])) j++; if (!word(w, s + i, j - i)) put(w, s + i, j - i); }
@@ -72,7 +72,7 @@ void fg_tr(const char *s, char *out, unsigned cap)
     if (fg_lang == FG_EN) put(&w, s, n);
     else if (raw || !word(&w, s, n)) {
         unsigned i = 0;
-        for (unsigned j = 0; j + 1u < n; j++)             /* los tramos entre "·" (C2 B7) */
+        for (unsigned j = 0; j + 1u < n; j++)             /* the parts between "·" (C2 B7) */
             if ((uint8_t)s[j] == 0xC2u && (uint8_t)s[j + 1u] == 0xB7u) { seg(&w, s + i, j - i); put(&w, s + j, 2); i = j + 2u; j++; }
         seg(&w, s + i, n - i);
     }

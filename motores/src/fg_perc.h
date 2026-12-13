@@ -1,10 +1,10 @@
-/* Carril 4 · PERC: dos modelos.
- * GOTA: TONO GOTA RESONANCIA DUREZA | REBOTE MATERIAL PEGADA NIVEL
- *   un golpe afinado (dos modos) cuya altura cae (tambor) o sube (gota de agua); REBOTE suelta la pelota
- *   desde más alto (más rebotes y más espaciados); MATERIAL mueve el segundo modo de tom a madera a metal a vidrio.
- * CHATARRA: TONO CAOS PEINE CAÍDA | ROTURA BITS RUIDO NIVEL
- *   dos osciladores que se modulan la fase uno al otro (caos), por un peine resonante metálico, plegados,
- *   recortados y reducidos de bits: golpe industrial, rasposo y violento. */
+/* Lane 4 · PERC: two models.
+ * DROP:  PITCH DROP RESONANCE HARDNESS | BOUNCE MATERIAL PUNCH LEVEL
+ *   a tuned hit (two modes) whose pitch falls (drum) or rises (water drop); BOUNCE lets the ball go
+ *   from higher up (more and more spaced bounces); MATERIAL moves the second mode from tom to wood to metal to glass.
+ * SCRAP: PITCH CHAOS COMB DECAY | BREAK BITS NOISE LEVEL
+ *   two oscillators that modulate each other's phase (chaos), through a metallic resonant comb, folded,
+ *   clipped and bit-reduced: an industrial hit, rasping and violent. */
 #pragma once
 #include <stdint.h>
 #include "fg_dsp.h"
@@ -17,7 +17,7 @@ typedef struct {
     uint8_t on, cnt, bleft;
     uint32_t ph[2], inc0[2], inc[2];
     int32_t amp[2], k[2], g2, kill;
-    int32_t penv, kp16, pdir;            /* altura: arranca arriba o abajo y regresa (Q30, signo) */
+    int32_t penv, kp16, pdir;            /* pitch: starts high or low and returns (Q30, signed) */
     int32_t click, kc, clvl, chp, att, att_inc;
     uint32_t bwait, bgap; int32_t bamp, bstep;   /* rebotes */
     int32_t hold, drive, lvl, lpa, lpz;
@@ -27,7 +27,7 @@ typedef struct {
 typedef struct {
     uint8_t on, cnt;
     uint32_t pa, pb, ia, ib, ia0, ib0;   /* dos osciladores cruzados */
-    int32_t sa, sb, caos, nz;            /* sus salidas, cuánto se modulan, ruido que se mete */
+    int32_t sa, sb, caos, nz;            /* its outputs, how much they modulate, noise that gets in */
     int32_t amp, ka, kill, penv, kp;
     int16_t comb[520]; uint16_t clen, cpos; int32_t cfb, clp;
     int32_t fold, crush_mask; uint32_t crush_hold, crush_cnt; int32_t crush_v;

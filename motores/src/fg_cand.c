@@ -26,7 +26,7 @@ const uint8_t FGC_DEF[FGC_N][FGC_NP] = {
 const uint8_t FGC_ROLE[FGC_N] = {FGC_R_BOMBO, FGC_R_CAJA, FGC_R_PERC, FGC_R_CAJA, FGC_R_METAL,
                                  FGC_R_SINTE, FGC_R_SINTE, FGC_R_SINTE, FGC_R_SINTE, FGC_R_SINTE,
                                  FGC_R_SINTE, FGC_R_SINTE, FGC_R_SINTE, FGC_R_SINTE};
-/* AZAR: un sonido al azar que todavía sirve (la NOTA y el NIVEL no se tocan) */
+/* RANDOM: a random sound that still works (NOTE and LEVEL aren't touched) */
 const uint8_t FGC_RND[FGC_N][FGC_NP][2] = {
     {{20, 70}, {30, 110}, {20, 90}, {0, 110}, {40, 110}, {0, 100}, {0, 70}, {100, 100}},
     {{20, 90}, {20, 90}, {30, 110}, {30, 100}, {20, 110}, {0, 110}, {0, 90}, {100, 100}},
@@ -44,16 +44,16 @@ const uint8_t FGC_RND[FGC_N][FGC_NP][2] = {
     {{40, 40}, {20, 127}, {0, 127}, {0, 127}, {0, 127}, {30, 127}, {0, 127}, {100, 100}}};
 
 /* ---- comunes ---- */
-static int32_t note_q8(unsigned v) { return (int32_t)((24u + v * 61u / 128u) << 8); }   /* (la misma NOTA que los sintes del aparato) */
-/* una perilla exponencial: lo .. lo·2^oct8/8 (cualquier unidad, p. ej. Hz Q8) */
+static int32_t note_q8(unsigned v) { return (int32_t)((24u + v * 61u / 128u) << 8); }   /* (the same NOTE as the device's synths) */
+/* an exponential knob: lo .. lo·2^oct8/8 (any unit, e.g. Hz Q8) */
 static uint32_t kexp(unsigned v, uint32_t lo, unsigned oct8) { return (uint32_t)(((uint64_t)lo * fg_exp2_q16(v * oct8 * 8192u / 127u)) >> 16); }
 static uint32_t svf_hz(uint32_t hz) { return (uint32_t)fg_svf2_f(hz < 20 ? 20 : hz > 12000 ? 12000 : hz); }
 static int32_t ms(unsigned m) { return (int32_t)(m * (unsigned)FG_SR / 1000u); }
-static int32_t amp_top(const fg_cand_t *c) { return (FG_ONE30 / 127) * c->vel; }   /* (sin divisiones de 64 bits: el aparato no las tiene) */
+static int32_t amp_top(const fg_cand_t *c) { return (FG_ONE30 / 127) * c->vel; }   /* (no 64-bit divisions: the device doesn't have them) */
 static int32_t drive(int32_t x, unsigned k) { return fg_soft((int32_t)(((int64_t)x * (4096 + (int32_t)k * 200)) >> 12)); }
 static int32_t level(const fg_cand_t *c, int32_t x) { return (x * (int32_t)c->p[7]) / 100; }
 static int32_t scale(int32_t x, unsigned k) { return x * (int32_t)k / 127; }
-/* ataque lineal, caída hacia el sostén, salida al soltar */
+/* linear attack, decay toward the sustain, release on note-off */
 static int32_t env_step(fg_cand_t *c)
 {
     if (c->gated && c->t >= c->gate) c->gated = 0;
@@ -64,8 +64,8 @@ static int32_t env_step(fg_cand_t *c)
     return c->amp;
 }
 
-/* ---- TABLA: 16 ondas de 256 puntos. En la Mac y la web se hacen al arrancar; en el aparato van en la flash
- * (fg_cand_tab.c, que sale de fg_cand_wt() en la Mac: ver firmware/tools/gen_cand_tab.sh) ---- */
+/* ---- TABLE: 16 waves of 256 points. On the Mac and the web they're built at startup; on the device they go in flash
+ * (fg_cand_tab.c, which comes out of fg_cand_wt() on the Mac: see firmware/tools/gen_cand_tab.sh) ---- */
 #ifdef FG_DEVICE
 extern const int16_t FGC_WT[16][257];
 #define W FGC_WT
@@ -90,11 +90,11 @@ static void wt_make(void)
         if (k == 13 || k == 15) for (int i = 0; i < 16; i++) h[i] = (int8_t)((fg_rand(&seed) % 100u) / (unsigned)(k == 13 ? 1 : i + 1));
         for (int j = 0; j < 256; j++) {
             int64_t s = 0;
-            if (k == 4 || k == 5) {                                   /* pulsos de 25 y 12 % */
+            if (k == 4 || k == 5) {                                   /* 25 and 12 % pulses */
                 int w = k == 4 ? 64 : 32; s = (j < w ? 100 : -100) * 30000LL / 100;
                 buf[j] = (int32_t)s; goto put;
             }
-            if (k == 6 || k == 7) {                                   /* sierra con sync a 2 y 3.5 veces */
+            if (k == 6 || k == 7) {                                   /* saw with sync at 2 and 3.5 times */
                 uint32_t r = k == 6 ? 512u : 896u, ph = ((uint32_t)j * r) & 0xFFFFu;
                 buf[j] = (int32_t)(ph >> 1) - 16384; buf[j] = buf[j] * 3 / 2 * (256 - j) / 256 + buf[j] / 2; goto put;
             }
@@ -108,7 +108,7 @@ static void wt_make(void)
             int32_t m = buf[j] < 0 ? -buf[j] : buf[j]; if (m > mx) mx = m;
         }
         int64_t mean = 0; for (int j = 0; j < 256; j++) mean += buf[j];
-        mean /= 256; mx = 1;                                                   /* (sin DC: los pulsos la tienen) */
+        mean /= 256; mx = 1;                                                   /* (without DC: the pulses have it) */
         for (int j = 0; j < 256; j++) { buf[j] -= (int32_t)mean; int32_t m = buf[j] < 0 ? -buf[j] : buf[j]; if (m > mx) mx = m; }
         for (int j = 0; j < 256; j++) W[k][j] = (int16_t)((int64_t)buf[j] * 30000 / mx);
         W[k][256] = W[k][0];
@@ -162,9 +162,9 @@ void fg_cand_trig(fg_cand_t *c, unsigned vel, uint32_t gate)
     switch (c->model) {
     case FGC_IMPACTO:
         c->inc[0] = fg_inc(kexp(p[0], 30u << 8, 16));                       /* 30 .. 120 Hz */
-        c->y[0] = 256 + p[1] * 1280 / 127;                                    /* el barrido arranca 1 a 6 veces arriba */
+        c->y[0] = 256 + p[1] * 1280 / 127;                                    /* the sweep starts 1 to 6 times higher */
         c->env2 = FG_ONE30; c->k2 = fg_decay(24u + p[2] * 36u / 127u, 0, 127);
-        c->ph[0] = 0x40000000u; c->hcnt = ms(1) + ms(1) / 3;                   /* la fase se queda en 90° 1.3 ms: el escalón */
+        c->ph[0] = 0x40000000u; c->hcnt = ms(1) + ms(1) / 3;                   /* the phase stays at 90° for 1.3 ms: the step */
         c->amp = top; c->hold = ms(1) + ms(1) / 2; c->kd = fg_decay(45u + p[4] * 65u / 127u, 0, 127);
         c->env3 = top / 127 * p[3]; c->k3 = fg_decay(6, 0, 127);
         c->f[0].lo = c->f[0].bp = 0;
@@ -176,13 +176,13 @@ void fg_cand_trig(fg_cand_t *c, unsigned vel, uint32_t gate)
         c->env2 = FG_ONE30; c->k2 = fg_decay(29, 0, 127);
         c->amp = top; c->kd = fg_decay(25u + p[1] * 45u / 127u, 0, 127);
         c->env3 = top; c->hold = ms(40) + ms(30) * p[3] / 127; c->k3 = fg_decay(40u + p[3] * 55u / 127u, 0, 127);
-        c->y[0] = (int32_t)svf_hz((f0 >> 8) * (15u + p[4] * 35u / 127u));     /* COLOR: pasabajos 15 .. 50 veces el tono */
+        c->y[0] = (int32_t)svf_hz((f0 >> 8) * (15u + p[4] * 35u / 127u));     /* COLOR: low-pass 15 .. 50 times the pitch */
         c->y[1] = (int32_t)svf_hz((f0 >> 8) * 10u);
         c->fb = top / 127 * p[5];
         break; }
     case FGC_PARCHE: {
         static const uint16_t RT[5] = {256, 512, 814, 1065, 1439};
-        uint32_t f0 = kexp(p[0], 60u << 8, 18) >> 8;                          /* 60 .. 285 Hz: de tom a timbal */
+        uint32_t f0 = kexp(p[0], 60u << 8, 18) >> 8;                          /* 60 .. 285 Hz: from tom to timbale */
         for (int k = 0; k < 5; k++) { c->inc[k] = svf_hz(f0 * RT[k] / 256u); c->f[k].lo = c->f[k].bp = 0; }
         c->hcnt = ms(1);
         c->env3 = top; c->k3 = fg_decay(35u + p[4] * 55u / 127u, 0, 127);
@@ -190,7 +190,7 @@ void fg_cand_trig(fg_cand_t *c, unsigned vel, uint32_t gate)
         break; }
     case FGC_PALMAS:
         c->inc[0] = svf_hz(kexp(p[0], 700, 14));                              /* 700 .. 2400 Hz */
-        c->y[0] = 2 + p[1] * 3 / 127; c->y[1] = ms(4) + ms(14) * p[2] / 127;   /* cuántas y cada cuánto */
+        c->y[0] = 2 + p[1] * 3 / 127; c->y[1] = ms(4) + ms(14) * p[2] / 127;   /* how many and how far apart */
         c->kd = fg_decay(30u + p[3] * 50u / 127u, 0, 127); c->k2 = fg_decay(10, 0, 127);
         c->env3 = top / 127 * p[4]; c->k3 = fg_decay(70u + p[4] * 30u / 127u, 0, 127);
         c->amp = top;
@@ -199,8 +199,8 @@ void fg_cand_trig(fg_cand_t *c, unsigned vel, uint32_t gate)
         static const uint16_t RT[6] = {256, 334, 375, 457, 495, 649};
         uint32_t sc = fg_exp2_q16((uint32_t)p[0] * 2u * 65536u / 127u);       /* x0.5 .. x2 sobre 414 Hz */
         for (int k = 0; k < 6; k++) c->inc[k] = fg_inc((uint32_t)(((uint64_t)414u * RT[k] * sc) >> 17));
-        c->amp = top; c->k2 = fg_decay(18, 0, 127);                           /* el primer tramo, rápido */
-        c->env3 = top; c->kd = fg_decay(25u + p[1] * 87u / 127u, 0, 127);     /* el segundo: hat a platillo */
+        c->amp = top; c->k2 = fg_decay(18, 0, 127);                           /* the first stretch, fast */
+        c->env3 = top; c->kd = fg_decay(25u + p[1] * 87u / 127u, 0, 127);     /* the second: hat to cymbal */
         c->env2 = top / 127 * p[5]; c->k3 = fg_decay(4, 0, 127);
         break; }
     case FGC_CUATRO:
@@ -227,11 +227,11 @@ void fg_cand_trig(fg_cand_t *c, unsigned vel, uint32_t gate)
     case FGC_TABLA: {
         unsigned f = p[6];
         c->att_inc = f > 64 ? (int32_t)(top / (int32_t)(1u + (f - 64u) * (FG_SR / 50u) / 63u)) : top / 40;
-        c->kd = fg_decay(f > 114u ? 127u : 70u + f / 2u, 0, 127);   /* (sin el tope se salía de FG_DECAY con f > 115) */
+        c->kd = fg_decay(f > 114u ? 127u : 70u + f / 2u, 0, 127);   /* (without the cap it went out of FG_DECAY with f > 115) */
         c->sus = f < 40 ? 0 : f > 100 ? FG_ONE30 : (FG_ONE30 / 60) * (int32_t)(f - 40u);
         c->kr = fg_decay(30u + f / 2u, 0, 127);
         c->env2 = FG_ONE30; c->k2 = fg_decay(50u + f / 3u, 0, 127);
-        uint32_t w = 0x80000000u + (uint32_t)((int32_t)(p[2] - 64) * (int32_t)(0x6B000000 / 64));   /* TORCER: el quiebre de la fase */
+        uint32_t w = 0x80000000u + (uint32_t)((int32_t)(p[2] - 64) * (int32_t)(0x6B000000 / 64));   /* WARP: the phase break */
         c->y[0] = (int32_t)w;
         break; }
     case FGC_ENJAMBRE: {
@@ -252,9 +252,9 @@ void fg_cand_trig(fg_cand_t *c, unsigned vel, uint32_t gate)
         c->env2 = FG_ONE30; c->k2 = fg_decay(20u + p[3] * 90u / 127u, 0, 127);
         break;
     case FGC_ORGANO: {
-        static const int32_t L2[6] = {-65536, 0, 65536, 103872, 131072, 196608};   /* log2 de 16' 8' 4' 2 2/3' 2' 1' (Q16) */
+        static const int32_t L2[6] = {-65536, 0, 65536, 103872, 131072, 196608};   /* log2 of 16' 8' 4' 2 2/3' 2' 1' (Q16) */
         uint32_t base = fg_note_inc(c->note_q8);
-        for (int k = 0; k < 6; k++) {                                              /* ESTIRAR: los registros se separan y dejan de ser armónicos */
+        for (int k = 0; k < 6; k++) {                                              /* STRETCH: the registers move apart and stop being harmonic */
             int32_t l = L2[k] + L2[k] * (int32_t)p[3] / 180;
             c->inc[k] = (uint32_t)(((uint64_t)base * fg_exp2_q16((uint32_t)(l + 2 * 65536))) >> 18);
         }
@@ -262,9 +262,9 @@ void fg_cand_trig(fg_cand_t *c, unsigned vel, uint32_t gate)
         c->sus = p[5] >= 120 ? FG_ONE30 : 0; c->kd = fg_decay(30u + p[5] * 80u / 127u, 0, 127); c->kr = fg_decay(25, 0, 127);
         c->env3 = top / 127 * p[4]; c->k3 = fg_decay(40, 0, 127);
         break; }
-    case FGC_OXIDO: {                                                           /* ÓXIDO */
+    case FGC_OXIDO: {                                                           /* RUST */
         c->inc[0] = fg_note_inc(c->note_q8);
-        c->inc[1] = (uint32_t)(((uint64_t)c->inc[0] * (128u + p[1] * 896u / 127u)) >> 8);   /* RAZÓN: 0.5 a 4 veces */
+        c->inc[1] = (uint32_t)(((uint64_t)c->inc[0] * (128u + p[1] * 896u / 127u)) >> 8);   /* RATIO: 0.5 to 4 times */
         c->amp = top; c->kd = fg_decay(20u + p[6] * 95u / 127u, 0, 127); c->sus = p[6] > 110 ? FG_ONE30 : 0; c->kr = fg_decay(25, 0, 127);
         c->env2 = FG_ONE30; c->k2 = fg_decay(40u + p[6] / 2u, 0, 127);
         break; }
@@ -280,7 +280,7 @@ static void render_impacto(fg_cand_t *c, int32_t *out, unsigned n)
         else c->ph[0] += c->inc[0] + (uint32_t)(((int64_t)c->inc[0] * (c->y[0] - 256) * (c->env2 >> 14)) >> 24);
         c->env2 = fg_mul30(c->env2, c->k2);
         int32_t s = fg_sin(c->ph[0]);
-        if (p[6]) {                                                             /* ARMÓNICOS: Chebyshev T2 y T3 */
+        if (p[6]) {                                                             /* HARMONICS: Chebyshev T2 and T3 */
             int32_t x2 = (s * s) >> 15, t2 = 2 * x2 - 32767, t3 = (int32_t)(((int64_t)(4 * x2 - 3 * 32767) * s) >> 15);
             s += (int32_t)((t3 * 2 / 3 + t2 / 3) * (int32_t)p[6] / 127);
         }
@@ -298,7 +298,7 @@ static void render_caja909(fg_cand_t *c, int32_t *out, unsigned n)
 {
     const uint8_t *p = c->p;
     for (unsigned i = 0; i < n; i++) {
-        uint32_t bend = (uint32_t)(c->env2 >> 15);                              /* la afinación cae en ~7 ms */
+        uint32_t bend = (uint32_t)(c->env2 >> 15);                              /* the tuning falls in ~7 ms */
         c->ph[0] += c->inc[0] + (uint32_t)(((uint64_t)c->inc[0] * bend) >> 16);
         c->ph[1] += c->inc[1] + (uint32_t)(((uint64_t)c->inc[1] * bend) >> 16);
         c->env2 = fg_mul30(c->env2, c->k2);
@@ -318,7 +318,7 @@ static void render_caja909(fg_cand_t *c, int32_t *out, unsigned n)
 static void render_caja808(fg_cand_t *c, int32_t *out, unsigned n)
 {
     const uint8_t *p = c->p;
-    int32_t q = 2400 - p[2] * 2200 / 127;                                       /* CUERPO: menos amortiguado, suena más */
+    int32_t q = 2400 - p[2] * 2200 / 127;                                       /* BODY: less damped, sounds more */
     int32_t g[5];
     for (int k = 0; k < 5; k++) { int32_t o = (int32_t)p[1] * 3 * 256 / 127 - (k - 2) * 256; g[k] = k < 2 ? 256 : o < 0 ? 0 : o > 256 ? 256 : o; }
     int32_t top = amp_top(c);
@@ -329,7 +329,7 @@ static void render_caja808(fg_cand_t *c, int32_t *out, unsigned n)
         for (int k = 0; k < 5; k++) { fg_svf2(&c->f[k], x, (int32_t)c->inc[k], q); body += (c->f[k].bp * g[k]) >> 8; }
         body = body / 3;
         fg_svf2(&c->f[5], fg_noise(&c->rng) >> 1, c->y[0], 12000);
-        int32_t nz = c->f[5].bp; nz = nz > 0 ? nz : -nz / 2;                    /* ruido rectificado, como el 808 */
+        int32_t nz = c->f[5].bp; nz = nz > 0 ? nz : -nz / 2;                    /* rectified noise, like the 808 */
         int32_t noise = fg_mul30(nz, c->env3); c->env3 = fg_mul30(c->env3, c->k3);
         int32_t y = scale(body, 127u - p[3] / 2) + scale(noise * 2, p[3]);
         out[i] += level(c, drive(y, p[6]));
@@ -365,7 +365,7 @@ static void render_metalico(fg_cand_t *c, int32_t *out, unsigned n)
     for (unsigned i = 0; i < n; i++) {
         int cnt = 0;
         for (int k = 0; k < 6; k++) { c->ph[k] += c->inc[k]; cnt += (int)(c->ph[k] >> 31); }
-        int32_t s = (2 * cnt - 6) * 2600;                                       /* la suma de los bits de signo */
+        int32_t s = (2 * cnt - 6) * 2600;                                       /* the sum of the sign bits */
         int32_t x = (s * (127 - p[3]) + (fg_noise(&c->rng) >> 1) * p[3]) / 127;
         fg_svf2(&c->f[0], x, f, q);
         int32_t y = c->f[0].bp; c->lp += (y - c->lp) >> 3; y -= c->lp;
@@ -414,8 +414,8 @@ static void render_cuatro(fg_cand_t *c, int32_t *out, unsigned n)
 static void render_lyra(fg_cand_t *c, int32_t *out, unsigned n)
 {
     const uint8_t *p = c->p;
-    int32_t gain = 256 + p[1] * 15 * 256 / 127;                                 /* FILO: triángulo a cuadrada */
-    static const uint8_t MUL[6] = {1, 2, 3, 4, 6, 8};                           /* TIEMPO: el delay dura 1 a 8 vueltas de la nota */
+    int32_t gain = 256 + p[1] * 15 * 256 / 127;                                 /* EDGE: triangle to square */
+    static const uint8_t MUL[6] = {1, 2, 3, 4, 6, 8};                           /* TIME: the delay lasts 1 to 8 turns of the note */
     int32_t per = (int32_t)(0xFFFFFFFFu / (c->inc[0] ? c->inc[0] : 1u));
     int32_t T = per * MUL[p[5] * 6 / 128]; while (T > FGC_DL - 96) T >>= 1; if (T < 16) T = 16;
     int32_t T2 = T * 3 / 4;
@@ -423,7 +423,7 @@ static void render_lyra(fg_cand_t *c, int32_t *out, unsigned n)
     for (unsigned i = 0; i < n; i++) {
         int32_t sum = 0;
         for (int k = 0; k < 4; k++) {
-            int32_t m = c->y[(k + 3) & 3] * (int32_t)p[2] * 4 + c->fb * (int32_t)p[3] * 4;   /* el anillo y la salida */
+            int32_t m = c->y[(k + 3) & 3] * (int32_t)p[2] * 4 + c->fb * (int32_t)p[3] * 4;   /* the ring and the output */
             c->ph[k] += c->inc[k];
             uint32_t ph = c->ph[k] + (uint32_t)((int64_t)m * 128);
             int32_t saw = (int32_t)(ph >> 16) - 32768, tri = (saw < 0 ? -saw : saw) * 2 - 32767;
@@ -431,7 +431,7 @@ static void render_lyra(fg_cand_t *c, int32_t *out, unsigned n)
             c->y[k] = w; sum += w;
         }
         sum >>= 2;
-        int32_t tm = T + (c->fb >> 11);                                          /* el delay se mueve con lo que sale */
+        int32_t tm = T + (c->fb >> 11);                                          /* the delay moves with what comes out */
         tm = tm < 8 ? 8 : tm > FGC_DL - 4 ? FGC_DL - 4 : tm;
         int32_t a = c->dl[0][(c->dw - (uint32_t)tm) & (FGC_DL - 1u)], b = c->dl[1][(c->dw - (uint32_t)T2) & (FGC_DL - 1u)];
         int32_t wa = sum / 2 + ((b * fbk) >> 15), wb = sum / 2 + ((a * fbk) >> 15);
@@ -440,8 +440,8 @@ static void render_lyra(fg_cand_t *c, int32_t *out, unsigned n)
         c->dw++;
         int32_t y = drive(sum + scale((a + b) / 2, p[4]), p[6]) / 2;
         c->fb = y;
-        c->lp += (y - c->lp) >> 2; y = c->lp;                                   /* un pasabajos suave: sin él raspa */
-        c->lp2 += (y - c->lp2) >> 10; y -= c->lp2;                              /* y sin DC (la realimentación la sube) */
+        c->lp += (y - c->lp) >> 2; y = c->lp;                                   /* a soft low-pass: without it it rasps */
+        c->lp2 += (y - c->lp2) >> 10; y -= c->lp2;                              /* and without DC (the feedback raises it) */
         int32_t e = env_step(c);
         out[i] += level(c, fg_mul30(y, e));
     }
@@ -458,7 +458,7 @@ static void render_pliegue(fg_cand_t *c, int32_t *out, unsigned n)
         if (c->t >= c->gate) c->gated = 0;
         if ((c->t & 7u) == 0) {
             int32_t tq = top >> 14, open = tq ? (e >> 14) * 256 / tq : 0;          /* 0..256 */
-            int32_t closed = 12000 - (int32_t)((11920LL * (256 - open) * p[6]) >> 15);   /* COMPUERTA: cuánto cierra el filtro */
+            int32_t closed = 12000 - (int32_t)((11920LL * (256 - open) * p[6]) >> 15);   /* GATE: how much the filter closes */
             c->fb = fg_svf2_f((uint32_t)(closed < 80 ? 80 : closed));
         }
         c->ph[1] += c->inc[1];
@@ -479,7 +479,7 @@ static void render_tabla(fg_cand_t *c, int32_t *out, unsigned n)
 {
     const uint8_t *p = c->p;
     uint32_t inc = fg_note_inc(c->note_q8), w = (uint32_t)c->y[0];
-    uint32_t k1 = 0x80000000u / ((w >> 16) | 1u), k2 = 0x80000000u / (((0u - w) >> 16) | 1u);   /* 2^47 / w, sin dividir en 64 bits */
+    uint32_t k1 = 0x80000000u / ((w >> 16) | 1u), k2 = 0x80000000u / (((0u - w) >> 16) | 1u);   /* 2^47 / w, without 64-bit division */
     int32_t q = 40000 - p[5] * 290;
     for (unsigned i = 0; i < n; i++) {
         if ((c->t & 7u) == 0) {
@@ -507,7 +507,7 @@ static void render_oxido(fg_cand_t *c, int32_t *out, unsigned n)
     uint32_t d = c->inc[0] / 127u * p[2];
     int32_t q = 40000 - p[5] * 300;
     for (unsigned i = 0; i < n; i++) {
-        if ((c->t & 7u) == 0) {                                                  /* FILTRO sigue a la nota, y abre con el golpe */
+        if ((c->t & 7u) == 0) {                                                  /* FILTER follows the note, and opens with the hit */
             uint32_t oct = (uint32_t)p[4] * 6u * 65536u / 127u + (uint32_t)(((int64_t)c->env2 * 2) >> 14);
             uint32_t hz = (uint32_t)(((uint64_t)c->inc[0] * FG_SR) >> 32);
             uint32_t fc = (uint32_t)(((uint64_t)(hz < 20 ? 20 : hz) * fg_exp2_q16(oct)) >> 16);
@@ -515,10 +515,10 @@ static void render_oxido(fg_cand_t *c, int32_t *out, unsigned n)
         }
         c->ph[1] += c->inc[1];
         int s2 = (int)(c->ph[1] >> 31);
-        c->ph[0] += s2 ? c->inc[0] + d : c->inc[0] - (d >> 1);                 /* CRUCE: la segunda empuja a la primera */
+        c->ph[0] += s2 ? c->inc[0] + d : c->inc[0] - (d >> 1);                 /* CROSS: the second pushes the first */
         int s1 = (int)(c->ph[0] >> 31);
         int32_t sq = s1 ? 14000 : -14000, ring = (s1 ^ s2) ? 14000 : -14000;
-        int32_t x = (sq * (127 - p[3]) + ring * p[3]) / 127;                    /* ANILLO: de la cuadrada al anillo */
+        int32_t x = (sq * (127 - p[3]) + ring * p[3]) / 127;                    /* RING: from the square to the ring */
         fg_svf2(&c->f[0], x, c->fb, q);
         c->env2 = fg_mul30(c->env2, c->k2);
         int32_t a = env_step(c);
@@ -533,10 +533,10 @@ static void render_enjambre(fg_cand_t *c, int32_t *out, unsigned n)
     int32_t mixf = p[4];
     for (unsigned i = 0; i < n; i++) {
         if ((c->t & 15u) == 0) {
-            int32_t bend = (int32_t)(((int64_t)c->env2 >> 14) * 12 * 256 >> 16);          /* BAJADA: hasta una octava arriba que cae */
+            int32_t bend = (int32_t)(((int64_t)c->env2 >> 14) * 12 * 256 >> 16);          /* DROP: up to an octave higher that falls */
             uint32_t b = fg_note_inc(c->note_q8 + bend);
             for (int k = 0; k < nv; k++) {
-                c->y[k] = (int32_t)((uint32_t)c->y[k] + fg_inc((uint32_t)(40 + k * 13)) * 16u);   /* DERIVA: cada voz con su ola lenta */
+                c->y[k] = (int32_t)((uint32_t)c->y[k] + fg_inc((uint32_t)(40 + k * 13)) * 16u);   /* DRIFT: each voice with its own slow wave */
                 int32_t pos = nv > 1 ? (k * 2 - (nv - 1)) * 65536 / (nv - 1) : 0;            /* -1 .. 1 (Q16) */
                 int32_t cents = (pos >> 8) * p[2] / 127 * 40 / 256                            /* hasta ±40 cents */
                               + ((fg_sin((uint32_t)c->y[k]) * (int32_t)p[3]) >> 15) / 12;
@@ -571,23 +571,23 @@ static void render_fase(fg_cand_t *c, int32_t *out, unsigned n)
         c->ph[0] += c->inc[0];
         uint32_t x = c->ph[0], xp;
         int32_t y;
-        if (type == 0) {                                                        /* sierra: el quiebre se corre */
+        if (type == 0) {                                                        /* saw: the break shifts */
             uint32_t d = 0x80000000u - (uint32_t)(((uint64_t)0x7D70A3D7u * (uint32_t)dcw) >> 15);
             uint32_t r1 = 0x80000000u / ((d >> 16) | 1u), r2 = 0x80000000u / (((0u - d) >> 16) | 1u);
             xp = x < d ? (uint32_t)(((uint64_t)x * r1) >> 16) : 0x80000000u + (uint32_t)(((uint64_t)(x - d) * r2) >> 16);
             y = -fg_sin(xp + 0x40000000u);
-        } else if (type == 1) {                                                 /* cuadrada: sube rápido y se queda */
+        } else if (type == 1) {                                                 /* square: rises fast and stays */
             uint32_t h = x & 0x7FFFFFFFu, lim = 0x7FFFFFFFu - (uint32_t)(((uint64_t)0x7C000000u * (uint32_t)dcw) >> 15);
             uint32_t q = h >= lim ? 0x40000000u : (uint32_t)(((uint64_t)h * (0x40000000u / ((lim >> 16) | 1u))) >> 16);
             xp = (x & 0x80000000u) + q;
             y = -fg_sin(xp + 0x40000000u);
-        } else {                                                                /* resonante: un seno más agudo bajo una rampa */
+        } else {                                                                /* resonant: a higher sine under a ramp */
             uint32_t r = 256 + (uint32_t)dcw * 14 / 128;                        /* 1 .. 15 veces (Q8) */
             int32_t win = 32767 - (int32_t)(x >> 17);
             y = (int32_t)(((int64_t)fg_sin((uint32_t)(((uint64_t)x * r) >> 8)) * win) >> 15);
         }
         y /= 2;
-        if (x < c->inc[0]) c->hcnt ^= 1;                                         /* SUB: una cuadrada una octava abajo */
+        if (x < c->inc[0]) c->hcnt ^= 1;                                         /* SUB: a square one octave down */
         if (p[5]) y += ((c->hcnt ? 9000 : -9000) * (int32_t)p[5]) / 127;
         int32_t a = env_step(c);
         out[i] += level(c, drive(fg_mul30(y, a), p[6]));
@@ -606,12 +606,12 @@ static void render_sync(fg_cand_t *c, int32_t *out, unsigned n)
         }
         c->env2 = fg_mul30(c->env2, c->k2);
         uint32_t old = c->ph[0];
-        int32_t back = (int32_t)(c->ph[1] >> 16) - 32768;                       /* CAOS: el esclavo empuja al maestro */
+        int32_t back = (int32_t)(c->ph[1] >> 16) - 32768;                       /* CHAOS: the slave pushes the master */
         c->ph[0] += c->inc[0] + (uint32_t)(((int64_t)c->inc[0] * back * p[4]) >> 22);
-        if (c->ph[0] < old) c->ph[1] = 0;                                       /* el maestro da la vuelta: el esclavo empieza otra vez */
+        if (c->ph[0] < old) c->ph[1] = 0;                                       /* the master wraps: the slave starts again */
         else c->ph[1] += c->inc[1];
         int32_t saw = (int32_t)(c->ph[1] >> 16) - 32768, ring = ((c->ph[1] ^ c->ph[0]) >> 31) ? 22000 : -22000;
-        int32_t x = p[4] > 64 ? (saw * (127 - p[4]) + ring * (p[4] - 64)) / 63 : saw;   /* arriba de 64 entra el anillo */
+        int32_t x = p[4] > 64 ? (saw * (127 - p[4]) + ring * (p[4] - 64)) / 63 : saw;   /* above 64 the ring comes in */
         fg_svf2(&c->f[0], x >> 1, c->fb, q);
         int32_t a = env_step(c);
         out[i] += level(c, fg_soft(fg_mul30(c->f[0].lo * 2, a)));
@@ -620,14 +620,14 @@ static void render_sync(fg_cand_t *c, int32_t *out, unsigned n)
 static void render_organo(fg_cand_t *c, int32_t *out, unsigned n)
 {
     const uint8_t *p = c->p;
-    int32_t w[6] = {p[1], p[1] * 3 / 2, (p[1] + p[2]) / 2, p[2] * 3 / 4, p[2], p[2] / 2};   /* GRAVES y AGUDOS */
-    uint32_t spin = fg_inc((uint32_t)(256 + p[6] * p[6] * 40 * 256 / (127 * 127)));     /* GIRO: de 1 Hz (Leslie) a 40 Hz (anillo) */
+    int32_t w[6] = {p[1], p[1] * 3 / 2, (p[1] + p[2]) / 2, p[2] * 3 / 4, p[2], p[2] / 2};   /* LOWS and HIGHS */
+    uint32_t spin = fg_inc((uint32_t)(256 + p[6] * p[6] * 40 * 256 / (127 * 127)));     /* SPIN: from 1 Hz (Leslie) to 40 Hz (ring) */
     int32_t depth = p[6] * 100;
     for (unsigned i = 0; i < n; i++) {
         c->lph += spin;
         int32_t s = 0;
         for (int k = 0; k < 6; k++) { c->ph[k] += c->inc[k]; s += (fg_sin(c->ph[k]) * w[k]) >> 8; }
-        if (c->env3 > 1000) { s += fg_mul30(fg_sin(c->ph[3]), c->env3) / 2; c->env3 = fg_mul30(c->env3, c->k3); }   /* PERCUSIÓN */
+        if (c->env3 > 1000) { s += fg_mul30(fg_sin(c->ph[3]), c->env3) / 2; c->env3 = fg_mul30(c->env3, c->k3); }   /* PERCUSSION */
         int32_t am = 32768 - ((fg_sin(c->lph) + 32767) * depth >> 16);
         s = (s * am) >> 15;
         int32_t a = env_step(c);

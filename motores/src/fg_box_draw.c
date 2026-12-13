@@ -1,6 +1,6 @@
-/* Pantalla de la caja (frame() de caja/index.html): el visual de fg_vis por bandas de 16 filas y, encima, los
- * avisos de texto sobre franjas sólidas. Cada cuadro arma una lista corta de rectángulos y textos; cada banda
- * pinta lo que le toca. Sale en RGB565 con los bytes al revés (como lo pide el ST7789). */
+/* The box's screen (frame() of caja/index.html): fg_vis's visual in bands of 16 rows and, on top, the
+ * text notices on solid strips. Each frame builds a short list of rectangles and texts; each band
+ * paints what falls to it. It comes out as RGB565 with the bytes swapped (as the ST7789 wants). */
 #include "fg_box.h"
 #include "fg_dsp.h"
 #include "fg_font.h"
@@ -15,7 +15,7 @@ typedef struct { uint8_t kind, align; int16_t x, y, w, h; uint16_t col; const fg
 #define NDL 72
 static dcmd_t DL[NDL];
 static unsigned nDL;
-static uint32_t dl_hash;                                   /* los textos de este cuadro: si cambian, se mandan todas las bandas */
+static uint32_t dl_hash;                                   /* this frame's texts: if they change, all bands are sent */
 
 static uint32_t utf8(const char **p)
 {
@@ -28,11 +28,11 @@ static uint32_t utf8(const char **p)
 }
 static const fg_glyph_t *glyph(const fg_font_t *f, uint32_t c)
 {
-    if (c >= 'a' && c <= 'z') c -= 32;                   /* (solo hay mayúsculas) */
+    if (c >= 'a' && c <= 'z') c -= 32;                   /* (there are only capitals) */
     for (unsigned i = 0; i < f->n; i++) if (f->g[i].cp == c) return &f->g[i];
     return 0;
 }
-static int adv(const fg_font_t *f, const fg_glyph_t *g) { return g ? g->adv + (g->cp == ' ' ? f->size / 6 : 0) : f->size / 3; }   /* (espacios un poco más anchos) */
+static int adv(const fg_font_t *f, const fg_glyph_t *g) { return g ? g->adv + (g->cp == ' ' ? f->size / 6 : 0) : f->size / 3; }   /* (slightly wider spaces) */
 static int text_w(const fg_font_t *f, const char *s)
 {
     int w = 0;
@@ -45,18 +45,18 @@ static void rect(int x, int y, int w, int h, uint16_t c)
     dcmd_t *d = &DL[nDL++];
     d->kind = D_RECT; d->x = (int16_t)x; d->y = (int16_t)y; d->w = (int16_t)w; d->h = (int16_t)h; d->col = c;
 }
-/* fit(): la letra más grande (hasta px) con la que la palabra cabe en maxw; si ni la chica cabe, la chica */
+/* fit(): the biggest letter (up to px) with which the word fits in maxw; if even the small one doesn't fit, the small one */
 static void text(const char *s0, int x, int y, int px, int maxw, uint16_t c, int right)
 {
     static const fg_font_t *const F[4] = {&FG_FONT_XL, &FG_FONT_L, &FG_FONT_M, &FG_FONT_S};
     if (nDL >= NDL) return;
     dcmd_t *d = &DL[nDL++];
-    fg_tr(s0, d->s, sizeof d->s);                          /* en el idioma del aparato (fg_lang.c) */
+    fg_tr(s0, d->s, sizeof d->s);                          /* in the device's language (fg_lang.c) */
     int i = px >= 36 ? 0 : px >= 20 ? 1 : px >= 13 ? 2 : 3;
     while (i < 3 && text_w(F[i], d->s) > maxw) i++;
     d->kind = D_TEXT; d->f = F[i]; d->x = (int16_t)x; d->y = (int16_t)y; d->col = c; d->align = (uint8_t)right;
 #ifdef FG_TEXT_LOG
-    {   /* (solo en la Mac: firmware/host/textos.c junta cada texto con la pantalla donde sale) */
+    {   /* (only on the Mac: firmware/host/textos.c matches each text with the screen where it appears) */
         void fg_text_log(const char *s0, const char *s, int x, int y, int w, int h);
         int w = text_w(F[i], d->s);
         fg_text_log(s0, d->s, right == 2 ? x - w / 2 : right ? x - w : x, y, w, F[i]->asc + F[i]->desc);
@@ -70,7 +70,7 @@ static void number(const char *s, int x, int y, uint16_t c)
     d->kind = D_TEXT; d->f = &FG_FONT_N; d->x = (int16_t)x; d->y = (int16_t)y; d->col = c; d->align = 0;
     unsigned k = 0; while (s[k] && k + 1 < sizeof d->s) { d->s[k] = s[k]; k++; } d->s[k] = 0;
 }
-static void number_s(const char *s, int x, int y, uint16_t c)   /* letra chica sin traducir (la franja: P02 · 3 · R05) */
+static void number_s(const char *s, int x, int y, uint16_t c)   /* small untranslated font (the strip: P02 · 3 · R05) */
 {
     if (nDL >= NDL) return;
     dcmd_t *d = &DL[nDL++];
@@ -85,7 +85,7 @@ static void dot(int x, int y, int r, uint16_t c)
 }
 static void band(int h) { rect(0, 240 - h, 240, h, C_BG); rect(0, 240 - h, 240, 1, C_LINE); }
 
-/* ---- lo que dice cada vista (frame() de la caja) ---- */
+/* ---- what each view says (the box's frame()) ---- */
 static void scpy(char *d, const char *s, unsigned cap) { unsigned i = 0; while (s && s[i] && i + 1 < cap) { d[i] = s[i]; i++; } d[i] = 0; }
 static void scat(char *d, const char *s, unsigned cap) { unsigned n = 0; while (d[n]) n++; scpy(d + n, s, cap > n ? cap - n : 0); }
 static void cati(char *d, int v, unsigned cap)
@@ -96,20 +96,20 @@ static void cati(char *d, int v, unsigned cap)
     scat(d, o, cap);
 }
 static const char *const TN[8] = {"KICK", "SNARE", "METAL", "PERC", "SYNTH A", "SYNTH B", "SYNTH C", "SYNTH D"};
-/* (los nombres de los motores: fbx_model_name en fg_box.c; no se traducen) */
+/* (engine names: fbx_model_name in fg_box.c; they aren't translated) */
 static const char *const CONDS[12] = {"ALWAYS", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "FILL", "NO FILL"};
 static const char *const MIXL[4] = {"VOLUME", "PAN", "DELAY", "REVERB"};
 
 static int held(const fg_box_t *b, unsigned id) { return (b->down >> id) & 1u; }
 static int heldb(const fg_box_t *b, unsigned i) { return (b->bdown >> i) & 1u; }
 
-/* el arranque: líneas de señal que se enganchan, BobOS letra por letra con cortes, el punto rojo; ~2 s */
+/* the startup: signal lines that lock in, BobOS letter by letter with glitches, the red dot; ~2 s */
 static uint32_t hsh(uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
 static void intro(uint32_t t)
 {
     static const char NAME[] = "BobOS";
-    uint32_t f = t / 45u;                                   /* el ruido cambia cada ~45 ms */
-    if (t >= 400u && t < 1300u) {                           /* los visuales de las pistas (fg_box_tick les da golpes) */
+    uint32_t f = t / 45u;                                   /* the noise changes every ~45 ms */
+    if (t >= 400u && t < 1300u) {                           /* the tracks' visuals (fg_box_tick gives them hits) */
         for (unsigned i = 0; i < 2u; i++) {
             uint32_t r = hsh(f * 53u + i);
             if (r & 3u) continue;
@@ -119,7 +119,7 @@ static void intro(uint32_t t)
         return;
     }
     rect(0, 0, 240, 240, C_BG);
-    if (t < 400u) {                                         /* la señal: rayas que se van juntando hacia el renglón */
+    if (t < 400u) {                                         /* the signal: lines that gather toward the baseline */
         unsigned n = 9u - t / 50u;
         for (unsigned i = 0; i < n; i++) {
             uint32_t r = hsh(f * 131u + i);
@@ -129,7 +129,7 @@ static void intro(uint32_t t)
         }
         return;
     }
-    t -= 780u;                                              /* el nombre: como si empezara en 520 */
+    t -= 780u;                                              /* the name: as if it started at 520 */
     const unsigned NL = sizeof NAME - 1u;
     unsigned k = t < 1080u ? 1u + (t - 520u) / 70u : NL;    /* letras escritas */
     if (k > NL) k = NL;
@@ -139,12 +139,12 @@ static void intro(uint32_t t)
     int jit = 0;
     if (t < 1250u) { uint32_t r = hsh(f * 7u + 3u); jit = (int)(r % 7u) - 3; }
     text(s, 14 + jit, 140, 40, 212, C_FG, 0);
-    if (t < 1250u) {                                        /* cortes: franjas del fondo que atraviesan el nombre */
+    if (t < 1250u) {                                        /* glitches: background strips that cross the name */
         for (unsigned i = 0; i < 2u; i++) {
             uint32_t r = hsh(f * 977u + i * 31u);
             if (r & 1u) rect(0, 104 + (int)(r >> 4) % 40, 240, 1 + (int)(r >> 12) % 4, C_BG);
         }
-        if (k < NL && (f & 1u)) rect(16 + jit + text_w(&FG_FONT_XL, s), 110, 3, 31, C_FG);   /* el cursor */
+        if (k < NL && (f & 1u)) rect(16 + jit + text_w(&FG_FONT_XL, s), 110, 3, 31, C_FG);   /* the cursor */
     } else {
         if (t < 1450u || (t / 160u) & 1u) dot(14 + text_w(&FG_FONT_XL, NAME) + 12, 127, 5, C_RED);
         rect(14, 160, t < 1700u ? (int)(t - 1250u) * 212 / 450 : 212, 1, C_LINE);
@@ -170,7 +170,7 @@ void fg_box_frame(fg_box_t *b)
         for (unsigned t = 0; t < 8; t++) for (unsigned s = 0; s < FG_SEQ_NS; s++) if (b->Q.pat[p].tr[t].st[s].v) { u->used |= (uint16_t)(1u << p); t = 8; break; }
     for (unsigned t = 0; t < 8; t++) for (unsigned i = 0; i < 4; i++) u->mix[t][i] = b->s.mix[t][i];
     u->mute = b->mute; u->solo = b->solo; u->pend = b->pend; u->has_pend = b->has_pend;
-    for (int k = 0; k < 4; k++) { u->kmov[k] = b->kmov[k]; b->kmov[k] = (uint16_t)(b->kmov[k] * 7u / 8u); }   /* (se asienta en ~1 s) */
+    for (int k = 0; k < 4; k++) { u->kmov[k] = b->kmov[k]; b->kmov[k] = (uint16_t)(b->kmov[k] * 7u / 8u); }   /* (it settles in ~1 s) */
     b->vis.mute = b->intro ? 0 : b->mute; b->vis.solo = b->intro ? 0 : b->solo;
     fg_vis_frame(&b->vis, u);
 
@@ -180,7 +180,7 @@ void fg_box_frame(fg_box_t *b)
     char s1[44], s2[44];
     uint8_t hs[16]; unsigned nhs = 0;
     for (unsigned k = 0; k < b->nhw; k++) { unsigned s = b->sp * 16u + b->hw[k]; if (s < tr->len) hs[nhs++] = (uint8_t)s; }
-    if (chainv) {                                          /* CADENA: 16 filas como en un tracker, la elegida en blanco */
+    if (chainv) {                                          /* CHAIN: 16 rows like a tracker, the chosen one in white */
         int on = b->s.chain_on, now_r = fg_box_chain_row(b);
         rect(0, 0, 240, 240, C_BG);
         text("CHAIN", 12, 25, 16, 140, C_FG, 0);
@@ -201,7 +201,7 @@ void fg_box_frame(fg_box_t *b)
         }
         text("1 PATTERN   2 TIMES   4 ON / OFF", 12, 233, 11, 216, C_DIM, 0);
     }
-    if (slotv) {                                           /* RANURAS: las 16, llenas en blanco; la tuya con rojo abajo */
+    if (slotv) {                                           /* SLOTS: all 16, filled ones in white; yours with red below */
         rect(0, 0, 240, 240, C_BG);
         text("SLOTS", 12, 25, 16, 120, C_FG, 0);
         if (b->pdirty) text("NOT SAVED\3c", 228, 25, 11, 100, C_RED, 1);
@@ -209,7 +209,7 @@ void fg_box_frame(fg_box_t *b)
         for (int i = 0; i < 16; i++) {
             int x = 8 + (i & 3) * 58, y = 41 + (i >> 2) * 40, full = (b->slots >> i) & 1u;
             int arm = b->arm && b->arm_i == i && ((now >> 7) & 1u);
-            rect(x, y, 50, 32, full ? C_FG : C_LINE);       /* (vacía: el borde es una caja con otra encima) */
+            rect(x, y, 50, 32, full ? C_FG : C_LINE);       /* (empty: the border is a box with another on top) */
             if (!full || arm) rect(x + 2, y + 2, 46, 28, C_BG);
             if (b->proj_slot == i + 1) rect(x, y + 34, 50, 3, C_RED);
             s1[0] = 0; cati(s1, i + 1, sizeof s1);
@@ -218,7 +218,7 @@ void fg_box_frame(fg_box_t *b)
         text("SAVE + 1 TO 16 = SAVE", 12, 214, 11, 216, C_DIM, 0);
         text("REC + 1 TO 16 = DELETE", 12, 232, 11, 216, C_DIM, 0);
     }
-    if (u->view == FG_VIEW_PAT && now < b->ov.until) {     /* PATRONES: el aviso abajo, en lugar del patrón (vaciar, copiar) */
+    if (u->view == FG_VIEW_PAT && now < b->ov.until) {     /* PATTERNS: the notice at the bottom, in place of the pattern (clear, copy) */
         band(56);
         text(b->ov.label, 12, 206, 11, 216, C_DIM, 0);
         text(b->ov.value, 12, 232, 20, 216, C_FG, 0);
@@ -239,7 +239,7 @@ void fg_box_frame(fg_box_t *b)
         }
         else { scpy(s1, "PATTERN ", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1); if (b->queued != 255 && b->queued != b->s.cur) { scat(s1, "  ›  ", sizeof s1); cati(s1, b->queued + 1, sizeof s1); } }
         text(s1, 12, 229, 16, 216, C_FG, 0);
-    } else if (heldb(b, BK_MUTE) && !held(b, FB_FX)) {     /* MUTE: las 8 pistas, cómo están (y cuál cambia al compás) */
+    } else if (heldb(b, BK_MUTE) && !held(b, FB_FX)) {     /* MUTE: the 8 tracks, as they are (and which one changes on the bar) */
         uint8_t want = b->has_pend ? b->pend : b->mute;
         band(72);
         text("TRACKS (MUTES)", 12, 190, 13, 130, C_FG, 0);
@@ -253,7 +253,7 @@ void fg_box_frame(fg_box_t *b)
             else { rect(x, 200, 26, 2, C_DIM); rect(x, 228, 26, 2, C_DIM); }
             text(d, x + 8, 221, 13, 20, pend ? C_DIM : so ? C_FG : off ? C_DIM : C_BG, 0);
         }
-    } else if ((heldb(b, BK_COPY) || heldb(b, BK_PASTE)) && now >= b->ov.until) {   /* COPIAR / PEGAR: lo que está copiado */
+    } else if ((heldb(b, BK_COPY) || heldb(b, BK_PASTE)) && now >= b->ov.until) {   /* COPY / PASTE: what's copied */
         band(40);
         scpy(s1, heldb(b, BK_COPY) ? "COPY\3b" : "PASTE", sizeof s1);
         text(s1, 12, 226, 15, 100, C_FG, 0);
@@ -278,7 +278,7 @@ void fg_box_frame(fg_box_t *b)
             text(L[k], x, y, 11, 104, C_DIM, 0);
             text(V[k], x, y + 22, 20, 104, C_FG, 0);
         }
-    } else if (now < b->ov.until && slotv) {                /* RANURAS: el aviso arriba, encima del título (las ranuras se siguen viendo) */
+    } else if (now < b->ov.until && slotv) {                /* SLOTS: the notice at the top, above the title (the slots are still visible) */
         rect(0, 0, 240, 40, C_BG); rect(0, 40, 240, 1, C_LINE);
         text(b->ov.label, 12, 15, 11, 216, C_DIM, 0);
         text(b->ov.value, 12, 35, 16, 216, C_FG, 0);
@@ -293,7 +293,7 @@ void fg_box_frame(fg_box_t *b)
         text(b->ov.value, 228, 28, 22, 100, C_FG, 1);
     } else if (now < b->ov.until) {
         band(100);
-        /* label: "A · B" -> A a la izquierda, B tenue a la derecha */
+        /* label: "A · B" -> A on the left, B dim on the right */
         const char *l = b->ov.label, *dot = 0;
         for (const char *c = l; *c; c++) if ((uint8_t)c[0] == 0xC2 && (uint8_t)c[1] == 0xB7 && c > l && c[-1] == ' ') { dot = c - 1; break; }
         if (dot) {
@@ -309,7 +309,7 @@ void fg_box_frame(fg_box_t *b)
             int w = b->ov.bar > 256 ? 216 : b->ov.bar * 216 / 256;
             rect(12, 218, 216, 8, C_LINE); rect(12, 218, w, 8, C_FG);
         }
-    } else if (now < b->names_until && u->view == FG_VIEW_MIX) {   /* en la mezcla, arriba: abajo están las pistas */
+    } else if (now < b->names_until && u->view == FG_VIEW_MIX) {   /* in the mix, at the top: the tracks are below */
         rect(0, 0, 240, 44, C_BG); rect(0, 44, 240, 1, C_LINE);
         for (int k = 0; k < 4; k++) {
             int x = 12 + (k % 2) * 116, y = k < 2 ? 19 : 38;
@@ -325,7 +325,7 @@ void fg_box_frame(fg_box_t *b)
             text(d, x, y, 11, 12, C_DIM, 0);
             text(b->names[k], x + 14, y, 15, 94, C_FG, 0);
         }
-    } else if (now < b->big_until && u->view == FG_VIEW_MIX) {     /* pista elegida en la mezcla: arriba, como los avisos */
+    } else if (now < b->big_until && u->view == FG_VIEW_MIX) {     /* track chosen in the mix: at the top, like the notices */
         rect(0, 0, 240, 40, C_BG); rect(0, 40, 240, 1, C_LINE);
         s1[0] = 0; cati(s1, b->sel + 1, sizeof s1); scat(s1, " · ", sizeof s1); scat(s1, TN[b->sel], sizeof s1);
         text(s1, 12, 25, 13, 100, C_DIM, 0);
@@ -343,7 +343,7 @@ void fg_box_frame(fg_box_t *b)
         if (nhs == 1 && tr->st[hs[0]].v == 2) scat(s1, "  ·  ACCENT", sizeof s1);
         text(s1, 12, 226, 15, 216, C_FG, 0);
     }
-    if (u->view == FG_VIEW_MIX && !heldb(b, BK_MUTE)) {    /* mezcla: cada pista con el código de SILENCIOS (hueso suena, gris apagada, rojo solo) */
+    if (u->view == FG_VIEW_MIX && !heldb(b, BK_MUTE)) {    /* mix: each track with the MUTES code (bone sounds, gray off, red solo) */
         uint8_t want = b->has_pend ? b->pend : b->mute;
         for (unsigned t = 0; t < 8; t++) {
             int x = (80 + (int)t * 470) / 16, so = (b->solo >> t) & 1u, off = ((want >> t) & 1u) || (b->solo && !so);
@@ -356,13 +356,13 @@ void fg_box_frame(fg_box_t *b)
         }
     }
     int quiet = now >= b->ov.until && now >= b->names_until && now >= b->big_until && !nhs && !b->bdown && !b->down;
-    if (!chainv && !slotv && u->view == FG_VIEW_VIS && quiet && !b->playing && now - b->idle_ms > 4000u) {   /* reposo: parado y sin tocar */
+    if (!chainv && !slotv && u->view == FG_VIEW_VIS && quiet && !b->playing && now - b->idle_ms > 4000u) {   /* idle: stopped and untouched */
         text("BobOS", 14, 124, 40, 212, C_FG, 0);
         scpy(s1, "PATTERN ", sizeof s1); if (b->s.cur < 9) scat(s1, "0", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1);
         if (b->proj_slot) { scat(s1, " · SLOT ", sizeof s1); if (b->proj_slot < 10) scat(s1, "0", sizeof s1); cati(s1, b->proj_slot, sizeof s1); }
         text(s1, 14, 152, 13, 212, C_DIM, 0);
         text("PLAY TO START", 14, 222, 11, 212, C_DIM, 0);
-    } else if (b->ubic && !chainv && !slotv && u->view == FG_VIEW_VIS) {   /* la franja: patrón · pista · ranura (y la página de pasos) */
+    } else if (b->ubic && !chainv && !slotv && u->view == FG_VIEW_VIS) {   /* the strip: pattern · track · slot (and the steps page) */
         int x0 = (b->perf >> FBX_PERF_FILL) & 1u ? 64 : 6;
         s1[0] = 0; scpy(s1, "P", sizeof s1); if (b->s.cur < 9) scat(s1, "0", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1);
         scat(s1, " · ", sizeof s1); cati(s1, b->sel + 1, sizeof s1);
@@ -372,8 +372,8 @@ void fg_box_frame(fg_box_t *b)
         rect(x0, 4, text_w(&FG_FONT_S, s1) + 8, 17, C_BG);
         number_s(s1, x0 + 4, 17, C_DIM);
     }
-    if (b->batt_ms && now - b->batt_ms < 4000u && b->batt_low_ms) {   /* la batería: un aviso chico, sin tapar el visual */
-        if (b->batt_shown == 2) {                          /* vacía: grande y al centro, que se vea aunque esté tocando */
+    if (b->batt_ms && now - b->batt_ms < 4000u && b->batt_low_ms) {   /* the drums: a small notice, without covering the visual */
+        if (b->batt_shown == 2) {                          /* empty: big and centered, so it shows even while playing */
             rect(0, 72, 240, 96, C_BG); rect(0, 72, 240, 1, C_RED); rect(0, 167, 240, 1, C_RED);
             text("BATTERY", 120, 113, 26, 224, C_RED, 2);
             text("DEAD", 120, 149, 26, 224, C_RED, 2);
@@ -427,7 +427,7 @@ int fg_box_band(fg_box_t *b, unsigned y0, uint16_t *px)
 {
     uint8_t bits[FG_VIS_BAND * 30];
     fg_vis_band(&b->vis, y0, FG_VIS_BAND, bits);
-    /* ¿cambió? los bits del visual y los textos del cuadro; si no, ni se convierte */
+    /* changed? the visual's bits and the frame's texts; if not, it isn't even converted */
     uint32_t h = 2166136261u;
     for (unsigned i = 0; i < sizeof bits; i++) h = (h ^ bits[i]) * 16777619u;
     h ^= dl_hash * 0x9E3779B1u;
@@ -435,7 +435,7 @@ int fg_box_band(fg_box_t *b, unsigned y0, uint16_t *px)
     if (bi < 16 && b->band_sum[bi] == h) return 0;
     if (bi < 16) b->band_sum[bi] = h;
     const uint16_t fg = swp(C_FG), bg = swp(C_BG);
-    for (unsigned y = 0; y < FG_VIS_BAND; y++) {                /* (el visual es de 240×240: 30 bytes por fila) */
+    for (unsigned y = 0; y < FG_VIS_BAND; y++) {                /* (the visual is 240×240: 30 bytes per row) */
         uint16_t *o = px + y * 240;
         const uint8_t *r = bits + y * 30u;
         for (unsigned xb = 0; xb < 30u; xb++, o += 8) {

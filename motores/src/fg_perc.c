@@ -1,7 +1,7 @@
 #include "fg_perc.h"
 
 static const uint8_t DEF[FGP_MODELS][FGP_NP] = {
-    {60, 40, 60, 70, 0, 50, 30, 110},     /* gota: madera afinada, sin rebotes */
+    {60, 40, 60, 70, 0, 50, 30, 110},     /* drop: tuned wood, no bounces */
     {40, 60, 60, 40, 60, 30, 30, 91},    /* chatarra */
     {64, 0, 0, 127, 64, 0, 0, 100},       /* sample */
 };
@@ -21,22 +21,22 @@ static void drop_trig(fgp_drop_t *v, const uint8_t *p, unsigned vel)
 {
     uint32_t f_q8 = (uint32_t)(((uint64_t)(80u * 256u) * fg_exp2_q16(p[0] * 65536u * 52u / 1270u)) >> 16);   /* 80..3000 Hz */
     v->inc0[0] = fg_inc(f_q8);
-    /* MATERIAL: el segundo modo va de 1.5x (tom) a 2.7x (madera) a 4.2x (metal) a 6.3x (vidrio), y dura más */
+    /* MATERIAL: the second mode goes from 1.5x (tom) to 2.7x (wood) to 4.2x (metal) to 6.3x (glass), and lasts longer */
     uint32_t mat = p[5], ratio = mat < 64u ? 98304u + mat * (177340u - 98304u) / 64u : 177340u + (mat - 64u) * (412877u - 177340u) / 63u;
     v->inc0[1] = (uint32_t)(((uint64_t)v->inc0[0] * ratio) >> 16);
-    /* GOTA: 64 = altura quieta; abajo la altura CAE al golpe (tambor); arriba SUBE (gota de agua) */
+    /* DROP: 64 = still pitch; below, the pitch FALLS on the hit (drum); above it RISES (water drop) */
     int32_t gd = (int32_t)p[1] - 64;
     v->pdir = gd < 0 ? -gd * (3 << 22) : -gd * (1 << 21);       /* cae: arranca hasta 2 octavas arriba; sube: desde 1 abajo (Q28) */
     v->kp16 = fg_pow16(fg_decay((unsigned)(gd < 0 ? -gd : gd) * 2u, 18, 60));
-    /* RESONANCIA: de madera seca (~25 ms) a vidrio que canta (~1.5 s) */
-    v->k[0] = fg_decay(p[2], 56, 106);   /* (abajo de ~70 ms era un clic) */ v->k[1] = FG_DECAY[(12u + p[2] * 58u / 127u) + mat * 30u / 127u];
-    /* DUREZA: mazo blando (entra suave, apagado, sin segundo modo) .. palo duro (chasquido, brillo, segundo modo) */
+    /* RESONANCE: from dry wood (~25 ms) to singing glass (~1.5 s) */
+    v->k[0] = fg_decay(p[2], 56, 106);   /* (below ~70 ms it was a click) */ v->k[1] = FG_DECAY[(12u + p[2] * 58u / 127u) + mat * 30u / 127u];
+    /* HARDNESS: soft mallet (enters softly, muffled, no second mode) .. hard stick (snap, brightness, second mode) */
     unsigned md = p[3];
     v->g2 = fg_amount(md, 30000);
     v->lpa = 2500 + (int32_t)md * 238; v->lpz = 0;            /* blando: paso bajo ~550 Hz; duro: abierto */
     v->att_inc = 32767 / (int32_t)((127u - md) * 200u / 127u + 1u);
     v->kc = FG_DECAY[10]; v->clvl = fg_amount(md, 30000); v->chp = 0;
-    /* REBOTE: la pelota cae desde más alto: más rebotes (0..8) y el primero más lejos (40..300 ms) */
+    /* BOUNCE: the ball falls from higher: more bounces (0..8) and the first one farther out (40..300 ms) */
     v->bleft = (uint8_t)(p[4] * 9u / 128u);
     v->bgap = 1760u + (uint32_t)p[4] * 90u;
     v->bwait = v->bgap;
@@ -51,7 +51,7 @@ static void drop_render(fgp_drop_t *v, int32_t *out, unsigned n)
     for (unsigned i = 0; i < n && v->on; i++) {
         if (v->bleft && !v->kill && --v->bwait == 0) {             /* rebote */
             v->bleft--; v->bamp = fg_mul30(v->bamp, 751619277);  /* 0.7 */
-            v->bgap = (v->bgap * 184u) >> 8;                        /* x0.72: se acelera */
+            v->bgap = (v->bgap * 184u) >> 8;                        /* x0.72: it speeds up */
             v->bwait = v->bgap; drop_start(v, v->bamp);
         }
         if ((v->cnt++ & 15u) == 0) {
@@ -82,22 +82,22 @@ static void drop_render(fgp_drop_t *v, int32_t *out, unsigned n)
 static void scrap_trig(fgp_voice_t *v, const uint8_t *p, unsigned vel)
 {
     uint32_t f_q8 = (uint32_t)(((uint64_t)(40u * 256u) * fg_exp2_q16(p[0] * 65536u * 43u / 1270u)) >> 16);   /* 40..800 Hz */
-    v->ia0 = fg_inc(f_q8); v->ib0 = (uint32_t)(((uint64_t)v->ia0 * 87163u) >> 16);   /* el segundo a 1.33x: inarmónico */
+    v->ia0 = fg_inc(f_q8); v->ib0 = (uint32_t)(((uint64_t)v->ia0 * 87163u) >> 16);   /* the second at 1.33x: inharmonic */
     v->ia = v->ia0; v->ib = v->ib0; v->pa = 0; v->pb = 0x40000000u;
-    v->caos = fg_amount(p[1], 32767);                            /* CAOS: de dos ondas limpias a ruido metálico */
+    v->caos = fg_amount(p[1], 32767);                            /* CHAOS: from two clean waves to metallic noise */
     uint32_t fc = (uint32_t)(((uint64_t)90u * fg_exp2_q16(p[2] * 65536u * 55u / 1270u)) >> 16);   /* PEINE: 90 Hz .. 4 kHz */
     uint32_t len = (uint32_t)FG_SR / (fc ? fc : 1u);
     v->clen = (uint16_t)(len < 8u ? 8u : len > 519u ? 519u : len); v->cpos = 0;
     for (int i = 0; i < 520; i++) v->comb[i] = 0;
-    v->cfb = 18000 + (int32_t)p[2] * 90;                         /* más agudo, más resuena */
+    v->cfb = 18000 + (int32_t)p[2] * 90;                         /* higher, rings more */
     v->amp = (int32_t)((int64_t)FG_ONE30 * vel / 127);
-    v->ka = fg_decay(p[3], 50, 104);                             /* CAÍDA: 50 ms .. 1.4 s (abajo de eso era un clic) */
-    v->penv = FG_ONE30; v->kp = fg_pow16(FG_DECAY[30]);          /* golpe de altura de ~15 ms */
+    v->ka = fg_decay(p[3], 50, 104);                             /* DECAY: 50 ms .. 1.4 s (below that it was a click) */
+    v->penv = FG_ONE30; v->kp = fg_pow16(FG_DECAY[30]);          /* pitch hit of ~15 ms */
     v->fold = 4096 + (int32_t)p[4] * 230;                        /* ROTURA: plegado x1..x8 */
-    unsigned bits = p[5];                                        /* BITS: de 16 bits limpios a 3 bits y tasa /12 */
+    unsigned bits = p[5];                                        /* BITS: from clean 16 bits to 3 bits and rate /12 */
     v->crush_mask = bits ? ~((1 << (bits * 13u / 127u)) - 1) : ~0;
     v->crush_hold = 1u + bits * 11u / 127u; v->crush_cnt = 0;
-    v->nz = fg_amount(p[6], 32767);                              /* RUIDO: arena dentro de la modulación */
+    v->nz = fg_amount(p[6], 32767);                              /* NOISE: sand inside the modulation */
     v->lvl = sq2(p[7]);
     v->sa = v->sb = 0; v->clp = 0; v->kill = 0; v->cnt = 0; v->on = 1;
 }
@@ -105,18 +105,18 @@ static void scrap_render(fgp_voice_t *v, int32_t *out, unsigned n)
 {
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
-            int32_t m = (1 << 28) + (int32_t)(((int64_t)(1 << 28) * v->penv) >> 30);   /* arranca una octava arriba */
+            int32_t m = (1 << 28) + (int32_t)(((int64_t)(1 << 28) * v->penv) >> 30);   /* starts an octave up */
             v->ia = (uint32_t)(((uint64_t)v->ia0 * (uint32_t)m) >> 28); v->ib = (uint32_t)(((uint64_t)v->ib0 * (uint32_t)m) >> 28);
             v->penv = fg_mul30(v->penv, v->kp);
         }
-        int32_t nzv = v->nz ? fg_mul15(fg_noise(&v->seed), v->nz) : 0;   /* RUIDO: hasta tanto como los osciladores */
-        /* modulación de fase cruzada: cada uno empuja la fase del otro (más ruido, más caos) */
+        int32_t nzv = v->nz ? fg_mul15(fg_noise(&v->seed), v->nz) : 0;   /* NOISE: up to as much as the oscillators */
+        /* cross phase modulation: each pushes the other's phase (more noise, more chaos) */
         uint32_t qa = v->pa + ((uint32_t)fg_mul15(v->sb + nzv, v->caos) << 16);
         uint32_t qb = v->pb + ((uint32_t)fg_mul15(v->sa - nzv, v->caos) << 16);
         v->sa = (qa >> 31) ? -32767 : 32767;                     /* cuadrada */
         v->sb = (int32_t)(qb >> 16) - 32768;                     /* sierra */
         v->pa += v->ia; v->pb += v->ib;
-        int32_t x = (v->sa * 3 + v->sb * 2) / 5 + nzv;              /* RUIDO también entra directo: arena */
+        int32_t x = (v->sa * 3 + v->sb * 2) / 5 + nzv;              /* NOISE also comes in directly: sand */
         /* peine resonante: lo vuelve metal */
         int32_t d = v->comb[v->cpos];
         v->clp += (d - v->clp) >> 1;
@@ -125,7 +125,7 @@ static void scrap_render(fgp_voice_t *v, int32_t *out, unsigned n)
         x = (x >> 1) + d;
         x = fg_mul30(x, v->amp);
         x = fg_fold((int32_t)(((int64_t)x * v->fold) >> 12));    /* rotura */
-        x = x > 26000 ? 26000 : x < -26000 ? -26000 : x;          /* y recorte duro */
+        x = x > 26000 ? 26000 : x < -26000 ? -26000 : x;          /* and hard clipping */
         if (v->crush_hold > 1u || v->crush_mask != ~0) {
             if (v->crush_cnt++ % v->crush_hold == 0) v->crush_v = (x + ((~v->crush_mask + 1) >> 1)) & v->crush_mask;
             x = v->crush_v;

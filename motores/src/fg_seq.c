@@ -1,18 +1,18 @@
-/* Secuenciador del FM-1 (ver fg_seq.h). Cada función lleva el nombre de su par en caja/worklet.js. */
+/* FM-1 sequencer (see fg_seq.h). Each function carries the name of its counterpart in caja/worklet.js. */
 #include "fg_seq.h"
 #include "fg_dsp.h"
 
-static const uint8_t MULT[3] = {4, 2, 1};                 /* ticks de 1/32 por paso: velocidad ½, 1, 2 */
+static const uint8_t MULT[3] = {4, 2, 1};                 /* 1/32 ticks per step: speed ½, 1, 2 */
 static const uint8_t CONDAB[10][2] = {{0, 0}, {1, 2}, {2, 2}, {1, 3}, {2, 3}, {3, 3}, {1, 4}, {2, 4}, {3, 4}, {4, 4}};
-/* AZAR: qué mueve cada motor en cada golpe — [color/tono, caída]. En los sintes nunca la NOTA. */
+/* RANDOM: what each engine moves on each hit — [color/pitch, decay]. On synths never the NOTE. */
 static const uint8_t AZ[4][2][2] = {{{0, 2}, {0, 2}}, {{0, 3}, {0, 3}}, {{2, 1}, {0, 1}}, {{0, 2}, {0, 3}}};
-static const uint8_t AZS[8][2] = {{3, 6}, {1, 4}, {2, 5}, {2, 5}, {2, 3}, {4, 1}, {2, 3}, {4, 2}};   /* sh ácido fm cuerdas textura dron dub resonador: color, caída */
+static const uint8_t AZS[8][2] = {{3, 6}, {1, 4}, {2, 5}, {2, 5}, {2, 3}, {4, 1}, {2, 3}, {4, 2}};   /* sh acid fm strings texture drone dub resonator: color, decay */
 
 enum { QK_APPLY, QK_TRIG, QK_MANUAL, QK_PRE, QK_MUTES, QK_KIT };
 
-/* ---- aritmética entera ---- */
+/* ---- integer arithmetic ---- */
 
-/* n / d con 64 bits sin pedirle nada al runtime: sólo se usa al cambiar tempo, swing o LFO */
+/* n / d with 64 bits without asking the runtime for anything: only used when changing tempo, swing or LFO */
 static uint32_t divmod64(uint64_t n, uint32_t d, uint32_t *rem)
 {
     uint64_t q = 0, r = 0;
@@ -23,7 +23,7 @@ static uint32_t divmod64(uint64_t n, uint32_t d, uint32_t *rem)
     if (rem) *rem = (uint32_t)r;
     return (uint32_t)q;
 }
-/* Math.round(num / den) con den > 0 (redondea .5 hacia arriba, también en negativos) */
+/* Math.round(num / den) with den > 0 (rounds .5 up, negatives too) */
 static int32_t rdiv(int32_t num, int32_t den)
 {
     int32_t x = 2 * num + den, d2 = 2 * den;
@@ -33,7 +33,7 @@ static uint32_t rdivu(uint32_t num, uint32_t den_even) { return (num + den_even 
 static int32_t fdiv(int32_t a, int32_t b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-/* tiempo exacto: muestra + fracción en 1/D */
+/* exact time: sample + fraction in 1/D */
 static void tadd(const fg_seq_t *q, uint32_t *s, uint32_t *f, uint32_t qs, uint32_t qf)
 {
     *s += qs; *f += qf;
@@ -46,7 +46,7 @@ static int tcmp(uint32_t s1, uint32_t f1, uint32_t s2, uint32_t f2)
 }
 static uint32_t sr15(const fg_seq_t *q) { return q->sr * 15u; }
 
-/* los tres deltas de tiempo que usa todo: tick con swing hacia adelante/atrás y duración de paso */
+/* the three time deltas everything uses: tick with swing forward/back and step duration */
 static void retime(fg_seq_t *q)
 {
     uint32_t D0 = q->D, D = (uint32_t)q->bpm * 20000u;
@@ -54,19 +54,19 @@ static void retime(fg_seq_t *q)
     q->dt_q[0] = divmod64(b * (10000u + 66u * q->swing), D, &q->dt_r[0]);
     q->dt_q[1] = divmod64(b * (10000u - 66u * q->swing), D, &q->dt_r[1]);
     for (int i = 0; i < 3; i++) q->sd_q[i] = divmod64(b * MULT[i] * 10000u, D, &q->sd_r[i]);
-    if (D0 && D0 != D) {                         /* las fracciones pendientes pasan al nuevo denominador */
+    if (D0 && D0 != D) {                         /* the pending fractions move to the new denominator */
         q->tickF = divmod64((uint64_t)q->tickF * D, D0, 0);
         for (int i = 0; i < q->nq; i++) q->q[i].f = divmod64((uint64_t)q->q[i].f * D, D0, 0);
     }
     q->D = D;
 }
-/* dTick(n): los pares de ticks (un 1/16) se alternan largo/corto */
+/* dTick(n): pairs of ticks (one 1/16) alternate long/short */
 static void dtick(const fg_seq_t *q, uint32_t n, uint32_t *qs, uint32_t *qf) { *qs = q->dt_q[(n >> 1) & 1u]; *qf = q->dt_r[(n >> 1) & 1u]; }
 
 static uint32_t lfo_inc(const fg_seq_t *q, unsigned rate)
 {
-    uint32_t e = fg_exp2_q16(rate * 9u * 65536u / 127u);        /* 2^(rate·9/127) en Q16 */
-    return divmod64((uint64_t)e * 32768u, q->sr * 10u, 0);     /* 0.05 Hz · e → fase de 32 bits por muestra */
+    uint32_t e = fg_exp2_q16(rate * 9u * 65536u / 127u);        /* 2^(rate·9/127) in Q16 */
+    return divmod64((uint64_t)e * 32768u, q->sr * 10u, 0);     /* 0.05 Hz · e → 32-bit phase per sample */
 }
 
 /* ---- salida ---- */
@@ -106,7 +106,7 @@ static fg_seq_q_t *push(fg_seq_t *q, unsigned kind, unsigned t, uint32_t s, uint
     return e;
 }
 
-/* ---- notas y rebanadas relativas ---- */
+/* ---- notes and relative slices ---- */
 
 static int relNote(int base, int lk)
 {
@@ -121,7 +121,7 @@ static unsigned loadLocks(const fg_seq_t *q, unsigned t, const uint8_t *lk, uint
     for (unsigned n = 0; n < 8; n++) {
         if (lk[n] == FG_NONE) continue;
         int v = lk[n];
-        if (t >= 4 && n == 0) v = relNote(b[0], v + q->transp + q->ttr[t]);   /* (el modelo 3 ya no es CHOPS: nota como los demás) */
+        if (t >= 4 && n == 0) v = relNote(b[0], v + q->transp + q->ttr[t]);   /* (model 3 is no longer CHOPS: a note like the rest) */
         else if (t < 4 && n == 0 && q->ttr[t]) v = clampi(v + q->ttr[t] * 2, 0, 127);
         buf[n] = (uint8_t)v; mask |= 1u << n;
     }
@@ -133,7 +133,7 @@ static unsigned loadLocks(const fg_seq_t *q, unsigned t, const uint8_t *lk, uint
     return mask;
 }
 
-/* AZAR: Math.round(base + (Math.random()·2 − 1)·(az/127)·S), exacto con r/2^32 */
+/* RANDOM: Math.round(base + (Math.random()·2 − 1)·(az/127)·S), exact with r/2^32 */
 static int jitter(uint32_t r, int base, unsigned az, unsigned S)
 {
     int64_t num = ((int64_t)2 * r - ((int64_t)1 << 32)) * (int64_t)(az * S) * 2 + ((int64_t)127 << 32);
@@ -151,7 +151,7 @@ static void fire(fg_seq_t *q, fg_seq_ev_t *e, unsigned t, int vel, const uint8_t
     uint8_t lk[8];
     fg_copy(lk, lk0, 8);
     unsigned az = q->azar[t];
-    if (az) {                                     /* cada golpe un poco distinto: color/tono ±19, caída ±16, fuerza -30 */
+    if (az) {                                     /* every hit a little different: color/pitch ±19, decay ±16, strength -30 */
         unsigned m = q->model[t];
         const uint8_t *tg = t < 4 ? AZ[t][m & 1u] : AZS[m < 8 ? m : 0];
         const uint8_t *b = q->pbase[t][m];
@@ -168,9 +168,9 @@ static void fire(fg_seq_t *q, fg_seq_ev_t *e, unsigned t, int vel, const uint8_t
     e->vel = (uint8_t)vel; e->len = gate; e->flags = (uint8_t)flags;
 }
 
-/* ---- patrón ---- */
+/* ---- pattern ---- */
 
-/* at: cuándo empieza a sonar (tocando); sin at, ya: su sonido entra al instante */
+/* at: when it starts to sound (while playing); without at, now: its sound enters at once */
 static void switchTo(fg_seq_t *q, unsigned p, const uint32_t *at)
 {
     q->cur = (uint8_t)p;
@@ -196,7 +196,7 @@ void fg_seq_chain(fg_seq_t *q, const uint8_t *list, unsigned n)
     if (q->playing && list[0] == q->cur) { q->queued = -1; ev_pat(q, -1); }
     else fg_seq_queue(q, list[0]);
 }
-/* largo del patrón en ticks: lo que dura su pista más larga, redondeado a compases */
+/* pattern length in ticks: what its longest track lasts, rounded to bars */
 static uint32_t patTicks(const fg_seq_t *q)
 {
     uint32_t m = 16;
@@ -218,7 +218,7 @@ static int passes(fg_seq_t *q, unsigned t, const fg_step_t *st)
     return 1;
 }
 
-/* FILL sin pasos de fill en el patrón: el fill lo pone el secuenciador (caja y percusión) */
+/* FILL with no fill steps in the pattern: the sequencer supplies the fill (snare and percussion) */
 static int has_fill(const fg_pattern_t *pat)
 {
     for (unsigned t = 0; t < FG_SEQ_T; t++)
@@ -232,7 +232,7 @@ static int preHas(const fg_seq_t *q, int32_t key)
     return 0;
 }
 
-/* decide qué pasa en el tick dk (que suena en "at"); se llama 2 ticks antes */
+/* decides what happens at tick dk (which sounds at "at"); called 2 ticks ahead */
 static void decide(fg_seq_t *q, uint32_t dk, uint32_t atS, uint32_t atF)
 {
     uint32_t span = patTicks(q);
@@ -263,8 +263,8 @@ static void decide(fg_seq_t *q, uint32_t dk, uint32_t atS, uint32_t atF)
         const fg_step_t *st = &tr->st[s];
         fg_seq_q_t *e = push(q, QK_APPLY, t, atS, atF);
         if (e) { e->st = (uint8_t)s; fg_copy(e->lk, st->lk, 12); for (unsigned i = 0; i < 8; i++) e->au[i] = (uint8_t)FG_AU_GET(st, i); }
-        fg_step_t fs;                                             /* el fill automático: la caja en dieciseisavos que crecen */
-        unsigned b16 = (unsigned)s % 16u;                         /* (redoble al final), la percusión a contratiempo */
+        fg_step_t fs;                                             /* the automatic fill: the snare in growing sixteenths */
+        unsigned b16 = (unsigned)s % 16u;                         /* (a roll at the end), the percussion off the beat */
         if (autofill && (t == 1 || t == 3)) {
             fs = *st; fs.c = 0; fs.p = 100; fs.u = 0;
             if (t == 1) { fs.v = b16 % 4u == 0 ? 2 : 1; fs.r = b16 >= 14u ? 2 : 1; }
@@ -273,11 +273,11 @@ static void decide(fg_seq_t *q, uint32_t dk, uint32_t atS, uint32_t atF)
         }
         if (!st->v || ((q->perf & FG_SEQ_NOKICK) && t == 0) || ((q->perf & FG_SEQ_SOLOPERC) && t >= 4)) continue;
         if (!passes(q, t, st)) continue;
-        if (q->dens[t] < 127u && st->v != 2 && (fg_rand(&q->rng) >> 25) >= q->dens[t]) continue;   /* DENSIDAD: los acentos se quedan */
+        if (q->dens[t] < 127u && st->v != 2 && (fg_rand(&q->rng) >> 25) >= q->dens[t]) continue;   /* DENSITY: the accents stay */
         int vel = st->v == 2 ? 127 : 100, r = st->r ? st->r : 1;
         if (st == &fs && t == 1) vel = 64 + (int)(b16 * 63u / 15u);
         int32_t micro = rdiv(st->u * S * m, 32 * bpm);
-        if (q->hum[t]) {                                          /* HUMANO: hasta ±1/64 de nota y −30 de fuerza */
+        if (q->hum[t]) {                                          /* HUMAN: up to ±1/64 note and −30 strength */
             int32_t j = (int32_t)(fg_rand(&q->rng) >> 16) - 32768;
             micro += (int32_t)(((int64_t)j * q->hum[t] * S * m) >> 15) / (127 * 4 * bpm);
             vel -= (int)((fg_rand(&q->rng) >> 16) * q->hum[t] * 30u >> 16) / 127;
@@ -293,7 +293,7 @@ static void decide(fg_seq_t *q, uint32_t dk, uint32_t atS, uint32_t atF)
             fg_copy(g->lk, st->lk, 12); g->len = gate; g->first = k == 0;
         }
     }
-    /* la caja con anticipación empieza a crecer antes de sus pasos */
+    /* the snare with lookahead starts to grow before its steps */
     unsigned ahead = q->ahead[1];
     const fg_track_t *tr = &pat->tr[1];
     if (ahead > 0 && pk % MULT[tr->spd] == 0) {
@@ -308,7 +308,7 @@ static void decide(fg_seq_t *q, uint32_t dk, uint32_t atS, uint32_t atF)
             if (preHas(q, key)) continue;
             uint32_t ss = hs - (uint32_t)L, sf = hf;
             int32_t plen = L;
-            if (tcmp(atS, atF, ss, sf) >= 0) {                      /* empieza ya: dura hitAt − at, redondeado */
+            if (tcmp(atS, atF, ss, sf) >= 0) {                      /* starts now: lasts hitAt − at, rounded */
                 uint32_t ds = hs - atS, df = hf;
                 if (df < atF) { ds--; df += q->D; }
                 df -= atF;
@@ -328,7 +328,7 @@ static void decide(fg_seq_t *q, uint32_t dk, uint32_t atS, uint32_t atF)
 /* ---- LFO ---- */
 
 static void restoreLfo2(fg_seq_t *q, unsigned t, fg_seq_ev_t *e);
-/* la perilla que movía el LFO regresa a su valor (el que llama ya vio que había LFO sonando) */
+/* the knob the LFO was moving returns to its value (the caller already saw an LFO was playing) */
 static void restoreLfo(fg_seq_t *q, unsigned t, fg_seq_ev_t *e)
 {
     unsigned dest = q->lfo[t][0], m = q->model[t];
@@ -362,7 +362,7 @@ static void restoreLfo2(fg_seq_t *q, unsigned t, fg_seq_ev_t *e)
 static void runLfo(fg_seq_t *q, unsigned n, fg_seq_ev_t *out, int *no, int cap)
 {
     int32_t off2[FG_SEQ_T];
-    for (unsigned t = 0; t < FG_SEQ_T; t++) {                 /* el segundo: avanza y dice cuánto mueve */
+    for (unsigned t = 0; t < FG_SEQ_T; t++) {                 /* the second: advances and says how much it moves */
         off2[t] = 0;
         unsigned d1 = q->lfo[t][0], d2 = q->lfo2[t][0], dep2 = q->lfo2[t][2];
         if (!dep2) { if (q->lfo2LastD[t] >= 0) restoreLfo2(q, t, emit(out, no, cap, 0, FG_EV_PARAM, t)); continue; }
@@ -370,7 +370,7 @@ static void runLfo(fg_seq_t *q, unsigned n, fg_seq_ev_t *out, int *no, int cap)
         if (ph < old) q->lfo2SH[t] = fg_noise(&q->lfo_rng);
         q->lfo2Ph[t] = ph;
         off2[t] = (lfo_wave(ph, q->lfo2[t][3], q->lfo2SH[t]) * (int32_t)dep2 * 2 + 65536) >> 17;
-        if (q->lfo[t][2] && d1 == d2) {                       /* la misma perilla: se suma en el primero */
+        if (q->lfo[t][2] && d1 == d2) {                       /* the same knob: it adds into the first */
             if (q->lfo2LastD[t] >= 0 && q->lfo2LastD[t] != (int16_t)d1) restoreLfo2(q, t, emit(out, no, cap, 0, FG_EV_PARAM, t));
             q->lfo2LastD[t] = -1;
             continue;
@@ -382,7 +382,7 @@ static void runLfo(fg_seq_t *q, unsigned n, fg_seq_ev_t *out, int *no, int cap)
             ev_param(emit(out, no, cap, 0, FG_EV_PARAM, t), m, d2, (unsigned)v, FG_EVF_LFO);
             q->lfo2LastD[t] = (int16_t)d2; q->lfo2LastV[t] = (int16_t)v;
         }
-        off2[t] = 0;                                          /* (ya se mandó solo) */
+        off2[t] = 0;                                          /* (already sent on its own) */
     }
     for (unsigned t = 0; t < FG_SEQ_T; t++) {
         if (q->lfo2[t][2] && q->lfo[t][2] && q->lfo2[t][0] == q->lfo[t][0])
@@ -397,7 +397,7 @@ static void runLfo(fg_seq_t *q, unsigned n, fg_seq_ev_t *out, int *no, int cap)
             continue;
         }
         uint32_t old = q->lfoPh[t], ph = old + q->lfoInc[t] * n;
-        if (ph < old) q->lfoSH[t] = fg_noise(&q->lfo_rng);     /* su propio azar: no mueve el de los pasos */
+        if (ph < old) q->lfoSH[t] = fg_noise(&q->lfo_rng);     /* its own random: doesn't move the steps' */
         q->lfoPh[t] = ph;
         int32_t w = lfo_wave(ph, shape, q->lfoSH[t]);
         unsigned m = q->model[t];
@@ -433,7 +433,7 @@ static void runEvent(fg_seq_t *q, const fg_seq_q_t *e, unsigned at, fg_seq_ev_t 
     case QK_TRIG:
     case QK_MANUAL: {
         fg_seq_ev_t *g = emit(out, no, cap, at, FG_EV_TRIG, t);
-        if (g) { g->s = e->st; if (e->kind == QK_MANUAL) g->a = e->st; }   /* (la nota a mano lleva su tecla) */
+        if (g) { g->s = e->st; if (e->kind == QK_MANUAL) g->a = e->st; }   /* (the hand-played note carries its key) */
         fire(q, g, t, e->vel, e->lk, e->len, e->kind == QK_MANUAL ? FG_EVF_MANUAL : e->first ? FG_EVF_FIRST : 0);
         break; }
     case QK_PRE: { fg_seq_ev_t *p = emit(out, no, cap, at, FG_EV_PRE, t); if (p) p->len = e->len; break; }
@@ -474,7 +474,7 @@ int fg_seq_process(fg_seq_t *q, unsigned n, fg_seq_ev_t *out, int cap)
     uint8_t due[FG_SEQ_QMAX];
     int nd = 0;
     for (int i = 0; i < q->nq; i++) if ((int32_t)(q->q[i].s - end) < 0) due[nd++] = (uint8_t)i;
-    for (int i = 1; i < nd; i++) {                                /* orden estable por tiempo exacto */
+    for (int i = 1; i < nd; i++) {                                /* stable order by exact time */
         uint8_t x = due[i]; int j = i - 1;
         while (j >= 0 && tcmp(q->q[due[j]].s, q->q[due[j]].f, q->q[x].s, q->q[x].f) > 0) { due[j + 1] = due[j]; j--; }
         due[j + 1] = x;
@@ -488,7 +488,7 @@ int fg_seq_process(fg_seq_t *q, unsigned n, fg_seq_ev_t *out, int cap)
         o = at;
         runEvent(q, e, (unsigned)at, out, &no, cap);
     }
-    if (nd) {                                                     /* saca de la cola lo que ya sonó */
+    if (nd) {                                                     /* takes out of the queue what has already sounded */
         int w = 0;
         for (int i = 0; i < q->nq; i++) if ((int32_t)(q->q[i].s - end) >= 0) { if (w != i) q->q[w] = q->q[i]; w++; }
         q->nq = (uint16_t)w;

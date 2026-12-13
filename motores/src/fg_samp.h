@@ -1,45 +1,45 @@
-/* SAMPLE: el mismo motor en las 8 pistas. Toca un sample de la flash: los de fábrica (BOMBOS, CAJAS, TEXTURAS) o
- * los que mandaste desde la app (TUYOS).
- * AFINA SAMPLE INICIO CAÍDA | CORTE CRUJIDO MODO NIVEL
- *   AFINA: ±24 semitonos en la percusión (64 = como es); en los sintes es la nota (las teclas lo tocan cromático,
- *   C4 = como es). SAMPLE: cuál (los bancos tienen lugares fijos: un proyecto no cambia de sample si agregas uno).
- *   INICIO: desde dónde. CAÍDA: lo acorta (127 = entero). CORTE: abajo de 64 quita agudos, arriba quita graves.
- *   CRUJIDO: menos bits y menos muestras. MODO: GOLPE, LAZO (repite; en los sintes, mientras se sostiene),
- *   REVERSA. NIVEL: el volumen, que satura suave arriba de ~64.
- * Se decodifica un bloque de 64 muestras a la vez (128 bytes por voz); la reversa lo lee al revés. */
+/* SAMPLE: the same engine on all 8 tracks. Plays a sample from flash: the factory ones (KICKS, SNARES, TEXTURES) or
+ * the ones you sent from the app (YOURS).
+ * TUNE SAMPLE START DECAY | CUTOFF CRUSH MODE LEVEL
+ *   TUNE: ±24 semitones on percussion (64 = as is); on synths it's the note (the keys play it chromatically,
+ *   C4 = as is). SAMPLE: which one (the banks have fixed places: a project doesn't change sample if you add one).
+ *   START: from where. DECAY: shortens it (127 = whole). CUTOFF: below 64 removes highs, above removes lows.
+ *   CRUSH: fewer bits and fewer samples. MODE: HIT, LOOP (repeats; on synths, while held),
+ *   REVERSE. LEVEL: the volume, which saturates softly above ~64.
+ * One block of 64 samples is decoded at a time (128 bytes per voice); reverse reads it backwards. */
 #pragma once
 #include <stdint.h>
 #include "fg_samples.h"
 
 enum { FGSV_GOLPE, FGSV_LAZO, FGSV_REVERSA };
-/* los lugares de cada banco en la perilla SAMPLE (0..127) */
+/* the places of each bank on the SAMPLE knob (0..127) */
 enum { FGSB_BOMBOS = 0, FGSB_CAJAS = 24, FGSB_TEXTURAS = 48, FGSB_TUYOS = 96, FGSB_END = 128 };
-#define FGS_USR 32                           /* samples del usuario (TUYOS) */
+#define FGS_USR 32                           /* user samples (YOURS) */
 
 typedef struct {
     uint8_t on, mode, rel, crush_n, crush_k, lp, seg;
     const fg_sample_t *s;
-    int16_t buf[64], after, loopv;           /* el bloque que suena (64 muestras), la siguiente, y la del principio del lazo */
+    int16_t buf[64], after, loopv;           /* the block that sounds (64 samples), the next one, and the one at the start of the loop */
     int32_t blk, pos;
     uint32_t frac, step, lps, lpe;           /* lazo: desde lps hasta lpe */
-    int32_t amp, kd, kill, att;              /* Q30; la entrada (sin clic al empezar a la mitad) Q15 */
-    int32_t m, dm;                           /* ganancia de esta muestra (envolvente × NIVEL, Q13) y su paso */
+    int32_t amp, kd, kill, att;              /* Q30; the input (no click when starting halfway) Q15 */
+    int32_t m, dm;                           /* gain of this sample (envelope × LEVEL, Q13) and its step */
     int32_t g, y0, y1, hp;                   /* CORTE: dos polos; hp = 1 quita graves */
-    int32_t gain, crush_y, crush_m;          /* NIVEL Q12; CRUJIDO: muestra sostenida y máscara de bits */
+    int32_t gain, crush_y, crush_m;          /* LEVEL Q12; CRUSH: held sample and bit mask */
 } fg_sampv_t;
 
-/* los de la app: los llena la plataforma (fbx: desde la flash); name tiene que vivir mientras esté puesto */
+/* the app's: the platform fills them (fbx: from flash); name must live as long as it's set */
 extern fg_sample_t fg_usr[FGS_USR];
 extern uint32_t fg_usr_mask;
 
-/* el sample de un valor de la perilla (si ese lugar está vacío, el anterior que haya); 0 si no hay ninguno */
+/* the sample for a knob value (if that place is empty, the previous one there is); 0 if there's none */
 const fg_sample_t *fg_samp_at(unsigned v);
 int fg_samp_valid(unsigned v);
 unsigned fg_samp_bank(unsigned v);           /* 0 BOMBOS, 1 CAJAS, 2 TEXTURAS, 3 TUYOS */
-/* el siguiente lugar con sample en esa dirección (para girar la perilla); el mismo si no hay más */
+/* the next place with a sample in that direction (for turning the knob); the same if there are no more */
 unsigned fg_samp_step(unsigned v, int dir);
 
-/* synth: AFINA es la nota (note_q8 de la pista); si no, ±24 semitonos */
+/* synth: TUNE is the note (the track's note_q8); otherwise ±24 semitones */
 void fg_sampv_trig(fg_sampv_t *v, const uint8_t *p, unsigned vel, int synth, int32_t note_q8);
-void fg_sampv_release(fg_sampv_t *v);       /* LAZO en un sinte: soltar la nota */
-void fg_sampv_render(fg_sampv_t *v, int32_t *out, unsigned n);   /* suma en out */
+void fg_sampv_release(fg_sampv_t *v);       /* LOOP on a synth: release the note */
+void fg_sampv_render(fg_sampv_t *v, int32_t *out, unsigned n);   /* adds into out */

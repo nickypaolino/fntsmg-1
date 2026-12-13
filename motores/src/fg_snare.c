@@ -7,16 +7,16 @@ static const uint8_t DEF[FGS_MODELS][FGS_NP] = {
 };
 static int32_t sq2(unsigned v) { return (int32_t)(v * v * 2u); }
 
-/* coeficiente de un filtro de estado variable: 2 sin(pi fc / SR) en Q15 */
+/* coefficient of a state-variable filter: 2 sin(pi fc / SR) in Q15 */
 static int32_t svf_f(uint32_t fc_hz)
 {
     return 2 * fg_sin(fg_inc(fc_hz << 8) >> 1);
 }
 
 /* ------------------------------------------------------------- caja --- */
-/* La caja de las máquinas (909 / 808): dos tonos del parche (el segundo a ×1.6, como la 909) que caen de afinación al
- * golpe, ruido brillante con su propia caída y un chasquido de ruido al principio. Lo que la hace pegar: el cuerpo
- * sostenido unos ms y la saturación (PEGADA), y que ya no sale 6 dB abajo. */
+/* The machine snare (909 / 808): two head tones (the second at ×1.6, like the 909) that fall in pitch on the
+ * hit, bright noise with its own decay and a noise snap at the start. What makes it hit: the body
+ * held a few ms and the saturation (PUNCH), and that it no longer comes out 6 dB down. */
 static void voice_trig(fgs_voice_t *v, const uint8_t *p, unsigned vel)
 {
     uint32_t f_q8 = (uint32_t)(((uint64_t)(120u * 256u) * fg_exp2_q16((uint32_t)((uint64_t)p[0] * 65536u * 1737u / 127000u))) >> 16);   /* TONO 120..400 Hz */
@@ -28,22 +28,22 @@ static void voice_trig(fgs_voice_t *v, const uint8_t *p, unsigned vel)
     v->ph[0] = 0x40000000u; v->ph[1] = 0;
     v->amp[0] = a; v->amp[1] = a / 5 * 3;
     v->k[0] = FG_DECAY[idx]; v->k[1] = FG_DECAY[idx - 8u];
-    v->g = 9000 + (int32_t)p[1] * 190;                              /* y cuánto se oye */
-    v->tenv = FG_ONE30; v->kt16 = fg_pow16(FG_DECAY[38]);              /* cae de afinación en ~25 ms */
-    v->depth = 80000000 + (int32_t)p[5] * 700000;                    /* de +30 % a +63 % al golpe: más chasquido, más caída */
-    v->wire = a; v->kw = fg_decay(p[3], 62, 108);                    /* CAÍDA del ruido: 90 ms .. 1.3 s */
+    v->g = 9000 + (int32_t)p[1] * 190;                              /* and how much it's heard */
+    v->tenv = FG_ONE30; v->kt16 = fg_pow16(FG_DECAY[38]);              /* falls in pitch in ~25 ms */
+    v->depth = 80000000 + (int32_t)p[5] * 700000;                    /* from +30 % to +63 % on the hit: more snap, more fall */
+    v->wire = a; v->kw = fg_decay(p[3], 62, 108);                    /* noise DECAY: 90 ms .. 1.3 s */
     v->wlvl = fg_amount(p[2], 60000);                                /* RUIDO */
     v->snap = a; v->ksnap = FG_DECAY[30];                              /* chasquido: ~15 ms */
     v->slvl = fg_amount(p[5] > 90u ? 90u : p[5], 50000);
-    uint32_t fhp = 300u + p[4] * 3700u / 127u;                       /* BRILLO: el ruido desde 0.3 .. 4 kHz y hasta 6 .. 14 kHz */
+    uint32_t fhp = 300u + p[4] * 3700u / 127u;                       /* BRIGHT: the noise from 0.3 .. 4 kHz up to 6 .. 14 kHz */
     v->chp = (int32_t)(fhp * 467u / 100u);
     v->clp = 20000 + (int32_t)p[4] * 80;
     v->hpz = v->lpz = 0;
-    v->click = p[5] > 90u ? a : 0; v->kc = FG_DECAY[22]; v->clvl = (int32_t)(p[5] > 90u ? (p[5] - 90u) * 700u : 0u);   /* el aro */
+    v->click = p[5] > 90u ? a : 0; v->kc = FG_DECAY[22]; v->clvl = (int32_t)(p[5] > 90u ? (p[5] - 90u) * 700u : 0u);   /* the rim */
     v->rph[0] = v->rph[1] = 0;
     v->rinc[0] = fg_inc(640u << 8); v->rinc[1] = fg_inc(1520u << 8);
-    v->hold = (int32_t)(p[6] * 9u);                                    /* PEGADA: el cuerpo se sostiene hasta ~26 ms */
-    v->drive = 4096 + (int32_t)(p[6] * 4096u * 3u / 127u);             /* y satura x1..x4 */
+    v->hold = (int32_t)(p[6] * 9u);                                    /* PUNCH: the body is held up to ~26 ms */
+    v->drive = 4096 + (int32_t)(p[6] * 4096u * 3u / 127u);             /* and saturates x1..x4 */
     v->kill = 0;
     v->cnt = 0; v->on = 1;
 }
@@ -69,7 +69,7 @@ static void voice_render(fgs_voice_t *v, int32_t lvl, int32_t *out, unsigned n)
         v->wire = fg_mul30(v->wire, kill ? kill : v->kw);
         v->snap = fg_mul30(v->snap, kill ? kill : v->ksnap);
         s = fg_soft((int32_t)(((int64_t)s * v->drive) >> 12));
-        if (v->click > 2000) {                                        /* palo contra el aro, encima de la saturación */
+        if (v->click > 2000) {                                        /* stick against the rim, on top of the saturation */
             int32_t r = (fg_sin(v->rph[0]) + (fg_sin(v->rph[1]) >> 1)) >> 1;
             s += fg_mul15(fg_mul30(r + (fg_noise(&v->seed) >> 3), v->click), v->clvl);
             v->rph[0] += v->rinc[0]; v->rph[1] += v->rinc[1];
@@ -81,32 +81,32 @@ static void voice_render(fgs_voice_t *v, int32_t lvl, int32_t *out, unsigned n)
 }
 
 /* ------------------------------------------------------------ aplauso --- */
-/* Ruido por una banda (700..2.6 kHz). Cada ráfaga entra de golpe y se apaga en ~5 ms; las palmas llegan
- * con separación despareja y fuerza al azar. La última deja la cola (CAÍDA); SALA es otra cola, oscura y
- * más larga, mezclada aparte para que se oiga aunque la cola principal sea corta. */
+/* Noise through a band (700..2.6 kHz). Each burst comes in at once and fades in ~5 ms; the claps arrive
+ * unevenly spaced and with random strength. The last one leaves the tail (DECAY); ROOM is another tail, dark and
+ * longer, mixed separately so it's heard even if the main tail is short. */
 static void clap_trig(fgs_clap_t *c, const uint8_t *p, unsigned vel)
 {
     int32_t a = (int32_t)((int64_t)FG_ONE30 * vel / 127);
     uint32_t fc = (uint32_t)((700ull * fg_exp2_q16((uint32_t)((uint64_t)p[0] * 65536u * 1893u / 127000u))) >> 16);   /* 700 Hz .. 2.6 kHz */
     c->sf = svf_f(fc);
-    c->sq = 40000 - (int32_t)(p[5] * 260u);                       /* COLOR: banda ancha y crujiente .. angosta y con tono (Q 0.8..5) */
-    c->gain = c->sq;                                               /* la banda angosta suena más fuerte: se compensa */
-    c->left = (uint8_t)(p[1] * 5u / 127u);                         /* PALMAS: 1..6 ráfagas */
+    c->sq = 40000 - (int32_t)(p[5] * 260u);                       /* COLOR: wide and crunchy band .. narrow and pitched (Q 0.8..5) */
+    c->gain = c->sq;                                               /* the narrow band sounds louder: compensated */
+    c->left = (uint8_t)(p[1] * 5u / 127u);                         /* CLAPS: 1..6 bursts */
     c->gap = 176u + p[2] * 1146u / 127u;                           /* SEPARA: 4..30 ms */
     c->a = a; c->t = 0; c->next = 0;
     c->env = 0; c->kb = FG_DECAY[12];
-    c->tail = 0; c->kt = fg_decay(p[3], 50, 104);                  /* CAÍDA: ~50 ms .. ~1.2 s */
-    c->room = 0; c->kr = fg_decay(p[3] / 2u + 64u, 70, 116);       /* la sala dura más que la cola */
+    c->tail = 0; c->kt = fg_decay(p[3], 50, 104);                  /* DECAY: ~50 ms .. ~1.2 s */
+    c->room = 0; c->kr = fg_decay(p[3] / 2u + 64u, 70, 116);       /* the room lasts longer than the tail */
     c->rlvl = fg_amount(p[4], 30000);
-    c->hold = (int32_t)(p[6] * 8u);                                /* PEGADA: sostiene la cola hasta ~23 ms */
-    c->drive = 4096 + (int32_t)(p[6] * 4096u * 3u / 127u);         /* y satura x1..x4 */
+    c->hold = (int32_t)(p[6] * 8u);                                /* PUNCH: holds the tail up to ~23 ms */
+    c->drive = 4096 + (int32_t)(p[6] * 4096u * 3u / 127u);         /* and saturates x1..x4 */
     c->lo = c->bp = c->lo2 = c->bp2 = c->rlp = 0; c->kill = 0; c->on = 1;
 }
 
 static void clap_render(fgs_clap_t *c, int32_t lvl, int32_t *out, unsigned n)
 {
     for (unsigned i = 0; i < n && c->on; i++) {
-        if (c->t == c->next && !c->kill) {                        /* llega una palma */
+        if (c->t == c->next && !c->kill) {                        /* a clap arrives */
             uint32_t r = fg_rand(&c->seed);
             int32_t force = 21000 + (int32_t)((r >> 16) % 11768u); /* 0.65 .. 1.0 */
             c->env = fg_mul15(c->a, force);
@@ -120,11 +120,11 @@ static void clap_render(fgs_clap_t *c, int32_t lvl, int32_t *out, unsigned n)
         int32_t hi = fg_mul15(nz, c->gain) - c->lo - fg_mul15(c->sq, c->bp);
         c->bp += fg_mul15(c->sf, hi);
         c->bp = fg_clamp16(c->bp); c->lo = fg_clamp16(c->lo);
-        c->lo2 += fg_mul15(c->sf, c->bp2);                         /* segunda banda igual: faldas de 12 dB/oct */
+        c->lo2 += fg_mul15(c->sf, c->bp2);                         /* second identical band: 12 dB/oct skirts */
         int32_t hi2 = fg_mul15(c->bp, c->gain) - c->lo2 - fg_mul15(c->sq, c->bp2);
         c->bp2 += fg_mul15(c->sf, hi2);
         c->bp2 = fg_clamp16(c->bp2); c->lo2 = fg_clamp16(c->lo2);
-        int32_t s = fg_mul30(c->bp2 * 6, c->env + c->tail);                 /* (+6 dB: el aplauso quedaba 12 dB abajo del bombo) */
+        int32_t s = fg_mul30(c->bp2 * 6, c->env + c->tail);                 /* (+6 dB: the clap came out 12 dB below the kick) */
         c->rlp += fg_mul15(nz - c->rlp, 5000);                     /* sala: ruido oscuro (~1.2 kHz) */
         s += fg_mul15(fg_mul30(c->rlp * 2, c->room), c->rlvl);
         s = fg_soft((int32_t)(((int64_t)s * c->drive) >> 12));

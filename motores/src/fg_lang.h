@@ -11,5 +11,5 @@ enum { FG_ES, FG_EN, FG_PT, FG_LANGS };
 extern uint8_t fg_lang;
 extern const char *const FG_LANG_NAME[FG_LANGS];
 void fg_tr(const char *s, char *out, unsigned cap);
-/* el texto de una entrada de la tabla en el idioma de ahora (para la app: META); 0 si no está */
+/* the text of a table entry in the current language (for the app: META); 0 if it isn't there */
 const char *fg_tr_word(const char *s);

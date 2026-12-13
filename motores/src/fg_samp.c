@@ -2,7 +2,7 @@
 #include "fg_dsp.h"
 #include "fg_tables.h"
 
-fg_sample_t fg_usr[FGS_USR] FG_POOL;                  /* (vale lo que diga fg_usr_mask, que sí arranca en 0) */
+fg_sample_t fg_usr[FGS_USR] FG_POOL;                  /* (it's whatever fg_usr_mask says, which does start at 0) */
 uint32_t fg_usr_mask;
 
 static const fg_sample_t *slot(unsigned v)
@@ -28,9 +28,9 @@ unsigned fg_samp_step(unsigned v, int dir)
     return v;
 }
 
-/* el bloque blk en buf y, en after, la primera muestra del siguiente: se decodifica de a 64 (leer la flash muestra por
- * muestra, con el código corriendo de la misma flash, llenaba la caché del núcleo 0: con la percusión en SAMPLE se
- * perdían bloques de audio) */
+/* block blk into buf and, in after, the first sample of the next one: decoded 64 at a time (reading the flash sample by
+ * sample, with the code running from the same flash, filled core 0's cache: with the percussion on SAMPLE,
+ * audio blocks were lost) */
 static void load(fg_sampv_t *v, int32_t blk)
 {
     uint32_t nb = (uint32_t)blk + 1u;
@@ -50,7 +50,7 @@ void fg_sampv_trig(fg_sampv_t *v, const uint8_t *p, unsigned vel, int synth, int
     if (d > 36 * 256) d = 36 * 256; else if (d < -48 * 256) d = -48 * 256;
     uint32_t r = d >= 0 ? fg_exp2_q16((uint32_t)(d * 65536 / (12 * 256))) : (uint32_t)(((uint64_t)65536u << 16) / fg_exp2_q16((uint32_t)(-d * 65536 / (12 * 256))));
     uint64_t st = ((uint64_t)r * s->rate) / 44100u;
-    v->step = (uint32_t)(st > (16u << 16) ? 16u << 16 : st);   /* (más rápido, el decodificador no alcanza) */
+    v->step = (uint32_t)(st > (16u << 16) ? 16u << 16 : st);   /* (faster; the decoder can't keep up) */
     uint32_t start = (uint32_t)((uint64_t)s->len * p[2] / 128u);
     v->lp = 0;
     if (v->mode == FGSV_LAZO) {
@@ -64,7 +64,7 @@ void fg_sampv_trig(fg_sampv_t *v, const uint8_t *p, unsigned vel, int synth, int
     v->amp = (int32_t)((int64_t)FG_ONE30 * vel / 127);
     v->kd = p[3] >= 120u ? FG_ONE30 : fg_decay(p[3], 30, 110);
     v->kill = 0; v->rel = 0; v->seg = 0;
-    v->att = start || v->mode == FGSV_REVERSA ? 0 : 32767;   /* ~1.5 ms de entrada si no empieza en 0 */
+    v->att = start || v->mode == FGSV_REVERSA ? 0 : 32767;   /* ~1.5 ms fade-in if it doesn't start at 0 */
     unsigned c = p[4];
     v->hp = c > 65u;
     v->g = c >= 63u && c <= 65u ? 32767 : FG_CUT_G[c < 63u ? 300u + c * 700u / 64u : 100u + (c - 66u) * 700u / 61u];
@@ -78,7 +78,7 @@ void fg_sampv_trig(fg_sampv_t *v, const uint8_t *p, unsigned vel, int synth, int
 }
 void fg_sampv_release(fg_sampv_t *v) { if (v->mode == FGSV_LAZO) v->rel = 1; }
 
-/* la siguiente muestra de la cabeza (interpolada) y avanza; 0 al terminar */
+/* the head's next sample (interpolated) and advances; 0 at the end */
 static int32_t head_next(fg_sampv_t *v)
 {
     int32_t j = v->pos & 63, a = v->buf[j], b, f;
@@ -110,7 +110,7 @@ static int32_t head_next(fg_sampv_t *v)
 void fg_sampv_render(fg_sampv_t *v, int32_t *out, unsigned n)
 {
     for (unsigned i = 0; i < n && v->on; i++) {
-        if (!v->seg) {                                    /* la envolvente, de 16 en 16 muestras y en línea recta */
+        if (!v->seg) {                                    /* the envelope, in 16-sample steps and in a straight line */
             int32_t k = v->kd != FG_ONE30 ? fg_pow16(v->kd) : FG_ONE30, a0 = v->amp, a1;
             if (v->rel) k = fg_mul30(k, fg_pow16(FG_DECAY[66]));   /* LAZO soltado: ~16 ms */
             if (v->kill) k = fg_mul30(k, fg_pow16(v->kill));
@@ -125,7 +125,7 @@ void fg_sampv_render(fg_sampv_t *v, int32_t *out, unsigned n)
         int32_t x = head_next(v);
         if (v->g < 32000) { v->y0 += (v->g * ((x - v->y0) >> 1)) >> 14; v->y1 += (v->g * ((v->y0 - v->y1) >> 1)) >> 14; x = v->hp ? x - v->y1 : v->y1; }
         if (v->crush_n) { if (v->crush_k++ == 0) v->crush_y = (x + ((~v->crush_m + 1) >> 1)) & v->crush_m; if (v->crush_k >= v->crush_n) v->crush_k = 0; x = v->crush_y; }
-        int32_t z = (x * v->m) >> 13;                    /* la envolvente y el NIVEL; arriba de ~6000 satura suave */
+        int32_t z = (x * v->m) >> 13;                    /* the envelope and the LEVEL; above ~6000 it saturates softly */
         out[i] += z > 6000 || z < -6000 ? fg_soft(z) : z;
         v->m += v->dm; v->seg--;
     }

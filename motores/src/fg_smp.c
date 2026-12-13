@@ -6,7 +6,7 @@ static const uint16_t STEP[89] = {7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 2
     8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
 static const int8_t IDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
 
-/* el estado justo antes de la muestra pos: la cabecera de su bloque y lo que hay antes dentro de él */
+/* the state just before sample pos: its block's header and what's before it inside the block */
 static int32_t dec1(fg_smpv_t *v, uint32_t n)
 {
     const uint8_t *blk = v->s->data + (n >> 6) * 36u;
@@ -23,7 +23,7 @@ static int32_t dec1(fg_smpv_t *v, uint32_t n)
     return v->pred;
 }
 static uint32_t wrap(const fg_smpv_t *v, uint32_t n) { return v->s->loop && n >= v->s->loop_e ? v->s->loop_s + (n - v->s->loop_e) % (v->s->loop_e - v->s->loop_s) : n; }
-static void seek(fg_smpv_t *v, uint32_t n)                  /* decodifica desde el principio del bloque hasta n */
+static void seek(fg_smpv_t *v, uint32_t n)                  /* decodes from the start of the block up to n */
 {
     uint32_t b = n & ~63u;
     for (uint32_t k = b; k <= n; k++) v->a = dec1(v, k);
@@ -37,15 +37,15 @@ void fg_smpv_start(fg_smpv_t *v, const fg_sample_t *s, uint32_t pos)
     seek(v, pos);
     uint32_t nx = wrap(v, pos + 1u);
     if (nx >= s->len) v->b = 0;
-    else if (nx == pos + 1u) v->b = dec1(v, nx);            /* (el estado queda después de b, como en next) */
-    else { int32_t ka = v->a; seek(v, nx); v->b = v->a; seek(v, pos); v->a = ka; }   /* b es el principio del lazo */
+    else if (nx == pos + 1u) v->b = dec1(v, nx);            /* (the state ends up after b, as in next) */
+    else { int32_t ka = v->a; seek(v, nx); v->b = v->a; seek(v, pos); v->a = ka; }   /* b is the start of the loop */
 }
 int32_t fg_smpv_next(fg_smpv_t *v, uint32_t step)
 {
     if (v->done) return 0;
     int32_t y = v->a + (int32_t)(((int64_t)(v->b - v->a) * (int32_t)(v->frac >> 1)) >> 15);
     v->frac += step;
-    while (v->frac >= 65536u) {                             /* avanza: decodifica en orden (o salta al lazo) */
+    while (v->frac >= 65536u) {                             /* advances: decodes in order (or jumps to the loop) */
         v->frac -= 65536u;
         uint32_t n = v->pos + 1u;
         if (n >= v->s->len && !v->s->loop) { v->done = 1; return y; }
@@ -59,14 +59,14 @@ int32_t fg_smpv_next(fg_smpv_t *v, uint32_t step)
     }
     return y;
 }
-/* un bloque entero de 64 muestras (la reversa lo lee al revés) */
+/* a whole block of 64 samples (reverse reads it backwards) */
 void fg_smp_block(const fg_sample_t *s, uint32_t blk, int16_t *out)
 {
     fg_smpv_t v;
     v.s = s;
     for (uint32_t k = 0; k < 64u; k++) out[k] = (int16_t)dec1(&v, blk * 64u + k);
 }
-int16_t fg_smp_first(const fg_sample_t *s, uint32_t blk)   /* la primera muestra de un bloque */
+int16_t fg_smp_first(const fg_sample_t *s, uint32_t blk)   /* the first sample of a block */
 {
     fg_smpv_t v;
     v.s = s;

@@ -1,7 +1,7 @@
 #include "fg_synth.h"
 
-/* coeficiente del filtro desde el índice de corte: un polo (1/4 por bloque de 16, ~1.5 ms) y interpolación entre
- * entradas de la tabla, para que girar una perilla no suene a escalones */
+/* filter coefficient from the cutoff index: one pole (1/4 per 16-sample block, ~1.5 ms) and interpolation between
+ * table entries, so turning a knob doesn't sound like steps */
 static inline int32_t cut_g(fgy_voice_t *v, int32_t idx)
 {
     int32_t t = (idx < 0 ? 0 : idx > 1023 ? 1023 : idx) << 4;
@@ -11,15 +11,15 @@ static inline int32_t cut_g(fgy_voice_t *v, int32_t idx)
 }
 
 static const uint8_t DEF[FGY_MODELS][FGY_NP] = {
-    {26, 20, 60, 35, 60, 75, 40, 126},    /* sh: bajo de electro */
-    {20, 35, 95, 85, 45, 0, 25, 79},     /* ácido */
+    {26, 20, 60, 35, 60, 75, 40, 126},    /* sh: electro bass */
+    {20, 35, 95, 85, 45, 0, 25, 79},     /* acid */
     {30, 49, 60, 50, 70, 50, 50, 83},     /* fm */
-    {40, 60, 70, 70, 50, 90, 30, 116},     /* cuerdas: pad que entra y se queda */
-    {76, 0, 0, 30, 90, 50, 90, 95},       /* textura: la nota de la muestra */
+    {40, 60, 70, 70, 50, 90, 30, 116},     /* strings: a pad that comes in and stays */
+    {76, 0, 0, 30, 90, 50, 90, 95},       /* texture: the sample's note */
     {40, 50, 30, 40, 60, 60, 30, 80},     /* dron */
     {45, 0, 60, 50, 70, 40, 40, 90},      /* dub */
     {52, 40, 80, 30, 70, 20, 30, 100},     /* resonador */
-    {76, 48, 0, 127, 64, 0, 0, 64},       /* sample: la primera textura, en su nota */
+    {76, 48, 0, 127, 64, 0, 0, 64},       /* sample: the first texture, at its note */
 };
 static int32_t sq2(unsigned v) { return (int32_t)(v * v * 2u); }
 
@@ -29,10 +29,10 @@ static void env_start(fgy_voice_t *v, unsigned vel, unsigned attack_knob, int32_
 {
     v->amp = (int32_t)((int64_t)FG_ONE30 * vel / 127);
     v->att = 0;
-    v->att_inc = (32767 << 12) / (int32_t)(44u + attack_knob * attack_knob * 4u);   /* 1 ms .. 1.5 s (Q12 más fino: arriba de 90 ya no se queda en 0) */
+    v->att_inc = (32767 << 12) / (int32_t)(44u + attack_knob * attack_knob * 4u);   /* 1 ms .. 1.5 s (finer Q12: above 90 it no longer stays at 0) */
     v->kd = kd; v->kr = kr; v->rel = 0;
 }
-/* un paso de la envolvente de amplitud; devuelve la ganancia Q15 */
+/* one step of the amplitude envelope; returns the Q15 gain */
 static int32_t env_step(fgy_voice_t *v)
 {
     if (v->gate) v->gate--; else v->rel = 1;
@@ -45,15 +45,15 @@ static int32_t env_step(fgy_voice_t *v)
 }
 
 /* --------------------------------------------------------------- sh --- */
-/* El SH-101 / S-1: un oscilador (sierra que pasa a cuadrada, a pulso angosto y a PWM que se mueve sola), un sub una o
- * dos octavas abajo, un filtro de 4 polos resonante y UNA envolvente ADSR para filtro y amplitud. Bajos de electro,
- * leads, bleeps, stabs. Sierra y pulso con PolyBLEP: sin el aliasing que ensucia los agudos.
- * NOTA ONDA SUB CORTE | RESO ENV FORMA NIVEL. FORMA recorre la envolvente: PLUCK (cae a cero) · BAJO (cae a un sostén)
- * · LEAD (sostiene) · PAD (entra lento). Ningún tramo baja de ~250 ms (60 dB): antes las caídas cortas eran clics. */
+/* The SH-101 / S-1: one oscillator (saw that turns to square, to narrow pulse and to a PWM that moves by itself), a sub one or
+ * two octaves down, a 4-pole resonant filter and ONE ADSR envelope for filter and amplitude. Electro basses,
+ * leads, bleeps, stabs. Saw and pulse with PolyBLEP: without the aliasing that dirties the highs.
+ * NOTE WAVE SUB CUTOFF | RESO ENV SHAPE LEVEL. SHAPE sweeps the envelope: PLUCK (falls to zero) · BASS (falls to a sustain)
+ * · LEAD (sustains) · PAD (slow in). No stretch goes below ~250 ms (60 dB): short decays used to be clicks. */
 static void sh_trig(fgy_voice_t *v, unsigned vel)
 {
     unsigned f = v->p[6], seg = f >> 5, u = f & 31u;
-    /* índices de FG_DECAY (60 dB en 3 ms · 1333^(i/127)): caída 250 ms–1.2 s · 400 ms–1.5 s · 800 ms · 1.5 s; soltar 150 ms … 4 s */
+    /* FG_DECAY indices (60 dB in 3 ms · 1333^(i/127)): decay 250 ms–1.2 s · 400 ms–1.5 s · 800 ms · 1.5 s; release 150 ms … 4 s */
     static const uint8_t D0[4] = {78, 86, 99, 110}, D1[4] = {106, 110, 99, 110}, R0[4] = {69, 69, 81, 103}, R1[4] = {69, 81, 103, 127};
     unsigned d = D0[seg] + (D1[seg] - D0[seg]) * u / 31u, r = R0[seg] + (R1[seg] - R0[seg]) * u / 31u;
     int32_t sus = seg == 0 ? 0 : seg == 1 ? (int32_t)(u * (FG_ONE30 / 56)) : seg == 2 ? FG_ONE30 / 10 * 7 + (int32_t)(u * (FG_ONE30 / 103)) : FG_ONE30;
@@ -69,12 +69,12 @@ static int32_t blep(uint32_t t, uint32_t dt, uint32_t rdt)       /* PolyBLEP (Q1
     if (t > 65536u - dt) { int32_t x = (int32_t)(((int64_t)((int32_t)t - 65536) * (int64_t)rdt) >> 16); return (int32_t)(((int64_t)x * x) >> 16) + 2 * x + 65536; }
     return 0;
 }
-static inline void blep_dt(uint32_t inc, uint32_t *dt, uint32_t *rdt)   /* el paso de un oscilador para blep(); 0 = quieto */
+static inline void blep_dt(uint32_t inc, uint32_t *dt, uint32_t *rdt)   /* an oscillator's step for blep(); 0 = still */
 {
     if (!inc) { *dt = 0; *rdt = 0; return; }
     *dt = (inc >> 16) + 1u; *rdt = 0xFFFFFFFFu / *dt;
 }
-/* un salto de altura j (en las unidades de la salida) cerca de la fase t: la corrección BLEP */
+/* a pitch jump j (in output units) near phase t: the BLEP correction */
 static inline int32_t blep_j(uint32_t t, uint32_t dt, uint32_t rdt, int32_t j) { return (int32_t)(((int64_t)(blep(t, dt, rdt) >> 1) * j) >> 16); }
 static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
@@ -89,7 +89,7 @@ static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
             dt = (v->inc[0] >> 16) + 1u; rdt = 0xFFFFFFFFu / dt;
             if (onda <= 42) w = 32768;
             else if (onda <= 84) w = 32768 - (onda - 42u) * 24900u / 42u;          /* 50 % -> 12 % */
-            else {                                               /* PWM sola: más honda y más rápida hacia el final */
+            else {                                               /* PWM on its own: deeper and faster toward the end */
                 v->sph += 1400u + (onda - 84u) * 90u;
                 w = 19660u + (uint32_t)(((int64_t)fg_sin(v->sph << 4) * (int32_t)((onda - 84u) * 300u)) >> 15);
             }
@@ -99,14 +99,14 @@ static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
             g = cut_g(v, idx);
         }
         uint32_t t = v->ph[0] >> 16;
-        int32_t b1 = blep(t, dt, rdt) >> 1, x, saw = 0, pul = 0;        /* (cada parte solo si se oye: en el FM-1 cuesta) */
+        int32_t b1 = blep(t, dt, rdt) >> 1, x, saw = 0, pul = 0;        /* (each part only if it's audible: it costs on the FM-1) */
         if (xf < 32767) saw = (int32_t)t - 32768 - b1;
-        if (xf) pul = (t < w ? 32767 : -32768) + b1 - (blep((t - w) & 65535u, dt, rdt) >> 1) - ((int32_t)w - 32768);   /* (sin su DC) */
+        if (xf) pul = (t < w ? 32767 : -32768) + b1 - (blep((t - w) & 65535u, dt, rdt) >> 1) - ((int32_t)w - 32768);   /* (without its DC) */
         x = !xf ? saw : xf >= 32767 ? pul : saw + ((((pul - saw) >> 1) * xf) >> 14);
         v->ph[0] += v->inc[0];
         v->ph[1] += v->inc[0] >> subsh;
         x = ((x * 3) >> 2) + ((v->ph[1] & 0x80000000u) ? sub : -sub);
-        if (sub) {                                               /* el sub también sin aliasing: sube a la mitad, baja al dar la vuelta */
+        if (sub) {                                               /* the sub also without aliasing: rises at the half, falls at the wrap */
             uint32_t t2 = v->ph[1] >> 16, d2 = (dt >> subsh) + 1u, r2 = rdt << subsh;
             x += blep_j((t2 + 32768u) & 65535u, d2, r2, 2 * sub) - blep_j(t2, d2, r2, 2 * sub);
         }
@@ -116,7 +116,7 @@ static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         v->y[2] += fg_mul15(g, v->y[1] - v->y[2]);
         v->y[3] += fg_mul15(g, v->y[2] - v->y[3]);
         int32_t y = (int32_t)(((int64_t)v->y[3] * (4096 + kq / 2)) >> 12);
-        /* la ADSR: ataque lineal, cae hacia el sostén, al soltar cae a cero */
+        /* the ADSR: linear attack, falls toward the sustain, on release falls to zero */
         if (v->gate) v->gate--; else v->rel = 1;
         if (v->rel) v->env = fg_mul30(v->env, v->kr);
         else if (v->att < (32767 << 12)) { v->att += v->att_inc; if (v->att > (32767 << 12)) v->att = 32767 << 12; if ((v->att << 3) > v->env) v->env = v->att << 3; }
@@ -129,19 +129,19 @@ static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
     v->cg = g; v->cdt = dt; v->crdt = rdt; v->cw = w;
 }
 
-/* ------------------------------------------------------------ ácido --- */
+/* ------------------------------------------------------------ acid --- */
 static void acido_trig(fgy_voice_t *v, unsigned vel)
 {
     env_start(v, vel, 0, FG_DECAY[118], FG_DECAY[18]);
     v->env = FG_ONE30;
-    v->ke = fg_decay(v->p[4], 30, 100);                         /* CAÍDA del filtro: 15 ms .. 1.1 s */
+    v->ke = fg_decay(v->p[4], 30, 100);                         /* filter DECAY: 15 ms .. 1.1 s */
     if (v->accent) v->ke = FG_DECAY[(v->p[4] * 70u / 127u + 30u) * 3u / 4u];
 }
 static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
-    int32_t g = v->cg, kq = (int32_t)v->p[2] * 17203 / 127;    /* RESO: 0 .. 4.2: canta solo arriba */
+    int32_t g = v->cg, kq = (int32_t)v->p[2] * 17203 / 127;    /* RESO: 0 .. 4.2: it only sings at the top */
     unsigned rug = v->p[5];
-    uint32_t dt0, rdt0, dt1, rdt1;                               /* BLEP de la sierra y de la del sync */
+    uint32_t dt0, rdt0, dt1, rdt1;                               /* BLEP of the saw and of the sync's saw */
     blep_dt(v->inc[0], &dt0, &rdt0); blep_dt(v->inc[1], &dt1, &rdt1);
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
@@ -160,7 +160,7 @@ static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         v->ph[0] += v->inc[0];
         int32_t x;
         uint32_t t0 = v->ph[0] >> 16;
-        if (rug <= 64) {                                         /* (con BLEP: sin aliasing en los agudos) */
+        if (rug <= 64) {                                         /* (with BLEP: no aliasing in the highs) */
             int32_t saw = (int32_t)t0 - 32768 - (blep(t0, dt0, rdt0) >> 1);
             if (rug) {
                 uint32_t t2 = (t0 + 32768u) & 65535u;
@@ -168,14 +168,14 @@ static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
                 x = saw + (((sq - saw) * (int32_t)rug) >> 6);      /* RUGOSIDAD 0..64: sierra -> cuadrada */
             } else x = saw;
         } else {
-            if (v->ph[0] < old) { v->fbz = (int32_t)(v->sph >> 16) - 32768; v->sph = 0; }   /* 64..127: sync duro, áspero */
+            if (v->ph[0] < old) { v->fbz = (int32_t)(v->sph >> 16) - 32768; v->sph = 0; }   /* 64..127: hard sync, rough */
             v->sph += v->inc[1];
             uint32_t t1 = v->sph >> 16;
             x = (int32_t)t1 - 32768;
-            if (dt0 && t0 < dt0) x += blep_j(t0, dt0, rdt0, -32768 - v->fbz);                   /* el salto del sync, ya dado */
+            if (dt0 && t0 < dt0) x += blep_j(t0, dt0, rdt0, -32768 - v->fbz);                   /* the sync jump, already taken */
             else {
-                if (dt0 && t0 > 65536u - dt0) x += blep_j(t0, dt0, rdt0, -32768 - x);          /* y el que viene */
-                x -= blep(t1, dt1, rdt1) >> 1;                   /* su propia vuelta */
+                if (dt0 && t0 > 65536u - dt0) x += blep_j(t0, dt0, rdt0, -32768 - x);          /* and the one coming */
+                x -= blep(t1, dt1, rdt1) >> 1;                   /* its own wrap */
             }
         }
         int32_t in = fg_soft(x - (int32_t)(((int64_t)kq * v->y[3]) >> 12));
@@ -194,13 +194,13 @@ static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 }
 
 /* --------------------------------------------------------------- fm --- */
-/* FM de techno: un modulador con realimentación profunda sobre una portadora. GOLPE dispara un salto de altura
- * y de índice al ataque; RUGIDO pliega y satura. Razones enteras dan bajos; las raras, metal. */
+/* Techno FM: a modulator with deep feedback over a carrier. HIT triggers a pitch and index jump
+ * on the attack; GROWL folds and saturates. Whole ratios give basses; odd ones, metal. */
 static const uint32_t FM_RATIO[9] = {32768, 65536, 92406, 131072, 180879, 196608, 229376, 340132, 467272};   /* .5 1 1.41 2 2.76 3 3.5 5.19 7.13 */
 static void fm_trig(fgy_voice_t *v, unsigned vel)
 {
-    env_start(v, vel, 0, fg_decay(v->p[5], 68, 120), FG_DECAY[60]);   /* CAÍDA: 150 ms .. 6 s (abajo de eso era un clic) */
-    v->env = FG_ONE30; v->ke = fg_decay(v->p[4], 18, 58);       /* GOLPE: el salto dura 6..60 ms */
+    env_start(v, vel, 0, fg_decay(v->p[5], 68, 120), FG_DECAY[60]);   /* DECAY: 150 ms .. 6 s (below that it was a click) */
+    v->env = FG_ONE30; v->ke = fg_decay(v->p[4], 18, 58);       /* HIT: the jump lasts 6..60 ms */
     v->ph[0] = 0x40000000u; v->ph[1] = 0; v->fbz = 0;
 }
 static void fm_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
@@ -209,19 +209,19 @@ static void fm_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
             int32_t e = v->env >> 15;                            /* 0..32767 */
-            int32_t nq = v->note_q8 + (int32_t)(((int64_t)e * golpe * 24 * 256 / 127) >> 15);   /* hasta 2 octavas arriba al golpe */
+            int32_t nq = v->note_q8 + (int32_t)(((int64_t)e * golpe * 24 * 256 / 127) >> 15);   /* up to 2 octaves up on the hit */
             v->inc[0] = fg_note_inc(nq);
             v->inc[1] = (uint32_t)(((uint64_t)v->inc[0] * FM_RATIO[v->p[1] * 9u / 128u]) >> 16);
-            /* ÍNDICE: hasta ~19 radianes; GOLPE lo multiplica hasta x5 al ataque */
+            /* INDEX: up to ~19 radians; HIT multiplies it up to x5 on the attack */
             idx = (int32_t)v->p[2] * 600;
             idx += (int32_t)(((int64_t)idx * e * golpe / 32) >> 15);
         }
-        int32_t m = fg_sin(v->ph[1] + (uint32_t)((int64_t)v->fbz * fb * 4));   /* realimentación: hasta caos */
+        int32_t m = fg_sin(v->ph[1] + (uint32_t)((int64_t)v->fbz * fb * 4));   /* feedback: up to chaos */
         v->fbz = (v->fbz + m) >> 1;
         int32_t s = fg_sin(v->ph[0] + (uint32_t)((int64_t)m * idx));
         v->ph[0] += v->inc[0]; v->ph[1] += v->inc[1];
         s = fg_fold((int32_t)(((int64_t)s * fold) >> 12));         /* RUGIDO: plegado x1..x8 */
-        s = fg_soft(s + (s >> 1));                                 /* y saturación */
+        s = fg_soft(s + (s >> 1));                                 /* and saturation */
         v->env = fg_mul30(v->env, v->ke);
         int32_t a = env_step(v);
         out[i] += fg_mul15(fg_mul15(s, a), lvl);
@@ -231,9 +231,9 @@ static void fm_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 }
 
 /* ---------------------------------------------------------- cuerdas --- */
-/* Pad de máquina de cuerdas: tres sierras (una afinada, dos desafinadas a los lados) y un sub cuadrado una octava
- * abajo, por un paso bajo de dos polos; el coro de la pista (CORO) lo abre. Entra con ATAQUE, se queda mientras
- * dura la nota y se va con SALIDA (hasta 4 s). */
+/* String-machine pad: three saws (one in tune, two detuned to the sides) and a square sub one octave
+ * down, through a two-pole low-pass; the track's chorus (CHORUS) opens it. It comes in with ATTACK, stays while
+ * the note lasts and goes with RELEASE (up to 4 s). */
 static void cuerdas_trig(fgy_voice_t *v, unsigned vel)
 {
     env_start(v, vel, v->p[4], FG_ONE30, fg_decay(v->p[5], 40, 127));
@@ -243,11 +243,11 @@ static void cuerdas_trig(fgy_voice_t *v, unsigned vel)
 static void cuerdas_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
     int32_t g = v->cg, sub = (int32_t)v->p[6] * 150;
-    uint32_t d, r;                                               /* BLEP (camino de una nota): las tres a ±40 cents, el mismo paso */
+    uint32_t d, r;                                               /* BLEP (a note's path): the three at ±40 cents, the same step */
     blep_dt(v->gwinc[0], &d, &r);
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
-            if (v->nn > 1u) {                                    /* parafonía: dos sierras desafinadas por nota */
+            if (v->nn > 1u) {                                    /* paraphony: two detuned saws per note */
                 for (unsigned k = 0; k < 4; k++) {
                     uint32_t inc = k < v->nn ? fg_note_inc(v->nq[k]) : 0u, dd = (uint32_t)(((uint64_t)inc * ((uint32_t)v->p[1] * 3u + 2u)) >> 14);
                     v->gwinc[2 * k] = inc ? inc + dd : 0u; v->gwinc[2 * k + 1] = inc ? inc - dd : 0u;
@@ -278,19 +278,19 @@ static void cuerdas_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
         v->y[0] += fg_mul15(g, s - v->y[0]);
         v->y[1] += fg_mul15(g, v->y[0] - v->y[1]);
         int32_t a = env_step(v);
-        out[i] += fg_mul15(fg_mul15(fg_soft(v->y[1]) * 13 >> 5, a), lvl);   /* (−8 dB: el pad se encima con las otras voces) */
+        out[i] += fg_mul15(fg_mul15(fg_soft(v->y[1]) * 13 >> 5, a), lvl);   /* (−8 dB: the pad stacks up with the other voices) */
         if (v->rel && v->att >= (32767 << 12) && v->amp < 2000) v->on = 0;
     }
     v->cg = g;
 }
 
 /* ---------------------------------------------------------- textura --- */
-/* Texturas hechas afuera (coros, cinta, campanas largas, capas con reverbs enormes: firmware/samples) que aquí solo se
- * leen: MUESTRA cuál, POSICIÓN desde dónde, MOVIMIENTO las hace ondular (altura y brillo, lento), BRILLO su paso
- * bajo, LAVADO las manda a la reverb, SALIDA cuánto se quedan al soltar. Con teclas sostenidas, una cabeza por nota. */
+/* Textures made elsewhere (choirs, tape, long bells, layers with huge reverbs: firmware/samples) that here are only
+ * read: SAMPLE which one, POSITION from where, MOTION makes them undulate (pitch and brightness, slowly), BRIGHT their low-pass,
+ * WASH sends them to the reverb, RELEASE how long they stay after release. With held keys, one head per note. */
 static uint32_t tex_step(int32_t nq, const fg_sample_t *sm)
 {
-    int32_t d = nq - (int32_t)sm->root * 256;                    /* semitonos Q8 desde la nota del sample */
+    int32_t d = nq - (int32_t)sm->root * 256;                    /* Q8 semitones from the sample's note */
     uint32_t r = d >= 0 ? fg_exp2_q16((uint32_t)(d * 65536 / (12 * 256))) : (uint32_t)(((uint64_t)65536u << 16) / fg_exp2_q16((uint32_t)(-d * 65536 / (12 * 256))));
     return (uint32_t)(((uint64_t)r * sm->rate) / 44100u);
 }
@@ -307,11 +307,11 @@ static void textura_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
     const fg_sample_t *sm = tex_of(v->p);
     if (!sm) { v->on = 0; return; }
     int32_t g = v->cg;
-    uint32_t *st = v->gwinc;                                     /* (los pasos de las cabezas: siguen entre tramos) */
+    uint32_t *st = v->gwinc;                                     /* (the heads' steps: they carry on between stretches) */
     unsigned heads = v->nn > 1u ? (v->nn < 3u ? v->nn : 3u) : 1u;
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
-            v->sph += 3000u + (uint32_t)v->p[3] * 120u;            /* MOVIMIENTO: una onda lenta */
+            v->sph += 3000u + (uint32_t)v->p[3] * 120u;            /* MOTION: a slow wave */
             int32_t w = fg_mul15(fg_sin(v->sph), (int32_t)v->p[3] * 258);
             for (unsigned k = 0; k < heads; k++) st[k] = tex_step((heads > 1u ? v->nq[k] : v->note_q8) + (w >> 7), sm);
             int32_t idx = 300 + (int32_t)v->p[4] * 600 / 127 + (w >> 6);
@@ -319,7 +319,7 @@ static void textura_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
         }
         int32_t x = 0;
         for (unsigned k = 0; k < heads; k++) x += fg_smpv_next(&v->hd[k], st[k]);
-        x = (x * (heads > 2u ? 11350 : heads > 1u ? 13900 : 19660)) >> 15;   /* −4.4 dB, y más cabezas no suben el nivel */
+        x = (x * (heads > 2u ? 11350 : heads > 1u ? 13900 : 19660)) >> 15;   /* −4.4 dB, and more heads don't raise the level */
         v->y[0] += fg_mul15(g, x - v->y[0]); v->y[1] += fg_mul15(g, v->y[0] - v->y[1]);
         int32_t a = env_step(v);
         out[i] += fg_mul15(fg_mul15(v->y[1], a), lvl);
@@ -329,9 +329,9 @@ static void textura_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
 }
 
 /* ------------------------------------------------------------- dron --- */
-/* Dron: sierras y un pulso que laten entre sí (LATIDO), FORMA de sierra a pulso angosto, MOVIMIENTO que deriva la
- * afinación, el ancho del pulso y el filtro despacio, BRILLO, ENSAMBLE (el coro de la pista) y SATURA. Entra lento
- * (~1 s) y se va lento (~3 s): para dejarlo sonar. Con teclas sostenidas, un par de osciladores por nota. */
+/* Drone: saws and a pulse that beat against each other (BEAT), SHAPE from saw to narrow pulse, MOTION that drifts the
+ * tuning, the pulse width and the filter slowly, BRIGHT, ENSEMBLE (the track's chorus) and SATURATE. Slow in
+ * (~1 s) and slow out (~3 s): meant to be left sounding. With held keys, a pair of oscillators per note. */
 static void dron_trig(fgy_voice_t *v, unsigned vel)
 {
     env_start(v, vel, 100, FG_ONE30, FG_DECAY[112]);
@@ -348,7 +348,7 @@ static void dron_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         if ((v->cnt++ & 15u) == 0) {
             v->sph += 1200u + (uint32_t)p[3] * 40u;              /* ~0.05 .. 0.25 Hz */
             int32_t m = fg_mul15(fg_sin(v->sph), (int32_t)p[3] * 258), m2 = fg_mul15(fg_sin(v->sph * 3u + 0x40000000u), (int32_t)p[3] * 258);
-            int32_t det = (int32_t)p[1] * 3 + (m2 >> 10);            /* LATIDO: hasta ~25 cents, que respira */
+            int32_t det = (int32_t)p[1] * 3 + (m2 >> 10);            /* BEAT: up to ~25 cents, breathing */
             for (unsigned k = 0; k < no; k++) {
                 int32_t nq = v->nn > 1u ? v->nq[k >> 1] : v->note_q8;
                 int32_t c = v->nn > 1u ? ((k & 1u) ? det : -det) : (k == 0 ? 0 : k == 1 ? det : -det);
@@ -376,9 +376,9 @@ static void dron_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 }
 
 /* -------------------------------------------------------------- dub --- */
-/* Stab de dub: un acorde de pulsos por un paso bajo que se cierra con CAÍDA, y el eco de cinta de la pista (en la
- * pista, ver fg_synth_render): ECO cuánto entra y cuánto se repite, TIEMPO 1/8 · 1/8 con punto · 1/4 · 3/8,
- * SUCIO el bamboleo, lo oscuro y la saturación de la cinta. */
+/* Dub stab: a chord of pulses through a low-pass that closes with DECAY, and the track's tape echo (in the
+ * track, see fg_synth_render): ECHO how much comes in and how much repeats, TIME 1/8 · dotted 1/8 · 1/4 · 3/8,
+ * DIRT the wobble, the darkness and the tape's saturation. */
 static const int8_t DUBCH[8][3] = {{0, 3, 7}, {0, 3, 10}, {0, 7, 10}, {0, 4, 7}, {0, 5, 10}, {0, 7, 14}, {0, 3, 15}, {0, 5, 7}};
 static void dub_trig(fgy_voice_t *v, unsigned vel)
 {
@@ -389,7 +389,7 @@ static void dub_trig(fgy_voice_t *v, unsigned vel)
 static void dub_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
     int32_t g = v->cg;
-    uint32_t dk[3], rk[3];                                       /* BLEP de cada pulso */
+    uint32_t dk[3], rk[3];                                       /* BLEP of each pulse */
     for (int k = 0; k < 3; k++) blep_dt(v->gwinc[k], &dk[k], &rk[k]);
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
@@ -399,7 +399,7 @@ static void dub_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
             g = cut_g(v, idx);
         }
         int32_t s = 0;
-        for (int k = 0; k < 3; k++) {                            /* pulsos de 37 %, con BLEP en los dos bordes */
+        for (int k = 0; k < 3; k++) {                            /* 37 % pulses, with BLEP on both edges */
             uint32_t t = v->gpos[k] >> 16;
             s += (v->gpos[k] < 0x60000000u ? 20000 : -12000) + blep_j(t, dk[k], rk[k], 32000) - blep_j((t - 24576u) & 65535u, dk[k], rk[k], 32000);
             v->gpos[k] += v->gwinc[k];
@@ -414,18 +414,18 @@ static void dub_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 }
 
 /* -------------------------------------------------------- resonador --- */
-/* Seis modos (resonadores de dos polos) afinados a la nota con las razones de un MATERIAL (cuerda, barra, campana,
- * vidrio, y entre ellos), excitados por un golpe y por un ARCO de ruido continuo; CAÍDA cuánto suenan, BRILLO cuánto
- * duran y se oyen los modos altos, SIMPATÍA devuelve la salida a la excitación (crece y se sostiene: drones),
- * MOVIMIENTO les mueve la afinación despacio. */
+/* Six modes (two-pole resonators) tuned to the note with the ratios of a MATERIAL (string, bar, bell,
+ * glass, and in between), excited by a hit and by a continuous noise BOW; DECAY how long they sound, BRIGHT how much
+ * the high modes last and are heard, SYMPATHY feeds the output back into the excitation (it grows and sustains: drones),
+ * MOTION moves their tuning slowly. */
 static const uint16_t MATR[4][6] = {                             /* razones Q8 */
     {256, 512, 768, 1024, 1280, 1536}, {256, 706, 1383, 2287, 3415, 4772}, {256, 410, 573, 763, 1042, 1382}, {256, 594, 1088, 1697, 2401, 3277}};
 static void reson_trig(fgy_voice_t *v, unsigned vel)
 {
     env_start(v, vel, v->p[3] > 80u ? 70u : 0u, FG_ONE30, FG_DECAY[60]);
     for (int k = 0; k < 6; k++) { v->rz[k][0] = v->rz[k][1] = 0; }
-    v->cnt = 0;                                                   /* los coeficientes se calculan en la primera muestra */
-    v->hold = 96;                                                 /* el golpe: ~2 ms de ruido */
+    v->cnt = 0;                                                   /* the coefficients are computed on the first sample */
+    v->hold = 96;                                                 /* the hit: ~2 ms of noise */
     v->dc = 0;
 }
 static void reson_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
@@ -435,34 +435,34 @@ static void reson_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
             unsigned mi = p[1] * 3u / 128u, fr = (p[1] * 3u * 256u / 128u) & 255u;
-            v->sph += 900u + (uint32_t)p[6] * 60u + (p[6] > 96u ? (uint32_t)(p[6] - 96u) * 6000u : 0u);   /* arriba de 96 el movimiento ya es FM: metal raro */
+            v->sph += 900u + (uint32_t)p[6] * 60u + (p[6] > 96u ? (uint32_t)(p[6] - 96u) * 6000u : 0u);   /* above 96 the motion is already FM: weird metal */
             int32_t wob = fg_mul15(fg_sin(v->sph), (int32_t)p[6] * 10);
             uint32_t f0 = fg_note_inc(v->note_q8 + wob);
-            /* CAÍDA: 0.1 .. 8 s el modo grave; BRILLO hace durar más los agudos */
+            /* DECAY: 0.1 .. 8 s for the low mode; BRIGHT makes the highs last longer */
             int32_t T = 4410 + (int32_t)p[2] * p[2] * 21;              /* muestras */
             for (int k = 0; k < 6; k++) {
                 uint32_t ra = (uint32_t)MATR[mi][k] * (256u - fr) + (uint32_t)MATR[mi < 3 ? mi + 1 : 3][k] * fr;   /* Q16 */
                 uint32_t inc = (uint32_t)(((uint64_t)f0 * ra) >> 16);
-                if (inc > 0x3C000000u) { v->rc[k][0] = 0; v->rc[k][1] = 0; continue; }   /* arriba de ~10 kHz: fuera */
+                if (inc > 0x3C000000u) { v->rc[k][0] = 0; v->rc[k][1] = 0; continue; }   /* above ~10 kHz: out */
                 int32_t Tk = T / (1 + (k * (127 - (int32_t)p[4])) / 40);
-                int32_t r = FG_ONE30 - (int32_t)(((int64_t)FG_ONE30 * 7) / (Tk > 8 ? Tk : 8));   /* ~e^(-7/T): −60 dB en T */
+                int32_t r = FG_ONE30 - (int32_t)(((int64_t)FG_ONE30 * 7) / (Tk > 8 ? Tk : 8));   /* ~e^(-7/T): −60 dB in T */
                 int32_t c = fg_sin(inc + 0x40000000u);              /* cos(w), Q15 */
                 v->rc[k][0] = (int32_t)(((int64_t)2 * r >> 15) * c >> 0);   /* 2 r cos(w), Q30 */
                 v->rc[k][1] = fg_mul30(r, r);                        /* r^2, Q30 */
-                int32_t sw = fg_sin(inc);                            /* la entrada por sin(w): el golpe suena igual de fuerte en todo el teclado */
+                int32_t sw = fg_sin(inc);                            /* the input scaled by sin(w): the hit sounds equally loud across the keyboard */
                 v->gwinc[k] = (uint32_t)fg_mul15(sw, (k ? 9000 : 16000) + (int32_t)p[4] * (k ? 60 : 0));
             }
-            /* el ARCO (ruido continuo) se escala con la caída: un modo largo junta mucho más */
+            /* the BOW (continuous noise) scales with the decay: a long mode collects much more */
             uint32_t q = (uint32_t)(7u * 65536u / (uint32_t)T);        /* (1 − r) Q16 */
             uint32_t rt = 0; for (uint32_t b = 1u << 15; b; b >>= 1) if ((rt + b) * (rt + b) <= q * 65536u) rt += b;   /* √ Q16 */
             arco = (int32_t)(((uint64_t)p[3] * rt * 12u) >> 16);
-            simp = (int32_t)(((uint64_t)p[5] * q * (30u + (p[5] > 96u ? (p[5] - 96u) * 8u : 0u))) >> 16);   /* SIMPATÍA: hasta 96 la vuelta no pasa de lo que
-                                                                             * el modo pierde; arriba se pasa y oscila sola, saturada */
+            simp = (int32_t)(((uint64_t)p[5] * q * (30u + (p[5] > 96u ? (p[5] - 96u) * 8u : 0u))) >> 16);   /* SYMPATHY: up to 96 the loop doesn't exceed what
+                                                                             * the mode loses; above it, it overshoots and oscillates by itself, saturated */
             gin = 1;
         }
         int32_t x = fg_mul15(fg_noise(&v->rng), arco >> 1);
         if (v->hold > 0) { v->hold--; x += fg_noise(&v->rng) >> 1; }
-        x += fg_mul15(v->dc, simp);                                   /* SIMPATÍA: la salida vuelve a entrar */
+        x += fg_mul15(v->dc, simp);                                   /* SYMPATHY: the output feeds back in */
         int32_t s = 0;
         (void)gin;
         for (int k = 0; k < 6; k++) {
@@ -480,7 +480,7 @@ static void reson_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 
 /* ------------------------------------------------------------ pista --- */
 /* ----------------------------------------------------------- sample --- */
-/* fg_samp.c: aquí solo la nota sostenida (LAZO suelta al soltar) y el apagado rápido de fg_synth_limit */
+/* fg_samp.c: here only the held note (LOOP releases on release) and fg_synth_limit's quick fade-out */
 static void sample_render(fgy_voice_t *v, int32_t *out, unsigned n)
 {
     if (v->gate != FGY_HOLD) v->gate = v->gate > n ? v->gate - n : 0;
@@ -501,7 +501,7 @@ void fg_synth_param(fg_synth_t *s, unsigned model, unsigned i, unsigned v)
 {
     if (model >= FGY_MODELS || i >= FGY_NP) return;
     s->p[model][i] = (uint8_t)(v > 127u ? 127u : v);
-    for (int k = 0; k < FGY_VOICES; k++) {                       /* la perilla también mueve la nota que suena */
+    for (int k = 0; k < FGY_VOICES; k++) {                       /* the knob also moves the note that's sounding */
         fgy_voice_t *x = &s->v[k];
         if (x->on && x->model == model && !(x->locked & (1u << i))) x->p[i] = s->p[model][i];
     }
@@ -511,7 +511,7 @@ static int para_model(unsigned m) { return m == FGY_CUERDAS || m == FGY_TEXTURA 
 void fg_synth_trig(fg_synth_t *s, unsigned vel, const uint8_t *ov, unsigned mask, uint32_t gate, unsigned key)
 {
     unsigned k;
-    if (key != 255u && para_model(s->model)) {                  /* parafonía: una tecla más en la voz que ya se sostiene */
+    if (key != 255u && para_model(s->model)) {                  /* paraphony: one more key in the voice that's already held */
         for (k = 0; k < FGY_VOICES; k++) {
             fgy_voice_t *v = &s->v[k];
             if (!v->on || v->model != s->model || !v->gate || v->rel || v->key == 255u || v->nn >= 4u) continue;
@@ -521,12 +521,12 @@ void fg_synth_trig(fg_synth_t *s, unsigned vel, const uint8_t *ov, unsigned mask
             return;
         }
     }
-    if (s->model == FGY_ACIDO) {                                 /* mono: la nota nueva y la cola de la anterior */
+    if (s->model == FGY_ACIDO) {                                 /* mono: the new note and the previous one's tail */
         unsigned o = s->cur & 1u;
         if (s->v[o].on) { s->v[o].rel = 1; s->v[o].gate = 0; s->v[o].kr = FG_DECAY[4]; }
         s->cur = (uint8_t)(o ^ 1u);
         k = s->cur;
-    } else {                                                     /* poli: una voz libre o la más vieja */
+    } else {                                                     /* poly: a free voice or the oldest */
         unsigned lim = s->maxv && s->maxv < FGY_VOICES ? s->maxv : FGY_VOICES;
         if (s->model == FGY_SAMPLE && lim > 2u) lim = 2u;
         for (k = 0; k < lim && s->v[k].on; k++) { }
@@ -543,7 +543,7 @@ void fg_synth_trig(fg_synth_t *s, unsigned vel, const uint8_t *ov, unsigned mask
     v->target_q8 = note_q8(v->p);
     v->note_q8 = v->target_q8;
     v->nn = 1; v->keys[0] = (uint8_t)key; v->nq[0] = v->note_q8;
-    if (v->model == FGY_ACIDO && v->p[6]) {                      /* GLIDE: 0 .. 400 ms desde la nota anterior */
+    if (v->model == FGY_ACIDO && v->p[6]) {                      /* GLIDE: 0 .. 400 ms from the previous note */
         v->note_q8 = s->last_q8;
         int32_t steps = 1 + (int32_t)v->p[6] * 1100 / 127 / 16;
         v->gstep = (v->target_q8 - v->note_q8) / steps;
@@ -577,7 +577,7 @@ void fg_synth_limit(fg_synth_t *s, unsigned n)
             if (s->v[k].on && !(s->v[k].rel && s->v[k].kr == FG_DECAY[2]) && (o < 0 || s->v[k].age < s->v[o].age)) o = k;
         if (o < 0) break;
         fgy_voice_t *v = &s->v[o];
-        v->gate = 0; v->rel = 1; v->kr = FG_DECAY[2]; v->kd = FG_DECAY[2];   /* ~4 ms: sin clic, pero ya */
+        v->gate = 0; v->rel = 1; v->kr = FG_DECAY[2]; v->kd = FG_DECAY[2];   /* ~4 ms: no click, but immediate */
         if (v->att < (32767 << 12)) v->att = 32767 << 12;
     }
 }
@@ -589,24 +589,24 @@ void fg_synth_release(fg_synth_t *s, unsigned key)
         unsigned i;
         for (i = 0; i < v->nn && v->keys[i] != key; i++) { }
         if (i == v->nn) continue;
-        if (v->nn <= 1u) { v->gate = 0; continue; }              /* la última: suelta la voz */
+        if (v->nn <= 1u) { v->gate = 0; continue; }              /* the last one: releases the voice */
         for (; i + 1u < v->nn; i++) { v->keys[i] = v->keys[i + 1u]; v->nq[i] = v->nq[i + 1u]; }
         v->nn--;
         v->key = v->keys[0]; v->note_q8 = v->target_q8 = v->nq[0];
     }
 }
-/* el eco de cinta de DUB: a 11 kHz y 8 bits, con un paso bajo y saturación en la vuelta; SUCIO lo bambolea */
+/* DUB's tape echo: at 11 kHz and 8 bits, with a low-pass and saturation in the loop; DIRT makes it wobble */
 static void dub_eco(fg_synth_t *s, int32_t *x, unsigned n)
 {
     fgy_eco_t *e = s->eco;
     const uint8_t *p = s->p[FGY_DUB];
-    static const uint8_t MUL[4] = {2, 3, 4, 6};                   /* dieciseisavos: 1/8, 1/8 con punto, 1/4, 3/8 */
-    uint32_t d = (s->step ? s->step : 5337u) * MUL[p[5] * 4u / 128u] / 4u;   /* en muestras de 11 kHz */
+    static const uint8_t MUL[4] = {2, 3, 4, 6};                   /* sixteenths: 1/8, dotted 1/8, 1/4, 3/8 */
+    uint32_t d = (s->step ? s->step : 5337u) * MUL[p[5] * 4u / 128u] / 4u;   /* in 11 kHz samples */
     if (d > FGY_ECO - 8u) d = FGY_ECO - 8u;
     int32_t send = (int32_t)p[4] * 200, fb = 9000 + (int32_t)p[4] * 170, dark = 9000 - (int32_t)p[6] * 50, sucio = p[6];
     for (unsigned i = 0; i < n; i++) {
         e->sum += x[i];
-        if (++e->sub == 4u) {                                       /* cada 4 muestras, un paso de la cinta */
+        if (++e->sub == 4u) {                                       /* every 4 samples, one tape step */
             e->sub = 0;
             e->ph += 600u + (uint32_t)sucio * 6u;
             int32_t wow = fg_mul15(fg_sin(e->ph), sucio * 6);       /* bamboleo: muestras Q8 */
@@ -619,7 +619,7 @@ static void dub_eco(fg_synth_t *s, int32_t *x, unsigned n)
             e->w++;
             e->sum = 0; e->prev = e->last; e->last = e->lp;
         }
-        x[i] += e->prev + (((e->last - e->prev) * (int32_t)e->sub) >> 2);   /* la vuelta, interpolada a 44 kHz */
+        x[i] += e->prev + (((e->last - e->prev) * (int32_t)e->sub) >> 2);   /* the loop, interpolated to 44 kHz */
     }
 }
 
@@ -644,13 +644,13 @@ void fg_synth_render(fg_synth_t *s, int32_t *out, unsigned n)
         default: v->on = 0; break;
         }
     }
-    /* coro de la pista: CUERDAS lo abre (CORO), DRON es su ENSAMBLE, más lento */
+    /* the track's chorus: STRINGS opens it (CHORUS), DRONE is its ENSEMBLE, slower */
     unsigned cm = s->model, depth = cm == FGY_CUERDAS ? s->p[cm][3] : cm == FGY_DRON ? s->p[cm][5] : 0u;
     s->xrev = cm == FGY_TEXTURA ? (int32_t)s->p[cm][5] * 258 : 0;
     if (cm == FGY_DUB && s->eco) dub_eco(s, tmp, n);
     if (depth) {
         uint32_t rate = cm == FGY_CUERDAS ? 58000u : 30000u;        /* ~0.6 Hz / ~0.3 Hz */
-        int32_t base = 100 << 8, sw = (int32_t)depth * 70;     /* (cabe en la línea: hasta 169 muestras) */
+        int32_t base = 100 << 8, sw = (int32_t)depth * 70;     /* (fits in the line: up to 169 samples) */
         for (unsigned i = 0; i < n; i++) {
             s->cho[s->chw & (FGY_CHO - 1u)] = (int16_t)fg_clamp16(tmp[i]);
             s->chph += rate;

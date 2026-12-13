@@ -1,8 +1,8 @@
-/* Carril 3 · METAL: dos modelos.
- * GRANIZO: DENSIDAD CAÍDA COLOR RESO | AGITA GRANO PEGADA NIVEL
- *   granos de ruido sueltos por un filtro resonante: de chisporroteo a siseo, de hat cerrado a shaker.
- * PLACA:   TONO CAÍDA FORMA BRILLO | GOLPE BATIDO PEGADA NIVEL
- *   seis modos inarmónicos (cada uno con un gemelo desafinado): FORMA va de gong a campana a platillo. */
+/* Lane 3 · METAL: two models.
+ * HAIL:  DENSITY DECAY COLOR RESO | SHAKE GRAIN PUNCH LEVEL
+ *   loose noise grains through a resonant filter: from crackle to hiss, from closed hat to shaker.
+ * PLATE: PITCH DECAY SHAPE BRIGHT | HIT BEATING PUNCH LEVEL
+ *   six inharmonic modes (each with a detuned twin): SHAPE goes from gong to bell to cymbal. */
 #pragma once
 #include <stdint.h>
 #include "fg_dsp.h"
@@ -15,9 +15,9 @@ enum { FGM_GRANIZO, FGM_PLACA, FGM_SAMPLE, FGM_MODELS };   /* SAMPLE: fg_samp.h 
 typedef struct {
     uint8_t on;
     int32_t amp, ka, kill, att, att_inc;
-    uint32_t thresh;                    /* probabilidad de grano por muestra (de 2^32) */
-    int32_t glen, gpos, gamp, ginv;     /* grano en curso: largo, posición, amplitud, 1/largo (Q16) */
-    uint32_t gph, ginc, cinc;           /* GRANO alto: cada grano es una gota con tono cerca del COLOR */
+    uint32_t thresh;                    /* grain probability per sample (out of 2^32) */
+    int32_t glen, gpos, gamp, ginv;     /* grain in progress: length, position, amplitude, 1/length (Q16) */
+    uint32_t gph, ginc, cinc;           /* high GRAIN: each grain is a drop with pitch near COLOR */
     int32_t tone;
     int32_t lo, bp, sf, sq, norm, hpz;
     int32_t hold, drive, lvl;

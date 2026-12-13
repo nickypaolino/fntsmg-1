@@ -1,5 +1,5 @@
-/* Puente del laboratorio: el mismo C del aparato, compilado a WebAssembly.
- * Pistas: 0 bombo, 1 caja, 2 metal, 3 perc, 4..7 sintes. Todas pasan por la mezcladora y los efectos. */
+/* Lab bridge: the same C as the device, compiled to WebAssembly.
+ * Tracks: 0 kick, 1 snare, 2 metal, 3 perc, 4..7 synths. All go through the mixer and the effects. */
 #include <emscripten.h>
 #include "fg_kick.h"
 #include "fg_snare.h"
@@ -8,7 +8,7 @@
 #include "fg_synth.h"
 #include "fg_mix.h"
 
-#define SMP_MAX 64                                   /* (ya no hay sample ni foto: los dos sintes que los usaban cambiaron) */
+#define SMP_MAX 64                                   /* (there's no sample or photo anymore: the two synths that used them changed) */
 
 static fg_kick_t K;
 static fg_snare_t SN;
@@ -17,7 +17,7 @@ static fg_perc_t PC;
 static fg_synth_t SY[4];
 static fg_mix_t MX;
 static fg_synth_shared_t SH;
-static int16_t TAB[64 * 256];                        /* la página todavía la escribe: no se usa */
+static int16_t TAB[64 * 256];                        /* the page still writes it: unused */
 static int16_t SMP[SMP_MAX];
 static uint8_t LOCKS[FG_TRACKS][8];
 static int32_t trk[FG_TRACKS][FG_BLOCK], outl[FG_BLOCK], outr[FG_BLOCK], levels[FG_TRACKS];
@@ -51,7 +51,7 @@ EMSCRIPTEN_KEEPALIVE void lab_param(int t, int m, int i, int v)
     }
 }
 EMSCRIPTEN_KEEPALIVE uint8_t *lab_locks(int t) { return LOCKS[t & 7]; }
-/* mask: qué parámetros del paso vienen lockeados (valores en lab_locks); gate: muestras hasta soltar la nota */
+/* mask: which step parameters come locked (values in lab_locks); gate: samples until the note is released */
 EMSCRIPTEN_KEEPALIVE void lab_trig(int t, int vel, int mask, int gate)
 {
     const uint8_t *ov = LOCKS[t & 7];

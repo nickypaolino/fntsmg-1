@@ -1,24 +1,24 @@
-/* La caja en C (ver fg_box.h). La interfaz es la de caja/index.html, función por función: target() dice qué
- * hace cada perilla según la página y lo que esté sostenido; press/release, whitePress/blackPress y encoder()
- * llevan los mismos nombres. Los textos van en mayúsculas (la letra de la pantalla solo tiene mayúsculas). */
+/* The box in C (see fg_box.h). The interface is that of caja/index.html, function by function: target() says what
+ * each knob does according to the page and what's held; press/release, whitePress/blackPress and encoder()
+ * carry the same names. Texts are in capitals (the screen's font only has capitals). */
 #include <stddef.h>
 #include "fg_box.h"
 #include "fg_dsp.h"
 #include "fg_lang.h"
 
-/* la app (fg_box_proto.h, incluido al final) */
+/* the app (fg_box_proto.h, included at the end) */
 static void px_init(void);
 static void px_tick(fg_box_t *b);
-static int px_take_buf(int user);                          /* (comparte pack_buf con el guardado) */
+static int px_take_buf(int user);                          /* (shares pack_buf with saving) */
 
 /* ------------------------------------------------------------------ tablas --- */
 
 static const char *const TN[8] = {"KICK", "SNARE", "METAL", "PERC", "SYNTH A", "SYNTH B", "SYNTH C", "SYNTH D"};
-#define DSAMPLE 2u                                       /* SAMPLE en la percusión (en los sintes: FGY_SAMPLE) */
-/* Los motores de cada pista (0.10). Cada uno tiene su lugar en el proyecto (s.model, s.p[t][m]), que no se mueve entre
- * versiones: los de antes siguen donde estaban y los nuevos van después. ALGO los recorre en ORD. Los que salieron
- * (APLAUSO, CUERDAS, TEXTURA) conservan su lugar, pero no se eligen: al abrir un proyecto pasan a GONE.
- * CAND: el motor nuevo de ese lugar (fg_cand.h); CN_OLD es el de siempre de la pista; CN_PLACA, la PLACA en PERC. */
+#define DSAMPLE 2u                                       /* SAMPLE on the percussion (on the synths: FGY_SAMPLE) */
+/* Each track's engines (0.10). Each has its place in the project (s.model, s.p[t][m]), which doesn't move between
+ * versions: the old ones stay where they were and the new ones go after. ENGINE walks through them in ORD. The ones that were removed
+ * (CLAP, STRINGS, TEXTURE) keep their place but can't be chosen: when a project is opened they become GONE.
+ * CAND: the new engine in that place (fg_cand.h); CN_OLD is the track's usual one; CN_PLACA, the PLATE on PERC. */
 enum { CN_OLD = 255, CN_PLACA = 254 };
 static const uint8_t NSTORE[8] = {4, 5, 4, 5, 16, 16, 16, 16};
 #define CYN {CN_OLD, CN_OLD, CN_OLD, CN_OLD, CN_OLD, CN_OLD, CN_OLD, CN_OLD, CN_OLD, FGC_CUATRO, FGC_PLIEGUE, FGC_TABLA, FGC_OXIDO, FGC_ENJAMBRE, FGC_FASE, FGC_ORGANO}
@@ -30,7 +30,7 @@ static const uint8_t ORD_Y[14] = {FGY_SH, FGY_ACIDO, FGY_FM, 9, 13, 14, 10, 11, 
 static unsigned nord(unsigned t) { return t < 4 ? NORD_D[t] : 14u; }
 static unsigned ord_at(unsigned t, unsigned k) { return t < 4 ? ORD_D[t][k] : ORD_Y[k]; }
 static unsigned ord_of(unsigned t, unsigned m) { for (unsigned k = 0; k < nord(t); k++) if (ord_at(t, k) == m) return k; return 0; }
-/* el que reemplaza a uno que salió (255: no salió) */
+/* the one that replaces one that was removed (255: not removed) */
 static unsigned gone(unsigned t, unsigned m)
 {
     if (t == 1 && m == 1) return 4;                      /* APLAUSO -> PALMAS */
@@ -38,7 +38,7 @@ static unsigned gone(unsigned t, unsigned m)
     return 255;
 }
 static unsigned model_ok(unsigned t, unsigned m) { if (m >= NSTORE[t]) return ord_at(t, 0); unsigned g = gone(t, m); return g != 255 ? g : m; }
-/* los nombres de los motores no se traducen: "\1" adelante (fg_lang.c lo quita) */
+/* engine names aren't translated: "\1" in front (fg_lang.c strips it) */
 static const char *const MNAME[4][5] = {{"\1SWEEP", "\1MEMBRANE", "\1SAMPLE\3b", "\1IMPACT"}, {"\1SNARE", "\1CLAP", "\1SAMPLE\3b", "\1909 SNARE", "\1CLAPS"},
                                         {"\1HAIL", "\1PLATE", "\1SAMPLE\3b", "\1METALLIC"}, {"\1DROP", "\1SCRAP", "\1SAMPLE\3b", "\1DRUMHEAD", "\1PLATE"}};
 static const char *const YNAME[16] = {"\1SH", "\1ACID", "\1FM", "\1STRINGS", "\1TEXTURE", "\1DRONE", "\1DUB", "\1RESONATOR", "\1SAMPLE\3b",
@@ -59,24 +59,24 @@ static const char *const PLAB_Y[FGY_MODELS][7] = {
     {"NOTE", "CHORD", "FILTER", "DECAY", "ECHO", "TIME", "DIRT\3b"}, {"NOTE", "MATERIAL", "DECAY", "BOW\3b", "BRIGHT", "FEEDBACK\3c", "VIBRATO"}, SAMPLE_L};
 
 typedef struct { const char *name; uint8_t p[8]; } preset_t;
-/* presets de fábrica: 20 por motor, en motores/tools/presets.py (de ahí sale fg_presets.h con el NIVEL ya igualado) */
+/* factory presets: 20 per engine, in motores/tools/presets.py (fg_presets.h comes out of it with the LEVEL already matched) */
 #include "fg_presets.h"
 #define NP_(a) (sizeof(a) / sizeof(a[0]))
-/* (los de SAMPLE en el bombo y la caja son los de MUESTRA, que se convierten al leerlos: preset_p) */
+/* (the SAMPLE ones on the kick and snare are the SAMPLE-old ones, converted when read: preset_p) */
 static const preset_t *const PR_D[4][3] = {{PR_BARRIDO, PR_MEMB, PR_KMUESTRA}, {PR_CAJA, PR_APLAUSO, PR_SMUESTRA}, {PR_GRANIZO, PR_PLACA, 0}, {PR_GOTA, PR_CHATARRA, 0}};
 static const uint8_t PRN_D[4][3] = {{NP_(PR_BARRIDO), NP_(PR_MEMB), NP_(PR_KMUESTRA)}, {NP_(PR_CAJA), NP_(PR_APLAUSO), NP_(PR_SMUESTRA)}, {NP_(PR_GRANIZO), NP_(PR_PLACA), 0},
                                     {NP_(PR_GOTA), NP_(PR_CHATARRA), 0}};
 static const preset_t *const PR_Y[FGY_MODELS] = {PR_SH, PR_ACIDO, PR_FM, PR_CUERDAS, PR_TEXTURA, PR_DRON, PR_DUB, PR_RESON, 0};
 static const uint8_t PRN_Y[FGY_MODELS] = {NP_(PR_SH), NP_(PR_ACIDO), NP_(PR_FM), NP_(PR_CUERDAS), NP_(PR_TEXTURA), NP_(PR_DRON), NP_(PR_DUB), NP_(PR_RESON), 0};
 #define PRC_(a) {a, NP_(a)}
-static const struct { const preset_t *p; uint8_t n; } PR_C[FGC_N] = {                /* los motores nuevos (fg_cand), por su FGC_* */
+static const struct { const preset_t *p; uint8_t n; } PR_C[FGC_N] = {                /* the new engines (fg_cand), by their FGC_* */
     [FGC_IMPACTO] = PRC_(PR_IMPACTO), [FGC_CAJA909] = PRC_(PR_CAJA909), [FGC_PARCHE] = PRC_(PR_PARCHE), [FGC_PALMAS] = PRC_(PR_PALMAS),
     [FGC_METALICO] = PRC_(PR_METALICO), [FGC_CUATRO] = PRC_(PR_CUATRO), [FGC_PLIEGUE] = PRC_(PR_PLIEGUE), [FGC_TABLA] = PRC_(PR_TABLA),
     [FGC_OXIDO] = PRC_(PR_OXIDO), [FGC_ENJAMBRE] = PRC_(PR_ENJAMBRE), [FGC_FASE] = PRC_(PR_FASE), [FGC_ORGANO] = PRC_(PR_ORGANO)};
-/* el banco de sonidos del usuario: los mismos en todos los proyectos (en el FM-1 va a .bss, fuera del pool) */
+/* the user's sound bank: the same in all projects (on the FM-1 it goes to .bss, outside the pool) */
 static fbx_upre_t UB[FBX_UBANK];
 static uint8_t UBN, ub_dirty;
-#define UB_VER 3u                                        /* 3 (0.9): los sonidos de MUESTRA pasan a SAMPLE */
+#define UB_VER 3u                                        /* 3 (0.9): the old SAMPLE sounds become SAMPLE */
 static int remap_upre_v4(fbx_upre_t *u);
 
 static const char *const MIXL[4] = {"VOLUME", "PAN", "DELAY", "REVERB"};
@@ -90,7 +90,7 @@ static const char *const SCALEN[8] = {"CHROMATIC", "MINOR", "MAJOR", "DORIAN", "
 static const uint8_t SCALE_N[8] = {12, 7, 7, 7, 7, 5, 5, 7};
 static const uint8_t SCALE_I[8][12] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 9, 10},
                                        {0, 1, 3, 5, 7, 8, 10}, {0, 3, 5, 7, 10}, {0, 2, 4, 7, 9}, {0, 1, 4, 5, 7, 8, 11}};
-/* FX de performance, una por blanca: nombre, bits de la mezcla, bits del secuenciador */
+/* performance FX, one per white key: name, mix bits, sequencer bits */
 static const struct { const char *name; uint16_t mix; uint8_t seq; } PERF[16] = {
     {"REPEAT 1/4", 0, FG_SEQ_REP4}, {"REPEAT 1/8", 0, FG_SEQ_REP8}, {"STUTTER 16", FGP_STUT16, 0}, {"STUTTER 32", FGP_STUT32, 0},
     {"REVERSE", FGP_REV, 0}, {"HALF TIME", FGP_HALF, 0}, {"BRAKE", FGP_BRAKE, 0}, {"GATE", FGP_GATE, 0},
@@ -100,7 +100,7 @@ static const char *const NOTES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G",
 static const char *const FMR[9] = {"×.5", "×1", "×1.41", "×2", "×2.76", "×3", "×3.5", "×5.19", "×7.13"};
 static const char *const SHF[4] = {"PLUCK", "BASS", "LEAD", "PAD"};
 
-/* teclas: F3..G5, el patrón blanca/negra desde F */
+/* keys: F3..G5, the white/black pattern from F */
 static const int8_t KEYW[FBX_KEYS] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
 static const int8_t KEYB[FBX_KEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
 
@@ -119,11 +119,11 @@ static void sint(char *d, int v, unsigned cap)
     d[k] = 0;
 }
 static void cati(char *d, int v, unsigned cap) { char t[12]; sint(t, v, sizeof t); scat(d, t, cap); }
-static void catsi(char *d, int v, unsigned cap) { if (v > 0) scat(d, "+", cap); cati(d, v, cap); }   /* con signo */
-/* un texto que la pantalla no traduce (nombres de sonidos y de samples): uno a la vez */
+static void catsi(char *d, int v, unsigned cap) { if (v > 0) scat(d, "+", cap); cati(d, v, cap); }   /* signed */
+/* a text the screen doesn't translate (sound and sample names): one at a time */
 static const char *raw(const char *s) { static char o[24]; o[0] = 1; scpy(o + 1, s, sizeof o - 1u); return o; }
-static uint8_t dev_dirty;                                 /* el idioma cambió: se escribe parado (dev_flush) */
-static uint8_t tip_due;                                   /* el aviso de los gestos (una vez, después del arranque) */
+static uint8_t dev_dirty;                                 /* the language changed: written while stopped (dev_flush) */
+static uint8_t tip_due;                                   /* the gestures notice (once, after startup) */
 static int is_synth(unsigned t) { return t >= 4; }
 static fg_track_t *TRK(fg_box_t *b) { return &b->Q.pat[b->s.cur].tr[b->sel]; }
 static uint8_t *P(fg_box_t *b, unsigned t) { return b->s.p[t][b->s.model[t]]; }
@@ -143,14 +143,14 @@ static void note_name(char *d, int midi, unsigned cap) { scpy(d, NOTES[midi % 12
 static int midi_of(int v) { return 24 + v * 61 / 128; }
 static int semi_of(int v) { return v * 61 / 128; }
 
-/* ------------------------------------------------------ cola de mensajes --- */
+/* ------------------------------------------------------ message queue --- */
 
 enum { M_PARAM = 1, M_MODEL, M_MIX, M_FX, M_PERF, M_PLAY, M_BPM, M_SWING, M_MUTE, M_FILL, M_QUEUE, M_CHAIN, M_AZAR,
        M_LFO, M_TRANSP, M_MUTEQ, M_TRIG, M_CHAINSET, M_MIDI, M_NOTEOFF, M_SCL2, M_LFO2, M_ARPCFG, M_ARPKEY, M_PERFK, M_SAMPOFF, M_ARPCFG2 };
 static void post(fg_box_t *b, unsigned type, unsigned t, unsigned a, unsigned bb, int32_t v)
 {
     uint16_t w = b->mq_w, n = (uint16_t)((w + 1u) % (sizeof b->mq / sizeof b->mq[0]));
-    if (n == b->mq_r) return;                            /* llena: se pierde (no debería: el audio la vacía cada bloque) */
+    if (n == b->mq_r) return;                            /* full: it's lost (shouldn't happen: the audio empties it every block) */
     fbx_msg_t *m = &b->mq[w];
     m->type = (uint8_t)type; m->t = (uint8_t)t; m->a = (uint8_t)a; m->b = (uint8_t)bb; m->v = v;
     __asm__ volatile("" ::: "memory");
@@ -158,7 +158,7 @@ static void post(fg_box_t *b, unsigned type, unsigned t, unsigned a, unsigned bb
 }
 
 static void arp_key(fg_box_t *b, unsigned s, unsigned key, unsigned lk, int on);
-typedef struct { uint8_t v, c, p, r; int8_t u; uint8_t lk[12], au[8]; } fg_step_v2_t;   /* el paso de v1 y v2 */
+typedef struct { uint8_t v, c, p, r; int8_t u; uint8_t lk[12], au[8]; } fg_step_v2_t;   /* the step of v1 and v2 */
 static void au_set(fg_step_t *st, unsigned i, unsigned v)
 {
     if (st->au[0] == i || st->au[0] == FG_NONE) { st->au[0] = (uint8_t)i; st->au[1] = (uint8_t)v; }
@@ -166,10 +166,10 @@ static void au_set(fg_step_t *st, unsigned i, unsigned v)
 }
 static void move_steps(fg_box_t *b, int d);
 
-/* pausar el audio para lo que mueve muchos bytes (copiar un patrón, cargar un proyecto) */
+/* pause the audio for what moves many bytes (copying a pattern, loading a project) */
 static void pause_audio(fg_box_t *b)
 {
-    if (!b->ms) return;                                  /* (en la Mac el audio corre en el mismo hilo) */
+    if (!b->ms) return;                                  /* (on the Mac the audio runs on the same thread) */
     b->pause_req = 1;
     uint32_t t0 = b->ms();
     while (!b->pause_ack && b->ms() - t0 < 20u) { }
@@ -196,9 +196,9 @@ static void eng_model(fg_box_t *b, unsigned t, unsigned m)
     unsigned c0 = CAND[t][b->a_model[t] % FBX_NM];
     b->a_model[t] = (uint8_t)m;
     unsigned c = CAND[t][m % FBX_NM];
-    if (c0 != CN_OLD && c0 != CN_PLACA && c0 != c) fg_cand_release(&b->CA[t]);   /* el motor nuevo que sonaba suelta su nota: ya no le llega el fin */
+    if (c0 != CN_OLD && c0 != CN_PLACA && c0 != c) fg_cand_release(&b->CA[t]);   /* the new engine that was sounding releases its note: it no longer gets the end */
     if (c == CN_PLACA) { fg_metal_model(&b->MT2, 1); return; }
-    if (c != CN_OLD) { fg_cand_model(&b->CA[t], c, b->Q.pbase[t][m % FBX_NM]); return; }   /* (sus perillas: las que tiene el secuenciador) */
+    if (c != CN_OLD) { fg_cand_model(&b->CA[t], c, b->Q.pbase[t][m % FBX_NM]); return; }   /* (its knobs: the ones the sequencer has) */
     switch (t) {
     case 0: fg_kick_model(&b->K, m); break;
     case 1: fg_snare_model(&b->SN, m); break;
@@ -212,7 +212,7 @@ static void note_release(fg_box_t *b, unsigned t, unsigned key)
 {
     if (t < 4) return;
     fg_synth_release(&b->SY[t - 4], key);
-    if (CAND[t][b->a_model[t] % FBX_NM] != CN_OLD) fg_cand_release(&b->CA[t]);   /* (los nuevos son de una voz) */
+    if (CAND[t][b->a_model[t] % FBX_NM] != CN_OLD) fg_cand_release(&b->CA[t]);   /* (the new ones are single-voice) */
 }
 static void usr_off(fg_sampv_t *v) { if (v->on && v->s >= fg_usr && v->s < fg_usr + FGS_USR) v->on = 0; }
 static void apply_msg(fg_box_t *b, const fbx_msg_t *m)
@@ -246,27 +246,27 @@ static void apply_msg(fg_box_t *b, const fbx_msg_t *m)
     case M_LFO: { uint8_t l[4] = {(uint8_t)m->v, (uint8_t)(m->v >> 8), (uint8_t)(m->v >> 16), (uint8_t)(m->v >> 24)}; fg_seq_lfo(q, m->t, l); break; }
     case M_TRANSP: q->transp = (int8_t)m->v; break;
     case M_MUTEQ: q->muteq = (uint8_t)(m->v != 0); break;
-    case M_TRIG: {                                       /* v: tecla | 0x100 si se sostiene hasta M_NOTEOFF */
+    case M_TRIG: {                                       /* v: key | 0x100 if held until M_NOTEOFF */
         uint8_t lk[8]; for (int i = 0; i < 8; i++) lk[i] = FG_NONE; lk[0] = m->b;
         int hold = (m->v & 0x100) && m->t >= 4;
         fg_seq_audition(q, m->t, m->a, lk, hold ? (unsigned)(m->v & 0xFF) : 255u, hold ? (int32_t)FGY_HOLD : 0);
         break; }
     case M_NOTEOFF:
         if (b->n_noff < sizeof b->noff / sizeof b->noff[0]) { b->noff[b->n_noff][0] = m->t; b->noff[b->n_noff][1] = m->a; b->n_noff++; }
-        else note_release(b, m->t, m->a);                /* (muchas a la vez: esta se suelta ya, no se pierde) */
+        else note_release(b, m->t, m->a);                /* (many at once: this one is released now, it isn't lost) */
         break;
-    case M_CHAINSET: {                                   /* la cadena cambia sin volver al principio */
+    case M_CHAINSET: {                                   /* the chain changes without going back to the start */
         unsigned n = (unsigned)m->v > FG_SEQ_CHAIN ? FG_SEQ_CHAIN : (unsigned)m->v;
         q->queued = -1;
         if (n == 0) { q->nchain = 0; break; }
         fg_copy(q->chain, b->chain_buf, n);
-        if (!q->nchain || m->a) q->chainpos = (uint8_t)(n - 1u);   /* recién prendida: al terminar el patrón, la fila 1 */
+        if (!q->nchain || m->a) q->chainpos = (uint8_t)(n - 1u);   /* just turned on: at the end of the pattern, row 1 */
         else if (q->chainpos >= n) q->chainpos = (uint8_t)(n - 1u);
         q->nchain = (uint8_t)(n > 1u ? n : 0u);
-        if (n == 1u) fg_seq_queue(q, q->chain[0]);   /* una sola fila: ese patrón en loop */
+        if (n == 1u) fg_seq_queue(q, q->chain[0]);   /* a single row: that pattern in a loop */
         break; }
     case M_MIDI: b->mclk_out = m->a; b->mnotes_out = m->b; b->ck_in = (uint8_t)(m->v != 0); if (!b->ck_in) b->ck_on = 0; break;
-    case M_SAMPOFF:                                       /* la app va a borrar o escribir TUYOS: lo que suene de ahí se calla */
+    case M_SAMPOFF:                                       /* the app is going to delete or write YOURS: whatever sounds from there is silenced */
         for (unsigned k = 0; k < 2u; k++) { usr_off(&b->K.sm[k]); usr_off(&b->SN.sm[k]); usr_off(&b->MT.sm[k]); usr_off(&b->PC.sm[k]); }
         for (unsigned s = 0; s < 4u; s++) for (unsigned k = 0; k < FGY_VOICES; k++) if (b->SY[s].v[k].model == FGY_SAMPLE) { usr_off(&b->SY[s].v[k].smp); b->SY[s].v[k].on = b->SY[s].v[k].smp.on; }
         break;
@@ -315,7 +315,7 @@ static void r_drums(fg_box_t *b, unsigned o, unsigned k)
     fg_metal_render(&b->MT, b->trk[2] + o, k);
     fg_perc_render(&b->PC, b->trk[3] + o, k);
     fg_metal_render(&b->MT2, b->trk[3] + o, k);
-    for (unsigned t = 0; t < 4; t++) fg_cand_render(&b->CA[t], b->trk[t] + o, k);   /* (callados si no suenan) */
+    for (unsigned t = 0; t < 4; t++) fg_cand_render(&b->CA[t], b->trk[t] + o, k);   /* (silenced if they aren't sounding) */
 }
 static void r_synths(fg_box_t *b, unsigned o, unsigned k)
 {
@@ -333,7 +333,7 @@ static void run_group(fg_box_t *b, unsigned g, unsigned n, void (*render)(fg_box
 {
     unsigned o = 0;
     for (int k = 0; k < b->nev; k++) {
-        int kit = b->ev[k].kind == FG_EV_KIT;                /* (el sonido de un patrón: cada grupo pone lo suyo) */
+        int kit = b->ev[k].kind == FG_EV_KIT;                /* (a pattern's sound: each group sets its own) */
         if (!kit && group(&b->ev[k]) != g) continue;
         unsigned at = b->ev[k].at > n ? n : b->ev[k].at;
         if (at > o) { render(b, o, at - o); o = at; }
@@ -341,7 +341,7 @@ static void run_group(fg_box_t *b, unsigned g, unsigned n, void (*render)(fg_box
     }
     if (n > o) render(b, o, n - o);
 }
-static fg_box_t *job_box;                                /* (el trabajo del otro núcleo solo recibe un entero) */
+static fg_box_t *job_box;                                /* (the other core's job only receives an integer) */
 static void synth_job(uint32_t n)
 {
     fg_box_t *b = job_box;
@@ -351,13 +351,13 @@ static void synth_job(uint32_t n)
     b->t_core1 = fg_now() - t0;
 }
 
-/* ---- arpegiador (audio): las teclas que se sostienen, en orden de altura o como se tocaron, por octavas ---- */
+/* ---- arpeggiator (audio): the held keys, in pitch order or as played, by octaves ---- */
 static void arp_key(fg_box_t *b, unsigned s, unsigned key, unsigned lk, int on)
 {
     fbx_arp_t *a = &b->ar[s];
     unsigned i;
     if (on) {
-        if (!a->held && a->cfg[3]) a->n = 0;             /* SOSTENER: un acorde nuevo reemplaza al que quedó */
+        if (!a->held && a->cfg[3]) a->n = 0;             /* HOLD: a new chord replaces the one that was left */
         a->held++;
         for (i = 0; i < a->n && a->keys[i] != key; i++) { }
         if (i == a->n && a->n < 16) { a->keys[a->n] = (uint8_t)key; a->lks[a->n] = (uint8_t)lk; a->n++; }
@@ -374,7 +374,7 @@ static unsigned arp_next(fg_box_t *b, fbx_arp_t *a)
     uint8_t v[16];
     unsigned n = a->n, oct = a->cfg[2] + 1u, total = n * oct, i, k;
     fg_copy(v, a->lks, n);
-    if (a->cfg[0] != 4)                                   /* por altura (menos COMO TOCAS) */
+    if (a->cfg[0] != 4)                                   /* by pitch (except AS PLAYED) */
         for (i = 1; i < n; i++) { uint8_t x = v[i]; for (k = i; k > 0 && v[k - 1] > x; k--) v[k] = v[k - 1]; v[k] = x; }
     switch (a->cfg[0]) {
     case 1: i = total - 1u - a->pos % total; break;
@@ -386,9 +386,9 @@ static unsigned arp_next(fg_box_t *b, fbx_arp_t *a)
     int x = v[i % n] + 12 * (int)(i / n);
     return (unsigned)(x > 127 ? 127 : x);
 }
-/* REC tocando: la nota del arpegio queda en el paso de la pista donde cae (x: tick de 1/32 del reloj del
- * secuenciador). El último paso decidido empezó en tick+1 − (patTick−1) mod ticks-por-paso; de ahí se cuenta.
- * Una nota por paso: la primera; las de 1/32 que caen a la mitad no caben. */
+/* REC while playing: the arpeggio's note ends up in the track step where it falls (x: 1/32 tick of the
+ * sequencer's clock). The last decided step started at tick+1 − (patTick−1) mod ticks-per-step; it's counted from there.
+ * One note per step: the first; the 1/32 ones that fall in the middle don't fit. */
 static const uint8_t SPD_T[3] = {4, 2, 1};
 static void arp_rec(fg_box_t *b, unsigned t, fbx_arp_t *a, int32_t x, unsigned note)
 {
@@ -397,7 +397,7 @@ static void arp_rec(fg_box_t *b, unsigned t, fbx_arp_t *a, int32_t x, unsigned n
     int32_t m = SPD_T[tr->spd < 3 ? tr->spd : 1], len = tr->len ? tr->len : 1;
     if (q->pos[t] < 0 || !q->patTick) return;
     int32_t s0 = (int32_t)q->tick + 1 - (int32_t)((q->patTick - 1u) % (uint32_t)m), d = x - s0;
-    int32_t at = s0 + (d >= 0 ? d / m : -((-d + m - 1) / m)) * m;   /* el tick donde empieza su paso */
+    int32_t at = s0 + (d >= 0 ? d / m : -((-d + m - 1) / m)) * m;   /* the tick where its step starts */
     if (at + 1 == a->rx) return;
     a->rx = at + 1;
     fg_step_t *st = &tr->st[((q->pos[t] + (at - s0) / m) % len + len) % len];
@@ -405,7 +405,7 @@ static void arp_rec(fg_box_t *b, unsigned t, fbx_arp_t *a, int32_t x, unsigned n
     st->lk[0] = (uint8_t)note;
     b->arec = 1;
 }
-/* largo de cada nota del arpegio en ticks del secuenciador (1/32) en Q8: 1/32 1/16 1/8 1/4 1/16T 1/8T */
+/* length of each arpeggio note in sequencer ticks (1/32) in Q8: 1/32 1/16 1/8 1/4 1/16T 1/8T */
 static const uint16_t ARP_P[6] = {256, 512, 1024, 2048, 341, 683};
 static void run_arp(fg_box_t *b, unsigned n)
 {
@@ -413,8 +413,8 @@ static void run_arp(fg_box_t *b, unsigned n)
     uint32_t dt = (q->dt_q[0] + q->dt_q[1]) / 2u;
     if (!dt) return;
     int32_t p0 = b->apos, p1;
-    if (q->playing) {                                     /* tocando: amarrado a los ticks del secuenciador */
-        p1 = (int32_t)(q->tick * 256u) - (int32_t)(q->tickS - (q->clock + n)) * 256 / (int32_t)dt;   /* (32 bits: la distancia es de pocos ms) */
+    if (q->playing) {                                     /* playing: tied to the sequencer's ticks */
+        p1 = (int32_t)(q->tick * 256u) - (int32_t)(q->tickS - (q->clock + n)) * 256 / (int32_t)dt;   /* (32 bits: the distance is a few ms) */
         if (!b->aplay || p1 - p0 > (int32_t)(4u * 256u) || p1 < p0) p0 = p1 - (int32_t)(n * 256u / dt);
     } else p1 = p0 + (int32_t)(n * 256u / dt);
     b->aplay = q->playing; b->apos = p1;
@@ -423,15 +423,15 @@ static void run_arp(fg_box_t *b, unsigned n)
         fbx_arp_t *a = &b->ar[s];
         if (!a->on || !a->n) continue;
         int32_t P = ARP_P[a->cfg[1] < 6 ? a->cfg[1] : 1];
-        uint32_t pct = a->cfg2[0] == 64u ? 100u : 12u + a->cfg2[0] * 176u / 127u;   /* LARGO: 64 = como siempre */
+        uint32_t pct = a->cfg2[0] == 64u ? 100u : 12u + a->cfg2[0] * 176u / 127u;   /* LENGTH: 64 = as usual */
         for (int32_t k = p0 / P + 1; k * P <= p1; k++) {
             uint32_t off = (uint32_t)((k * P - p0) * (int32_t)n / (p1 - p0));
             uint8_t lk[8];
             for (int i = 0; i < 8; i++) lk[i] = FG_NONE;
-            if (!a->rep) { a->last = (uint8_t)arp_next(b, a); a->rep = (uint8_t)(a->cfg2[1] + 1u); }   /* REPETIR: cada nota n veces */
+            if (!a->rep) { a->last = (uint8_t)arp_next(b, a); a->rep = (uint8_t)(a->cfg2[1] + 1u); }   /* REPEAT: each note n times */
             a->rep--;
             lk[0] = a->last;
-            unsigned acc = a->cfg2[3] && a->cnt % (a->cfg2[3] + 1u) == 0;   /* ACENTO: la primera de cada 2, 3 o 4 */
+            unsigned acc = a->cfg2[3] && a->cnt % (a->cfg2[3] + 1u) == 0;   /* ACCENT: the first of every 2, 3 or 4 */
             a->cnt++;
             if (a->cfg2[2] < 100u) { b->rng = b->rng * 1664525u + 1013904223u; if ((b->rng >> 8) % 100u >= a->cfg2[2]) continue; }   /* PROBABILIDAD */
             if (b->rec && q->playing) arp_rec(b, 4 + s, a, (k * P + 128) >> 8, lk[0]);
@@ -440,7 +440,7 @@ static void run_arp(fg_box_t *b, unsigned n)
     }
 }
 
-/* notas MIDI de salida: canal = pista, la nota del golpe (percusión: 36 38 42 39), se sueltan solas */
+/* outgoing MIDI notes: channel = track, the hit's note (percussion: 36 38 42 39), they release themselves */
 static const uint8_t DRUM_NOTE[4] = {36, 38, 42, 39};
 static void mo_push(fg_box_t *b, uint32_t pkt)
 {
@@ -475,17 +475,17 @@ int fg_box_midi_out(fg_box_t *b, uint32_t *pkt)
     return 1;
 }
 
-/* reloj MIDI de entrada, en el audio con el tiempo de llegada de cada pulso. El tempo es el promedio de los
- * intervalos; la fase se compara en cada corchea (12 pulsos: ahí el swing no mueve el tick) contra el tick que el
- * secuenciador tiene para ese momento, y se corrige un cuarto del desfase (o todo, si pasa de 10 ms) moviendo el
- * siguiente tick. Lo ya agendado (2 ticks adelante) no se mueve: la corrección es de pocas muestras */
+/* incoming MIDI clock, in the audio with each pulse's arrival time. The tempo is the average of the
+ * intervals; the phase is compared at every eighth note (12 pulses: swing doesn't move the tick there) against the tick the
+ * sequencer has for that moment, and a quarter of the offset is corrected (or all of it, if it exceeds 10 ms) by moving the
+ * next tick. What's already scheduled (2 ticks ahead) doesn't move: the correction is a few samples */
 void fg_box_clock(fg_box_t *b, uint8_t c, uint32_t age)
 {
     fg_seq_t *q = &b->Q;
     fbx_msg_t m;
     if (!b->ck_in) return;
     int32_t te = (int32_t)(q->clock - age);
-    if (c == 0xFA || c == 0xFB) {                        /* arranca con el primer pulso: ese es el tick 0 */
+    if (c == 0xFA || c == 0xFB) {                        /* starts with the first pulse: that's tick 0 */
         b->ck_on = 1; b->ck_n = 0;
         if (q->playing) { m.type = M_PLAY; m.v = 0; apply_msg(b, &m); }
         return;
@@ -501,9 +501,9 @@ void fg_box_clock(fg_box_t *b, uint8_t c, uint32_t age)
         if (d > 80 && d < 4000) {                        /* (330 .. 27 BPM) */
             b->ck_avg = b->ck_avg ? b->ck_avg + ((int32_t)((uint32_t)d * 256u - b->ck_avg) >> 4) : (uint32_t)d * 256u;
             if (++b->ck_cnt >= 24u) {
-                uint32_t bq = (uint32_t)(((uint64_t)q->sr * 163840u + b->ck_avg / 2u) / b->ck_avg), bpm = (bq + 128u) >> 8;   /* BPM en Q8 */
+                uint32_t bq = (uint32_t)(((uint64_t)q->sr * 163840u + b->ck_avg / 2u) / b->ck_avg), bpm = (bq + 128u) >> 8;   /* BPM in Q8 */
                 int32_t dq = (int32_t)bq - (int32_t)q->bpm * 256;
-                if (bpm >= 40u && bpm <= 250u && (dq > 154 || dq < -154)) {   /* (0.6 BPM: un 137.5 no brinca entre 137 y 138) */
+                if (bpm >= 40u && bpm <= 250u && (dq > 154 || dq < -154)) {   /* (0.6 BPM: a 137.5 doesn't jump between 137 and 138) */
                     fg_seq_tempo(q, bpm); fg_mix_tempo(&b->MX, fg_seq_step_samples(q));
                 }
                 b->a_bpm = q->bpm;
@@ -516,19 +516,19 @@ void fg_box_clock(fg_box_t *b, uint8_t c, uint32_t age)
     uint32_t n = b->ck_n++;
     if (n == 0 && !q->playing) { m.type = M_PLAY; m.v = 1; apply_msg(b, &m); b->a_ext_play = 1; return; }
     if (!q->playing || n % 12u) return;
-    uint32_t k = n / 3u, base = q->tick & ~3u;           /* el tick de este pulso; el último múltiplo de 4 */
+    uint32_t k = n / 3u, base = q->tick & ~3u;           /* this pulse's tick; the last multiple of 4 */
     int32_t tb = (int32_t)q->tickS;
     for (uint32_t j = q->tick; j > base; j--) tb -= (int32_t)q->dt_q[((j - 1u) >> 1) & 1u];
     int32_t ti = tb + ((int32_t)k - (int32_t)base) / 4 * (int32_t)(2u * (q->dt_q[0] + q->dt_q[1]));
     int32_t e = ti - te, lim = (int32_t)q->sr / 100;
-    if (e > 2 * (int32_t)(q->dt_q[0] + q->dt_q[1]) || -e > 2 * (int32_t)(q->dt_q[0] + q->dt_q[1])) return;   /* más de una corchea: no es este */
+    if (e > 2 * (int32_t)(q->dt_q[0] + q->dt_q[1]) || -e > 2 * (int32_t)(q->dt_q[0] + q->dt_q[1])) return;   /* more than an eighth note: it isn't this one */
     int32_t corr = e > lim || -e > lim ? e : e / 4;
     if (corr != e / 4) b->ck_snap++;
     q->tickS -= (uint32_t)corr;
     b->ck_err = e; b->ck_fix++;
 }
 
-/* lo que la interfaz ve de cada golpe: para los visuales */
+/* what the interface sees of each hit: for the visuals */
 static void push_hit(fg_box_t *b, const fg_seq_ev_t *e)
 {
     uint16_t w = b->hq_w, n = (uint16_t)((w + 1u) % (sizeof b->hq / sizeof b->hq[0]));
@@ -555,7 +555,7 @@ void fg_box_audio(fg_box_t *b, int32_t *out, unsigned n)
         b->mq_r = (uint16_t)((b->mq_r + 1u) % (sizeof b->mq / sizeof b->mq[0]));
     }
     run_arp(b, n);
-    {                                                    /* el eco de DUB, el LAVADO de TEXTURA y el tempo de los sintes */
+    {                                                    /* DUB's echo, TEXTURE's WASH and the synths' tempo */
         int owner = -1;
         for (unsigned s = 0; s < 4; s++) {
             fg_synth_t *y = &b->SY[s];
@@ -575,7 +575,7 @@ void fg_box_audio(fg_box_t *b, int32_t *out, unsigned n)
             if (b->mnotes_out) note_out(b, e);
         }
     }
-    for (unsigned t = 0; t < 8; t++)                     /* las notas que ya duraron lo suyo */
+    for (unsigned t = 0; t < 8; t++)                     /* the notes that have lasted their time */
         if (b->off_note[t] && (b->off_left[t] -= (int32_t)n) <= 0) note_off(b, t);
     job_box = b;
     int on1 = fg_core1_run(synth_job, n);
@@ -587,14 +587,14 @@ void fg_box_audio(fg_box_t *b, int32_t *out, unsigned n)
     else synth_job(n);
     b->t_wait = on1 ? fg_now() - tw : 0;
     run_group(b, G_MIX, n, r_mix);
-    fg_mix_limit(&b->MX, b->outl, b->outr, n);           /* (después de la cinta: también la limita) */
+    fg_mix_limit(&b->MX, b->outl, b->outr, n);           /* (after the tape: it limits it too) */
     for (unsigned i = 0; i < n; i++) { out[2 * i] = fg_clamp16(b->outl[i]); out[2 * i + 1] = fg_clamp16(b->outr[i]); }
     for (unsigned k = 0; k < b->n_noff; k++) note_release(b, b->noff[k][0], b->noff[k][1]);
     b->n_noff = 0;
     if ((++b->blocks & 3u) == 0) for (int t = 0; t < 8; t++) b->level[t] = b->MX.st[t].peak;
-    /* reloj MIDI: 24 pulsos por negra, parejos desde el arranque (el swing no se manda) */
+    /* MIDI clock: 24 pulses per quarter note, even from the start (swing isn't sent) */
     if (b->a_playing && b->mclk_out) {
-        uint32_t per = ((b->Q.sr * 5u) << 7) / b->Q.bpm;     /* muestras por pulso (sr·60/24/bpm), Q8 */
+        uint32_t per = ((b->Q.sr * 5u) << 7) / b->Q.bpm;     /* samples per pulse (sr·60/24/bpm), Q8 */
         b->clk_acc += n << 8;
         while (b->clk_acc >= per) { b->clk_acc -= per; b->clk_pulses++; }
     }
@@ -603,9 +603,9 @@ void fg_box_audio(fg_box_t *b, int32_t *out, unsigned n)
     if (tot > b->t_max) b->t_max = tot;
     if (b->t_core0 > b->t_core0_max) b->t_core0_max = b->t_core0;
     if (b->t_core1 > b->t_core1_max) b->t_core1_max = b->t_core1;
-    b->t_avg += (int32_t)(tot - b->t_avg) >> 6;              /* promedio de ~64 bloques */
-    if (b->blk_ticks) {                                      /* polifonía: el núcleo de los sintes manda cuántas voces caben */
-        uint32_t c1 = tot * 100u / b->blk_ticks;              /* el bloque entero: los sintes, la percusión y la mezcla que los espera */
+    b->t_avg += (int32_t)(tot - b->t_avg) >> 6;              /* average of ~64 blocks */
+    if (b->blk_ticks) {                                      /* polyphony: the synths' core says how many voices fit */
+        uint32_t c1 = tot * 100u / b->blk_ticks;              /* the whole block: the synths, the percussion and the mix waiting for them */
         if (!b->maxv) b->maxv = FGY_VOICES;
         if (c1 > 78u && b->maxv > 1u && b->blocks - b->v_blk > 4u) { b->maxv--; b->v_blk = b->blocks; }        /* ~12 ms */
         else if (c1 < 52u && b->maxv < FGY_VOICES && b->blocks - b->v_blk > 344u) { b->maxv++; b->v_blk = b->blocks; }   /* ~1 s */
@@ -616,19 +616,19 @@ void fg_box_audio(fg_box_t *b, int32_t *out, unsigned n)
 
 /* ------------------------------------------------------------ interfaz --- */
 
-/* cuánto dura cada aviso (GLO pág. 3, AVISOS): 0 el de perilla, 1 los nombres de la página, 2 el de pista.
- * CORTOS como hasta la 0.10 beta, LARGOS (el de fábrica) y FIJOS: se quedan hasta que tocas otra cosa */
-/* la batería (b->batt: la lectura del ADC que da la plataforma). Felucca dibuja 1 raya desde 531, 2 desde 561 y
- * 3 desde 591; los FM-1 se apagaron con 524–529. Debajo de 500 no puede estar corriendo con batería: es el USB
- * sin batería (o no se sabe), y no se avisa nada */
+/* how long each notice lasts (GLO page 3, MESSAGES): 0 the knob one, 1 the page's names, 2 the track one.
+ * SHORT as up to 0.10 beta, LONG (the factory one) and FIXED: they stay until you touch something else */
+/* the battery (b->batt: the ADC reading the platform gives). Felucca draws 1 bar from 531, 2 from 561 and
+ * 3 from 591; the FM-1s shut off at 524–529. Below 500 it can't be running on battery: it's USB
+ * without battery (or unknown), and nothing is announced */
 #define BATT_LOW 545
 #define BATT_EMPTY 531
-static int batt_level(const fg_box_t *b)                 /* 0 bien, 1 baja, 2 vacía (5 s seguidos debajo) */
+static int batt_level(const fg_box_t *b)                 /* 0 good, 1 low, 2 empty (5 s in a row below) */
 {
     if (!b->batt_low_ms || b->now - b->batt_low_ms < 5000u) return 0;
     return b->batt < BATT_EMPTY ? 2 : 1;
 }
-static int batt_empty(const fg_box_t *b) { return batt_level(b) == 2; }   /* (el autoguardado no escribe: un corte a la mitad lo borraría) */
+static int batt_empty(const fg_box_t *b) { return batt_level(b) == 2; }   /* (the autosave doesn't write: a cut halfway would erase it) */
 #define FBX_FIJO 0x40000000u
 static uint32_t ov_end(const fg_box_t *b, unsigned kind)
 {
@@ -646,7 +646,7 @@ static void kit_take(const fbx_song_t *s, fbx_kit_t *k);
 static void mark(fg_box_t *b)
 {
     b->dirty = 1; b->dirty_ms = b->now; b->u_dirty = 1; b->pdirty = 1;
-    kit_take(&b->s, &b->kit[b->s.cur]); b->kit_own |= (uint16_t)(1u << b->s.cur);   /* (lo que se edita es del patrón que se ve) */
+    kit_take(&b->s, &b->kit[b->s.cur]); b->kit_own |= (uint16_t)(1u << b->s.cur);   /* (what's edited belongs to the pattern in view) */
 }
 
 static int fill_on(const fg_box_t *b) { return (b->perf >> FBX_PERF_FILL) & 1u; }
@@ -678,8 +678,8 @@ static void send_arp(fg_box_t *b, unsigned t)
 static void send_param(fg_box_t *b, unsigned t, unsigned m, unsigned i) { post(b, M_PARAM, t, m, i, b->s.p[t][m][i]); }
 static void send_mutes(fg_box_t *b, int now) { post(b, M_MUTE, 0, b->has_pend ? b->pend : b->mute, b->solo, now); }
 static void send_midi_cfg(fg_box_t *b) { post(b, M_MIDI, 0, b->s.reloj >> 1 & 1u, (b->s.mnotes & 2u) != 0, b->s.reloj & 1u); }
-/* CADENA: las filas llenas de arriba a abajo (una vacía se salta), cada una sus veces; se despliega para el
- * secuenciador */
+/* CHAIN: the filled rows from top to bottom (an empty one is skipped), each one its times; it's unrolled for the
+ * sequencer */
 static unsigned chain_rows(const fg_box_t *b) { unsigned n = 0; for (unsigned r = 0; r < 16; r++) n += b->s.crow[r] < FBX_NP; return n; }
 static unsigned chain_expand(fg_box_t *b)
 {
@@ -697,7 +697,7 @@ static void send_chain(fg_box_t *b, int restart)
     for (unsigned r = 0; r < 16; r++) kit_inherit(b, b->s.crow[r]);
     post(b, M_CHAINSET, 0, restart ? 1u : 0u, 0, (int32_t)n);
 }
-/* la fila que suena ahora (de la posición desplegada del secuenciador) */
+/* the row that's playing now (from the sequencer's unrolled position) */
 int fg_box_chain_row(const fg_box_t *b)
 {
     if (!b->s.chain_on || !b->playing) return -1;
@@ -714,7 +714,7 @@ static void audition(fg_box_t *b, int lock0)
 {
     if (!b->playing) post(b, M_TRIG, b->sel, 110, lock0 < 0 ? FG_NONE : (unsigned)lock0, 0);
 }
-/* todo el estado del proyecto otra vez al audio (al cargar): con el audio en pausa, directo */
+/* the project's whole state to the audio again (on load): with the audio paused, directly */
 static void push_all(fg_box_t *b)
 {
     fbx_msg_t m;
@@ -738,7 +738,7 @@ static void push_all(fg_box_t *b)
     b->mclk_out = b->s.reloj >> 1 & 1u; b->mnotes_out = (b->s.mnotes & 2u) != 0; b->ck_in = b->s.reloj & 1u;
 }
 
-/* el patrón por defecto de la caja (seed() de caja/index.html) */
+/* the box's default pattern (seed() of caja/index.html) */
 static void seed_pattern(fg_pattern_t *p)
 {
     static const uint8_t S[8][16] = {{2,0,0,0,1,0,0,1,0,0,1,0,1,0,0,0}, {0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0},
@@ -761,8 +761,8 @@ static void seed_pattern(fg_pattern_t *p)
     p->tr[0].st[14].c = FG_COND_FILL;
 }
 
-/* INICIAL: los valores de cada motor al encender (los motores se mueven después, así que se copian al iniciar) */
-static uint8_t DEF_P[8][FBX_NM8][8];                     /* (los nuevos no: sus de fábrica son FGC_DEF) */
+/* INITIAL: each engine's values at power-on (the engines move later, so they're copied at init) */
+static uint8_t DEF_P[8][FBX_NM8][8];                     /* (not the new ones: their factory ones are FGC_DEF) */
 static const uint8_t *defp(unsigned t, unsigned m) { unsigned c = CAND[t][m % FBX_NM]; return c < FGC_N ? FGC_DEF[c] : DEF_P[t][m % FBX_NM8]; }
 
 static uint8_t engine_p(fg_box_t *b, unsigned t, unsigned m, unsigned i)
@@ -779,9 +779,9 @@ static uint8_t engine_p(fg_box_t *b, unsigned t, unsigned m, unsigned i)
     }
 }
 
-/* ---- el sonido de cada patrón (fbx_kit_t) ---- */
+/* ---- each pattern's sound (fbx_kit_t) ---- */
 static int same(const void *a, const void *c, unsigned n);
-static void kit_take(const fbx_song_t *s, fbx_kit_t *k)       /* de la canción al sonido del patrón */
+static void kit_take(const fbx_song_t *s, fbx_kit_t *k)       /* from the song to the pattern's sound */
 {
     fg_copy(k->model, s->model, 8);
     for (unsigned t = 0; t < 8; t++) fg_copy(k->kp[t], s->p[t][s->model[t] % FBX_NM], 8);
@@ -789,7 +789,7 @@ static void kit_take(const fbx_song_t *s, fbx_kit_t *k)       /* de la canción 
     fg_copy(k->scl2, s->scl2, 32); fg_copy(k->azar, s->azar, 8);
     fg_copy(k->arp, s->arp[4], 16); fg_copy(k->arp2, s->arp2[4], 16); k->arp_on = s->arp_on;
 }
-static void kit_put(fbx_song_t *s, const fbx_kit_t *k)        /* y de regreso */
+static void kit_put(fbx_song_t *s, const fbx_kit_t *k)        /* and back */
 {
     fg_copy(s->model, k->model, 8);
     for (unsigned t = 0; t < 8; t++) fg_copy(s->p[t][s->model[t] % FBX_NM], k->kp[t], 8);
@@ -797,7 +797,7 @@ static void kit_put(fbx_song_t *s, const fbx_kit_t *k)        /* y de regreso */
     fg_copy(s->scl2, k->scl2, 32); fg_copy(s->azar, k->azar, 8);
     fg_copy(s->arp[4], k->arp, 16); fg_copy(s->arp2[4], k->arp2, 16); s->arp_on = k->arp_on;
 }
-/* audio: el secuenciador entra al patrón p (su on_kit, antes de los primeros pasos): lo que él sabe del sonido */
+/* audio: the sequencer enters pattern p (its on_kit, before the first steps): what it knows about the sound */
 static void kit_seq(void *ctx, unsigned p)
 {
     fg_box_t *b = ctx;
@@ -814,8 +814,8 @@ static void kit_seq(void *ctx, unsigned p)
         q->azar[t] = k->azar[t];
     }
 }
-/* audio: y los motores, la mezcla y el arpegiador, en la muestra en que empieza (FG_EV_KIT, por grupo). Solo
- * cambia lo distinto: un pad que suena con el mismo motor sigue; con otro motor, su voz termina como venía */
+/* audio: and the engines, the mix and the arpeggiator, at the sample where it starts (FG_EV_KIT, per group). It only
+ * changes what's different: a pad sounding with the same engine carries on; with another engine, its voice ends as it was coming */
 static uint8_t engine_p(fg_box_t *b, unsigned t, unsigned m, unsigned i);
 static void kit_engines(fg_box_t *b, unsigned g, unsigned p)
 {
@@ -838,7 +838,7 @@ static void kit_engines(fg_box_t *b, unsigned g, unsigned p)
         for (unsigned i = 0; i < 8; i++) if (engine_p(b, t, m, i) != k->kp[t][i]) eng_param(b, t, m, i, k->kp[t][i]);
     }
 }
-/* interfaz: el sonido del patrón que se ve, ya, sin esperar al compás (pegar un patrón encima del que suena) */
+/* interface: the sound of the pattern in view, now, without waiting for the bar (pasting a pattern over the one that's playing) */
 static void kit_now(fg_box_t *b)
 {
     pause_audio(b);
@@ -851,7 +851,7 @@ static int pat_used(const fg_box_t *b, unsigned p)
     for (unsigned t = 0; t < 8; t++) for (unsigned s = 0; s < FG_SEQ_NS; s++) if (b->Q.pat[p].tr[t].st[s].v) return 1;
     return 0;
 }
-/* un patrón vacío y sin sonido propio empieza con el sonido del que suena */
+/* an empty pattern with no sound of its own starts with the sound of the one that's playing */
 static void kit_inherit(fg_box_t *b, unsigned p)
 {
     if (p >= FBX_NP || p == b->s.cur || ((b->kit_own >> p) & 1u) || pat_used(b, p)) return;
@@ -877,11 +877,11 @@ static void song_defaults(fg_box_t *b)
     for (unsigned r = 0; r < 16; r++) { s->crow[r] = 255; s->crep[r] = 1; }
     s->reloj = 3;
     for (unsigned t = 0; t < 8; t++) {
-        s->mix2[t][0] = 64; s->mix2[t][3] = t ? 64 : 0;  /* FILTRO abierto; SIDECHAIN: lo de siempre (el bombo no se baja solo) */
-        s->scl2[t][1] = 64; s->scl2[t][3] = 127;          /* sin transponer; DENSIDAD: todos los pasos */
+        s->mix2[t][0] = 64; s->mix2[t][3] = t ? 64 : 0;  /* FILTER open; SIDECHAIN: as usual (the kick doesn't lower by itself) */
+        s->scl2[t][1] = 64; s->scl2[t][3] = 127;          /* not transposed; DENSITY: all steps */
         s->lfo2[t][1] = 40;
         s->arp[t][1] = 1;                                  /* 1/16 */
-        s->arp2[t][0] = 64; s->arp2[t][2] = 100;           /* LARGO como siempre, PROBABILIDAD 100 % */
+        s->arp2[t][0] = 64; s->arp2[t][2] = 100;           /* LENGTH as usual, PROBABILITY 100 % */
     }
     for (unsigned p = 0; p < FBX_NP; p++) for (unsigned t = 0; t < 8; t++) fg_seq_clear_track(&b->Q.pat[p].tr[t]);
     seed_pattern(&b->Q.pat[0]);
@@ -907,7 +907,7 @@ void fg_box_init(fg_box_t *b, void *vis_mem, unsigned vis_w, unsigned vis_h, uns
     fg_metal_init(&b->MT2); fg_metal_model(&b->MT2, 1);
     fg_mix_init(&b->MX);
     fg_seq_init(&b->Q, FG_SR, seed);
-    for (unsigned t = 0; t < 8; t++)                     /* INICIAL de los nuevos: el secuenciador guarda sus perillas */
+    for (unsigned t = 0; t < 8; t++)                     /* INITIAL of the new ones: the sequencer keeps its knobs */
         for (unsigned m = 0; m < NSTORE[t]; m++) if (CAND[t][m] < FGC_N) fg_copy(b->Q.pbase[t][m], FGC_DEF[CAND[t][m]], 8);
     song_defaults(b);
     for (unsigned t = 0; t < 8; t++) fg_copy(DEF_P[t], b->s.p[t], sizeof DEF_P[t]);
@@ -922,10 +922,10 @@ void fg_box_init(fg_box_t *b, void *vis_mem, unsigned vis_w, unsigned vis_h, uns
     b->rng = seed * 2654435761u + 1u;
     b->perf_last = 255;
     for (unsigned i = 0; i < 16; i++) b->pk[i][0] = b->pk[i][1] = 64;
-    b->avisos = 1; b->ubic = 1;                          /* (de fábrica: avisos largos y la franja de ubicación) */
+    b->avisos = 1; b->ubic = 1;                          /* (factory: long notices and the location strip) */
 }
 
-/* ---- qué hace cada perilla ahora (target() de la caja) ---- */
+/* ---- what each knob does now (the box's target()) ---- */
 
 enum { TK_NONE, TK_ARP, TK_PARAM, TK_AZAR, TK_PLOCK, TK_MIX, TK_MLOCK, TK_FX, TK_SCL, TK_LFO, TK_GLO, TK_GLO2, TK_GLO3, TK_CHAIN, TK_SCL2, TK_LFO2,
        TK_ARPC, TK_PERFK };
@@ -939,10 +939,10 @@ static unsigned held_steps(fg_box_t *b, uint8_t *out)
     return n;
 }
 static int rel_param(const fg_box_t *b, unsigned t, unsigned i) { (void)b; return is_synth(t) && i == 0; }
-/* las páginas que se quedan con las blancas; en las demás son pasos (SEQ) o notas (ARP) */
+/* the pages that keep the white keys; on the others they're steps (SEQ) or notes (ARP) */
 static int keys_page(const fg_box_t *b) { return b->page == PG_ENV || b->page == PG_CHAIN || b->page == PG_PATS || b->page == PG_SLOTS; }
 static int steps_ok(const fg_box_t *b) { return b->seqmode && !keys_page(b) && !held(b, FB_HOME) && !held(b, FB_FX) && !held_b(b, BK_COPY) && !held_b(b, BK_PASTE); }
-/* los pasos que se sostienen para un lock: también en ENV (se sostienen antes de tocarlo, y ahí sus blancas no entran como pasos) */
+/* the steps held for a lock: also in ENV (they're held before touching it, and there their white keys don't enter as steps) */
 static int locks_ok(const fg_box_t *b) { return steps_ok(b) || (b->seqmode && b->page == PG_ENV && !held(b, FB_HOME) && !held_b(b, BK_COPY) && !held_b(b, BK_PASTE)); }
 
 static int tget(fg_box_t *b, const tgt_t *g);
@@ -954,7 +954,7 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
     unsigned nhs = 0;
     if (locks_ok(b)) nhs = held_steps(b, hs);
     g->step8 = 256; g->min = 0; g->max = 127;
-    if (b->page == PG_PASO) {                            /* SEQ otra vez: lo de los pasos que se sostienen */
+    if (b->page == PG_PASO) {                            /* SEQ again: the held steps' business */
         static const char *const L[4] = {"CONDITION", "% CHANCE", "RATCHET\3b", "NUDGE"};
         static const int16_t MI[4] = {0, 0, 1, -8}, MA[4] = {11, 100, 4, 7};
         static const uint16_t ST[4] = {128, 256, 96, 128};
@@ -963,7 +963,7 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
         g->kind = TK_ARP; g->idx = (uint8_t)k; g->min = MI[k]; g->max = MA[k]; g->step8 = ST[k];
         return 1;
     }
-    {                                                    /* un efecto de performance sonando: K1 y K2 son suyos */
+    {                                                    /* a performance effect sounding: K1 and K2 are its own */
         static const char *const L[16][2] = {{0, 0}, {0, 0}, {"SIZE", 0}, {"SIZE", 0}, {"REVERSE SPEED", 0},
             {"TAPE SPEED", 0}, {"BRAKE TIME", 0}, {"GATE SPEED", "GATE WIDTH"}, {"FILTER CUTOFF", "FILTER RESO"},
             {"FILTER CUTOFF", "FILTER RESO"}, {"BITCRUSH\3b", "QUALITY"}, {"ECHO REPEAT", "ECHO TONE"}, {"FREEZE SIZE", "FREEZE TONE"},
@@ -973,7 +973,7 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
             g->kind = TK_PERFK; g->idx = (uint8_t)k; g->label = L[e][k]; return 1;
         }
     }
-    if (b->page == PG_ARP) {                             /* el arpegiador de la pista (MODO en NO: apagado) */
+    if (b->page == PG_ARP) {                             /* the track's arpeggiator (MODE at OFF: off) */
         static const char *const L[8] = {"MODE", "RATE", "OCTAVES", "HOLD", "GATE\3b", "REPEAT\3b", "% CHANCE", "ACCENT"};
         static const int16_t MA[8] = {5, 5, 2, 1, 127, 3, 100, 3};
         static const uint16_t ST[8] = {96, 96, 96, 64, 256, 96, 256, 96};
@@ -991,9 +991,9 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
         g->kind = nhs ? TK_PLOCK : TK_PARAM;
         if (is_samp(b, t)) {
             if (i == 0 && !is_synth(t)) { g->min = 40; g->max = 88; }
-            if (i == 6) g->step8 = 43u * 256u;                /* un clic, otro MODO */
+            if (i == 6) g->step8 = 43u * 256u;                /* one click, another MODE */
             if (i == 1) { static char L[24]; static const char *const BK[4] = {"KICKS", "SNARES\3b", "TEXTURES", "YOURS"};
-                          int v = tget(b, g); scpy(L, BK[fg_samp_bank((unsigned)v)], sizeof L); g->label = L; }   /* (el banco: «SAMPLE · …» no cabía) */
+                          int v = tget(b, g); scpy(L, BK[fg_samp_bank((unsigned)v)], sizeof L); g->label = L; }   /* (the bank: "SAMPLE · …" didn't fit) */
         }
         return 1; }
     case PG_ENV:
@@ -1024,7 +1024,7 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
             static const uint16_t ST[4] = {256, 256, 128, 96};
             g->kind = TK_GLO; g->idx = (uint8_t)k; g->label = L[k]; g->min = MI[k]; g->max = MA[k]; g->step8 = ST[k]; return 1;
         }
-        if (b->pn == 2) {                                /* pág. 3: la pantalla (del aparato, no del proyecto) */
+        if (b->pn == 2) {                                /* page 3: the screen (the device's, not the project's) */
             static const char *const L[4] = {"INTERFACE", "LOCATION", "KEYS", 0};
             static const int16_t MA[4] = {2, 1, 3, 0};
             static const uint16_t ST[4] = {96, 64, 64, 0};
@@ -1135,7 +1135,7 @@ static void tset(fg_box_t *b, const tgt_t *g, int v)
         else if (g->idx == 1) tr->spd = (uint8_t)v;
         else if (g->idx == 2) {
             int nv = v > tr->len ? tr->len : v;
-            if (eu[0] == 0 && nv > 0) {                  /* el primer giro guarda lo que hiciste a mano */
+            if (eu[0] == 0 && nv > 0) {                  /* the first turn saves what you did by hand */
                 for (unsigned s = 0; s < 32; s++) b->s.hand[b->s.cur][t][s] = tr->st[s].v;
                 b->s.has_hand[b->s.cur] |= (uint8_t)(1u << t);
             }
@@ -1155,10 +1155,10 @@ static void tset(fg_box_t *b, const tgt_t *g, int v)
         break;
     case TK_GLO2:
         if (g->idx == 0) { b->s.muteq = (uint8_t)v; post(b, M_MUTEQ, 0, 0, 0, v); }
-        else if (g->idx == 2) { fg_lang = (uint8_t)v; dev_dirty = 1; return; }   /* (del aparato, no del proyecto) */
+        else if (g->idx == 2) { fg_lang = (uint8_t)v; dev_dirty = 1; return; }   /* (the device's, not the project's) */
         else { if (g->idx == 1) b->s.reloj = (uint8_t)v; else b->s.mnotes = (uint8_t)v; send_midi_cfg(b); }
         break;
-    case TK_GLO3:                                        /* (del aparato, no del proyecto) */
+    case TK_GLO3:                                        /* (the device's, not the project's) */
         if (g->idx == 0) b->avisos = (uint8_t)v; else if (g->idx == 1) b->ubic = (uint8_t)v; else b->keyled = (uint8_t)v;
         dev_dirty = 1;
         return;
@@ -1168,7 +1168,7 @@ static void tset(fg_box_t *b, const tgt_t *g, int v)
         if (g->idx == 0) {
             b->s.crow[r] = v ? (uint8_t)(v - 1) : 255;
             if (!b->s.crep[r]) b->s.crep[r] = 1;
-            if (v && chain_rows(b) >= 2) b->s.chain_on = 1;   /* armar filas ya es armar la cadena */
+            if (v && chain_rows(b) >= 2) b->s.chain_on = 1;   /* arming rows is already arming the chain */
         } else if (g->idx == 1) b->s.crep[r] = (uint8_t)v;
         else b->s.chain_on = (uint8_t)v;
         send_chain(b, b->s.chain_on && !was);
@@ -1193,7 +1193,7 @@ static void fmt_param(fg_box_t *b, unsigned t, unsigned i, int v, int rel, char 
         static const char *const MO[3] = {"HIT", "LOOP", "REVERSE"};
         const fg_sample_t *sm;
         switch (i) {
-        case 0: catsi(o, clampi(v, 40, 88) - 64, cap); scat(o, " ST", cap); return;   /* (en los sintes, la nota: arriba) */
+        case 0: catsi(o, clampi(v, 40, 88) - 64, cap); scat(o, " ST", cap); return;   /* (on the synths, the note: up) */
         case 1: sm = fg_samp_at((unsigned)v); scpy(o, sm ? raw(sm->name) : "NONE\3b", cap); return;
         case 2: cati(o, v * 100 / 128, cap); scat(o, "%", cap); return;
         case 3: if (v >= 120) scpy(o, "FULL\3b", cap); else cati(o, v, cap); return;
@@ -1203,7 +1203,7 @@ static void fmt_param(fg_box_t *b, unsigned t, unsigned i, int v, int rel, char 
         }
     }
     if (t == 1 && m == 1 && i == 1) { cati(o, 1 + v * 5 / 127, cap); scat(o, " CLAPS", cap); return; }
-    if (i == 1 && is_synth(t) && m == FGY_TEXTURA && FG_SMP_TEX_N) { scpy(o, raw(FG_SMP_TEX[(unsigned)v * FG_SMP_TEX_N / 128u].name), cap); return; }   /* MUESTRA: su nombre */
+    if (i == 1 && is_synth(t) && m == FGY_TEXTURA && FG_SMP_TEX_N) { scpy(o, raw(FG_SMP_TEX[(unsigned)v * FG_SMP_TEX_N / 128u].name), cap); return; }   /* SAMPLE: its name */
     if (t == 3 && m == 0 && i == 1) { scpy(o, v < 60 ? "FALLS" : v > 68 ? "RISES" : "STILL", cap); return; }
     cati(o, v, cap);
 }
@@ -1268,7 +1268,7 @@ static void tfmt(fg_box_t *b, const tgt_t *g, int v, char *o, unsigned cap)
         return;
     case TK_LFO: case TK_LFO2:
         if (g->idx == 0) scpy(o, PL(b, t, (unsigned)v), cap);
-        else if (g->idx == 1) {                          /* 0.05·2^(v·9/127) Hz, con dos decimales */
+        else if (g->idx == 1) {                          /* 0.05·2^(v·9/127) Hz, with two decimals */
             uint32_t hz100 = (uint32_t)(((uint64_t)5u * fg_exp2_q16((uint32_t)v * 9u * 65536u / 127u)) >> 16);
             cati(o, (int)(hz100 / 100u), cap); scat(o, ".", cap); if (hz100 % 100u < 10u) scat(o, "0", cap); cati(o, (int)(hz100 % 100u), cap); scat(o, " HZ", cap);
         } else if (g->idx == 3) scpy(o, SHAPES[clampi(v, 0, 4)], cap);
@@ -1304,24 +1304,24 @@ static void clear_acc(fg_box_t *b) { for (int k = 0; k < 4; k++) b->acc_key[k] =
 static void turn(fg_box_t *b, unsigned k, int d)
 {
     tgt_t g;
-    { unsigned a = b->kmov[k] + (unsigned)(d < 0 ? -d : d) * 48u; b->kmov[k] = (uint16_t)(a > 256u ? 256u : a); }   /* el visual siente el giro */
+    { unsigned a = b->kmov[k] + (unsigned)(d < 0 ? -d : d) * 48u; b->kmov[k] = (uint16_t)(a > 256u ? 256u : a); }   /* the visual feels the turn */
     if (!target(b, k, &g)) {
         if (b->page == PG_PASO) show_ov(b, g.label, "HOLD A STEP", 0);
         else if (b->page == PG_ARP) show_ov(b, TN[b->sel], "SYNTHS ONLY", 0);
         else show_ov(b, "FREE", "–", 0);
         return;
     }
-    if ((g.kind == TK_PARAM || g.kind == TK_PLOCK) && g.idx == 1 && is_samp(b, b->sel)) {   /* SAMPLE: de uno en uno, sin huecos */
+    if ((g.kind == TK_PARAM || g.kind == TK_PLOCK) && g.idx == 1 && is_samp(b, b->sel)) {   /* SAMPLE: one at a time, without gaps */
         unsigned v = (unsigned)tget(b, &g), w = v;
         for (int s = d < 0 ? -d : d; s > 0; s--) w = fg_samp_step(w, d > 0 ? 1 : -1);
         if (w != v) tset(b, &g, (int)w);
         char val[28];
-        target(b, k, &g);                                 /* (el banco del nuevo) */
+        target(b, k, &g);                                 /* (the new one's bank) */
         tfmt(b, &g, (int)w, val, sizeof val);
         show_ov(b, g.label, val, (int)w * 2);
         return;
     }
-    if (g.kind == TK_SCL2 && g.idx == 0) {               /* MOVER: un paso por clic, no una posición */
+    if (g.kind == TK_SCL2 && g.idx == 0) {               /* SHIFT: one step per click, not a position */
         move_steps(b, d > 0 ? 1 : -1);
         show_ov(b, "SHIFT\3b", d > 0 ? "→ ONE STEP" : "← ONE STEP", 128);
         return;
@@ -1342,31 +1342,31 @@ static void turn(fg_box_t *b, unsigned k, int d)
         scat(lab, " · LOCK", sizeof lab);
         for (unsigned i = 0; i < nhs && i < 3; i++) { scat(lab, " ", sizeof lab); cati(lab, hs[i] + 1, sizeof lab); }
     } else if (g.kind == TK_ARP && nhs) { scat(lab, " · STEP ", sizeof lab); cati(lab, hs[0] + 1, sizeof lab); }
-    else if (g.kind == TK_CHAIN) { b->ov.until = 0; return; }   /* (la tabla de la CADENA ya lo dice) */
+    else if (g.kind == TK_CHAIN) { b->ov.until = 0; return; }   /* (the CHAIN table already says it) */
     int nv = tget(b, &g);
     tfmt(b, &g, nv, val, sizeof val);
     int span = g.max - g.min;
     show_ov(b, lab, val, span ? (nv - g.min) * 256 / span : 0);
 }
 
-/* ---- perillas de arriba ---- */
+/* ---- top knobs ---- */
 static void select_track(fg_box_t *b, unsigned t) { b->sel = (uint8_t)t; b->sp = 0; clear_acc(b); show_big(b); mark(b); }
 
 
-/* MUESTRA (bombo y caja hasta la 0.8) -> SAMPLE: el mismo sample, la misma altura y el mismo filtro. PEGADA sostenía
- * el golpe (bombo hasta ~1.2 s, caja hasta ~1.2 s) y lo empujaba: el sostén pasa a una CAÍDA que tarda lo mismo en bajar
- * 20 dB, y el empujón y SATURA (más el NIVEL de la caja) al NIVEL, que satura igual.
- * MUESTRA: TONO MUESTRA CAÍDA FILTRO SATURA ARRANQUE PEGADA NIVEL */
+/* SAMPLE-old (kick and snare up to 0.8) -> SAMPLE: the same sample, the same pitch and the same filter. PUNCH held
+ * the hit (kick up to ~1.2 s, snare up to ~1.2 s) and pushed it: the sustain becomes a DECAY that takes the same time to drop
+ * 20 dB, and the push and SATURATE (plus the snare's LEVEL) go to LEVEL, which saturates the same.
+ * SAMPLE-old: PITCH SAMPLE DECAY FILTER SATURATE START PUNCH LEVEL */
 static unsigned isqrt(unsigned x) { unsigned r = 0; while ((r + 1u) * (r + 1u) <= x) r++; return r; }
 static uint32_t tau_of(unsigned i) { return (uint32_t)((1u << 30) / (uint32_t)((1 << 30) - FG_DECAY[i])); }   /* muestras */
 static void muestra_to_sample(unsigned t, const uint8_t *o, uint8_t *p)
 {
     unsigned nb = t ? FG_SMP_SNR_N : FG_SMP_KICK_N, k = nb ? o[1] * nb / 128u : 0u;
     const fg_sample_t *s = nb ? (t ? &FG_SMP_SNR[k] : &FG_SMP_KICK[k]) : 0;
-    unsigned lo = t ? 50u : 30u, d = lo + o[2] * (100u - lo) / 127u;           /* el índice de FG_DECAY de antes */
+    unsigned lo = t ? 50u : 30u, d = lo + o[2] * (100u - lo) / 127u;           /* the old FG_DECAY index */
     uint32_t hold = t ? o[6] * 400u : o[6] * 17u * 44u, peg = 4096u + o[6] * 4096u * 25u / 10u / 127u;
     uint32_t drive = (4096u + 290u * o[4]) * peg / 4096u;                       /* Q12 */
-    if (t) drive = drive * (o[7] * o[7] * 2u) / 32768u;                        /* (la caja también tenía su NIVEL) */
+    if (t) drive = drive * (o[7] * o[7] * 2u) / 32768u;                        /* (the snare also had its LEVEL) */
     unsigned st = s && s->len ? o[5] * 10u * 128u / s->len : 0u, c = 127u;
     if (o[2] < 120u) {
         uint32_t tau = tau_of(d) + hold * 10u / 23u;
@@ -1386,8 +1386,8 @@ static void preset_p(unsigned t, unsigned m, const uint8_t *src, uint8_t *out)
 {
     if (t < 2u && m == DSAMPLE) muestra_to_sample(t, src, out); else fg_copy(out, src, 8);
 }
-/* un lock o una automatización de MUESTRA: qué perilla de SAMPLE es (255: ninguna) y su valor con el resto del sonido.
- * Un lock de MUESTRA lockea las perillas de SAMPLE que salen de esa (PEGADA: CAÍDA y NIVEL) */
+/* a lock or automation of SAMPLE-old: which SAMPLE knob it is (255: none) and its value with the rest of the sound.
+ * A SAMPLE-old lock locks the SAMPLE knobs that come out of that one (PUNCH: DECAY and LEVEL) */
 static unsigned muestra_idx(unsigned i) { static const uint8_t N[8] = {0, 1, 3, 4, 7, 2, 7, 7}; return i < 8u ? N[i] : i; }
 static void muestra_locks(unsigned t, const uint8_t *base, uint8_t *lk)
 {
@@ -1411,15 +1411,15 @@ static unsigned presets_of(fg_box_t *b, unsigned t, const preset_t **fac, unsign
     for (unsigned i = 0; i < UBN; i++) if (UB[i].key == t && UB[i].m == m) nu++;
     return nu;
 }
-/* SAMPLE: cada sample (de fábrica y TUYOS) también es un preset: el sonido de ahora con ese sample en la perilla SAMPLE,
- * así se recorren con PRESET sin perder lo que ya se movió (la perilla SAMPLE sigue en EDIT, para el LFO) */
+/* SAMPLE: every sample (factory and YOURS) is also a preset: the current sound with that sample on the SAMPLE knob,
+ * so they can be walked with PRESET without losing what you've already moved (the SAMPLE knob stays in EDIT, for the LFO) */
 static unsigned samples_n(const fg_box_t *b, unsigned t)
 {
     unsigned n = 0;
     if (is_samp(b, t)) for (unsigned v = 0; v < FGSB_END; v++) n += fg_samp_valid(v);
     return n;
 }
-/* la lista de PRESETS: [EDITADO], INICIAL, de fábrica, [samples], guardados. Devuelve el nombre y los valores del i-ésimo */
+/* the PRESETS list: [EDITED], INITIAL, factory, [samples], saved. Returns the name and the values of the i-th */
 static const char *preset_at(fg_box_t *b, unsigned t, unsigned i, uint8_t *out)
 {
     unsigned m = b->s.model[t];
@@ -1448,22 +1448,22 @@ static unsigned preset_count(fg_box_t *b, unsigned t)
 
 static int same(const void *a, const void *c, unsigned n) { const uint8_t *x = a, *y = c; while (n--) if (*x++ != *y++) return 0; return 1; }
 static int seq(const char *a, const char *c) { while (*a && *a == *c) { a++; c++; } return *a == *c; }
-static uint8_t pack_buf[16384];                           /* (en el FM-1 va a .bss: el pool lo llenan la mezcla y el visual) */
-/* el banco se escribe parado (borrar la flash detiene el código un momento: tocando, se oiría); si no, al parar */
+static uint8_t pack_buf[16384];                           /* (on the FM-1 it goes to .bss: the pool is filled by the mix and the visual) */
+/* the bank is written while stopped (erasing the flash halts the code for a moment: while playing, it would be heard); otherwise, on stop */
 static void ub_flush(fg_box_t *b)
 {
     if (!ub_dirty || !b->store_write || b->playing || !px_take_buf(0)) return;
-    pack_buf[0] = 0x80u | UB_VER;                         /* [versión][cuántos][sonidos] */
+    pack_buf[0] = 0x80u | UB_VER;                         /* [version][how many][sounds] */
     pack_buf[1] = UBN;
     fg_copy(pack_buf + 2, UB, UBN * sizeof UB[0]);
     if (!b->store_write(FBX_UBANK_SLOT, pack_buf, 2u + UBN * sizeof UB[0])) ub_dirty = 0;
     else { show_ov(b, "SOUNDS", "NOT SAVED", 0); b->retry_ms = b->now + 30000u; }
 }
-/* los ajustes del aparato (el idioma): aparte de los proyectos, se escriben parado */
+/* the device's settings (the language): separate from the projects, written while stopped */
 static void dev_flush(fg_box_t *b)
 {
     if (!dev_dirty || !b->store_write || b->playing) return;
-    uint8_t d[4] = {1, fg_lang, (uint8_t)((b->avisos & 3u) | (b->ubic ? 0u : 4u) | (b->tip_seen ? 8u : 0u)), b->keyled};   /* [versión][idioma][avisos, sin franja, gestos vistos][teclas] */
+    uint8_t d[4] = {1, fg_lang, (uint8_t)((b->avisos & 3u) | (b->ubic ? 0u : 4u) | (b->tip_seen ? 8u : 0u)), b->keyled};   /* [version][language][notices, no strip, gestures seen][keys] */
     if (!b->store_write(FBX_DEV_SLOT, d, sizeof d)) dev_dirty = 0; else b->retry_ms = b->now + 30000u;
 }
 static void dev_load(fg_box_t *b)
@@ -1473,21 +1473,21 @@ static void dev_load(fg_box_t *b)
     if (n >= 3u && d[0] == 1u) { b->avisos = (d[2] & 3u) <= 2u ? d[2] & 3u : 1u; b->ubic = !(d[2] & 4u); b->tip_seen = (d[2] & 8u) != 0; }
     if (n >= 4u && d[0] == 1u) b->keyled = d[3] <= 3u ? d[3] : 0u;
 }
-/* el banco desde un búfer (la flash o la app); 0 = bien */
+/* the bank from a buffer (the flash or the app); 0 = good */
 static int ub_from(const uint8_t *q, uint32_t n)
 {
     if (!n) return -1;
-    unsigned v1 = !(q[0] & 0x80u), h = v1 ? 1u : 2u, k = q[h - 1u];   /* (v1, 0.7: [cuántos][sonidos]) */
+    unsigned v1 = !(q[0] & 0x80u), h = v1 ? 1u : 2u, k = q[h - 1u];   /* (v1, 0.7: [how many][sounds]) */
     if (k > FBX_UBANK || h + k * sizeof UB[0] > n || (!v1 && (q[0] & 0x7Fu) > UB_VER)) return -1;
     fg_copy(UB, q + h, k * sizeof UB[0]);
     UBN = (uint8_t)k;
     for (unsigned i = 0; i < UBN; i++) UB[i].name[sizeof UB[0].name - 1u] = 0;
-    if (v1) {                                             /* de 0.7: los sintes cambiaron de número */
+    if (v1) {                                             /* from 0.7: the synths changed number */
         unsigned j = 0;
         for (unsigned i = 0; i < UBN; i++) if (remap_upre_v4(&UB[i])) UB[j++] = UB[i];
         UBN = (uint8_t)j; ub_dirty = 1;
     }
-    if (v1 || (q[0] & 0x7Fu) < 3u) {                      /* hasta la 0.8: MUESTRA pasa a SAMPLE */
+    if (v1 || (q[0] & 0x7Fu) < 3u) {                      /* up to 0.8: SAMPLE-old becomes SAMPLE */
         for (unsigned i = 0; i < UBN; i++)
             if (UB[i].key < 2u && UB[i].m == DSAMPLE) { uint8_t o[8]; fg_copy(o, UB[i].p, 8); muestra_to_sample(UB[i].key, o, UB[i].p); }
         ub_dirty = 1;
@@ -1501,7 +1501,7 @@ static void ub_load(fg_box_t *b)
     if (!b->store_read || b->store_read(FBX_UBANK_SLOT, pack_buf, sizeof pack_buf, &n) || !n) return;
     ub_from(pack_buf, n);
 }
-/* los sonidos que traía un proyecto de antes pasan al banco (sin repetir) */
+/* the sounds an old project brought go to the bank (without repeats) */
 static void ub_merge(fg_box_t *b)
 {
     for (unsigned i = 0; i < b->nupre; i++) {
@@ -1512,7 +1512,7 @@ static void ub_merge(fg_box_t *b)
     }
     b->nupre = 0;
 }
-/* el sonido tuyo que está a la vista en la lista de PRESETS (su lugar en el banco), o -1 */
+/* your sound that's in view in the PRESETS list (its place in the bank), or -1 */
 static int ub_shown(fg_box_t *b, unsigned t, unsigned m)
 {
     const preset_t *fac; unsigned nfac;
@@ -1523,18 +1523,18 @@ static int ub_shown(fg_box_t *b, unsigned t, unsigned m)
     return -1;
 }
 
-/* HOME + SAVE (o HOME + PRESET a la derecha): el sonido de la pista al banco, con el nombre del motor y un número */
+/* HOME + SAVE (or HOME + PRESET to the right): the track's sound to the bank, with the engine's name and a number */
 static void save_sound(fg_box_t *b)
 {
     unsigned t = b->sel, m = b->s.model[t];
     if (UBN >= FBX_UBANK) { show_ov(b, "SOUNDS", "NO ROOM", 256); return; }
     char nm[12];
-    for (unsigned n = 1;; n++) {                     /* el primer número libre: MOTOR 1, MOTOR 2… */
+    for (unsigned n = 1;; n++) {                     /* the first free number: ENGINE 1, ENGINE 2… */
         char num[6]; num[0] = 0; cati(num, (int)n, sizeof num);
         unsigned nd = 0; while (num[nd]) nd++;
-        unsigned j = 0, room = sizeof UB[0].name - 2u - nd; const char *mn = MN(b, t) + 1;   /* (sin la marca "\1") */
+        unsigned j = 0, room = sizeof UB[0].name - 2u - nd; const char *mn = MN(b, t) + 1;   /* (without the "\1" mark) */
         while (mn[j] && j < room) { nm[j] = mn[j]; j++; }
-        while (j && (mn[j] & 0xC0) == 0x80) j--;     /* (sin partir una letra con acento) */
+        while (j && (mn[j] & 0xC0) == 0x80) j--;     /* (without splitting an accented letter) */
         while (j && nm[j - 1] == ' ') j--;
         nm[j] = 0; scat(nm, " ", sizeof nm); scat(nm, num, sizeof nm);
         int used = 0;
@@ -1545,7 +1545,7 @@ static void save_sound(fg_box_t *b)
     u->key = (uint8_t)t; u->m = (uint8_t)m;
     scpy(u->name, nm, sizeof u->name);
     fg_copy(u->p, P(b, t), 8);
-    b->preset_idx[t][m] = (uint8_t)(preset_count(b, t) - 1u);   /* queda a la vista: el último de la lista */
+    b->preset_idx[t][m] = (uint8_t)(preset_count(b, t) - 1u);   /* stays in view: the last of the list */
     ub_dirty = 1; ub_flush(b);
     show_ov(b, "SOUND SAVED", raw(nm), 256);
 }
@@ -1553,7 +1553,7 @@ static void save_sound(fg_box_t *b)
 static void enc_presets(fg_box_t *b, int d)
 {
     unsigned t = b->sel, m = b->s.model[t];
-    if (held(b, FB_HOME)) {                              /* HOME + derecha: guardar el sonido; + izquierda: borrar el tuyo */
+    if (held(b, FB_HOME)) {                              /* HOME + right: save the sound; + left: delete yours */
         b->used_btn |= 1u << FB_HOME;
         if (b->saved_preset) return;
         b->saved_preset = 1;
@@ -1576,7 +1576,7 @@ static void enc_presets(fg_box_t *b, int d)
     preset_at(b, t, cur, pv);
     int differs = 0;
     for (unsigned j = 0; j < 8; j++) if (P(b, t)[j] != pv[j]) differs = 1;
-    if (differs) {                                       /* tu versión queda primera en la lista */
+    if (differs) {                                       /* your version goes first in the list */
         fg_copy(b->s.edited[t][m], P(b, t), 8);
         b->s.has_edited[t] |= (uint16_t)(1u << m);
         n = preset_count(b, t); cur = 0;
@@ -1593,10 +1593,10 @@ static void enc_presets(fg_box_t *b, int d)
     audition(b, -1); mark(b);
 }
 
-/* ---- al azar (HOME + EDIT o SCL: un dado, sin historial; HOME + OCT – deshace) y empezar de cero (mantener 1 s) ---- */
+/* ---- random (HOME + EDIT or SCL: a die roll, no history; HOME + OCT – undoes) and start from scratch (hold 1 s) ---- */
 static unsigned rr(fg_box_t *b, unsigned n) { b->rng = b->rng * 1664525u + 1013904223u; return (b->rng >> 8) % n; }
 
-/* un sonido: un preset de fábrica del motor, movido un poco; la NOTA de los sintes y el NIVEL se quedan */
+/* a sound: one of the engine's factory presets, moved a little; the synths' NOTE and the LEVEL stay */
 static void rand_sound(fg_box_t *b)
 {
     unsigned t = b->sel, m = b->s.model[t];
@@ -1608,7 +1608,7 @@ static void rand_sound(fg_box_t *b)
     for (unsigned j = 0; j < 8; j++) o[j] = (uint8_t)clampi(base[j] + (int)rr(b, 41) - 20, 0, 127);
     o[7] = p[7];
     if (is_synth(t)) o[0] = p[0];
-    if (is_samp(b, t)) { o[1] = p[1]; o[6] = p[6]; }        /* SAMPLE: el mismo sample y el mismo MODO */
+    if (is_samp(b, t)) { o[1] = p[1]; o[6] = p[6]; }        /* SAMPLE: the same sample and the same MODE */
     for (unsigned j = 0; j < 8; j++) { b->s.p[t][m][j] = o[j]; send_param(b, t, m, j); }
     clear_acc(b);
     char lab[44]; scpy(lab, TN[t], sizeof lab); scat(lab, " · RANDOM\3b", sizeof lab);
@@ -1616,8 +1616,8 @@ static void rand_sound(fg_box_t *b)
     audition(b, -1); mark(b);
 }
 
-/* un ritmo según la pista: bombo al piso o quebrado, caja en 2 y 4 con fantasmas, metales a contratiempo con
- * dieciseisavos y ratchets, percusión euclidiana con alturas, sintes en la escala con acentos; a veces otro largo */
+/* a rhythm by track: kick four-on-the-floor or broken, snare on 2 and 4 with ghosts, metals off the beat with
+ * sixteenths and ratchets, euclidean percussion with pitches, synths in the scale with accents; sometimes another length */
 static void gen_rhythm(fg_box_t *b, fg_track_t *tr, unsigned t)
 {
     unsigned len = tr->len, spd = tr->spd;
@@ -1691,7 +1691,7 @@ static void rand_rhythm(fg_box_t *b)
     mark(b);
 }
 
-/* EDIT 1 s: el sonido INICIAL del motor (lo que había queda como EDITADO en PRESETS) */
+/* EDIT 1 s: the engine's INITIAL sound (what was there stays as EDITED in PRESETS) */
 static void init_sound(fg_box_t *b)
 {
     unsigned t = b->sel, m = b->s.model[t];
@@ -1704,7 +1704,7 @@ static void init_sound(fg_box_t *b)
     show_ov(b, lab, "INITIALIZED", 256);
     audition(b, -1); mark(b);
 }
-/* SCL 1 s: la pista vacía (su largo y velocidad se quedan); una blanca 1 s en PATRONES: ese patrón vacío (su sonido se queda) */
+/* SCL 1 s: the empty track (its length and speed stay); a white key 1 s in PATTERNS: that pattern empty (its sound stays) */
 static void clear_track(fg_box_t *b)
 {
     unsigned t = b->sel;
@@ -1727,11 +1727,11 @@ static void clear_pattern(fg_box_t *b, unsigned p)
     char lab[44]; scpy(lab, "PATTERN ", sizeof lab); cati(lab, (int)p + 1, sizeof lab);
     show_ov(b, lab, "EMPTY", 0); mark(b);
 }
-/* ENV 1 s: la mezcla de la pista como al empezar (las dos páginas) */
+/* ENV 1 s: the track's mix as at the start (both pages) */
 static void reset_mix(fg_box_t *b)
 {
     unsigned t = b->sel;
-    static const uint8_t M2[4] = {64, 0, 0, 64};               /* FILTRO abierto, sin ANCHO ni SATURA, SIDECHAIN de siempre */
+    static const uint8_t M2[4] = {64, 0, 0, 64};               /* FILTER open, no WIDTH or SATURATE, SIDECHAIN as usual */
     for (unsigned i = 0; i < 4; i++) { b->s.mix[t][i] = MIX0[t][i]; post(b, M_MIX, t, i, 0, MIX0[t][i]); }
     for (unsigned i = 0; i < 4; i++) { b->s.mix2[t][i] = t == 0 && i == 3 ? 0 : M2[i]; post(b, M_MIX, t, 4 + i, 0, b->s.mix2[t][i]); }
     show_ov(b, TN[t], "INITIAL MIX", 256); mark(b);
@@ -1739,7 +1739,7 @@ static void reset_mix(fg_box_t *b)
 static void reset_fx(fg_box_t *b)
 {
     for (unsigned i = 0; i < 8; i++) { b->s.fx[i] = FXDEF[i]; post(b, M_FX, 0, i, 0, FXDEF[i]); }
-    b->perf = b->latch = b->perf_held = 0; send_perf(b);   /* (y los de performance, apagados) */
+    b->perf = b->latch = b->perf_held = 0; send_perf(b);   /* (and the performance ones, off) */
     show_ov(b, "EFFECTS", "INITIALIZED\3b", 256); mark(b);
 }
 static void reset_lfo(fg_box_t *b)
@@ -1756,14 +1756,14 @@ static void reset_glo(fg_box_t *b)
     b->s.scale = 1;
     show_ov(b, "SWING, ROOT & SCALE\3b", "INITIALIZED\3b", 256); mark(b);
 }
-/* SOSTENER sin ARP: lo que se soltó deja de sonar (otra nota, o SOSTENER apagado) */
+/* HOLD without ARP: what was released stops sounding (another note, or HOLD off) */
 static void hold_release(fg_box_t *b, unsigned t)
 {
     if (!is_synth(t)) return;
     for (unsigned j = 0; j < 16u; j++) if (b->hold_k[t - 4] >> j & 1u) post(b, M_NOTEOFF, t, 128u + j, 0, 0);
     b->hold_k[t - 4] = 0;
 }
-/* ARP 1 s: el arpegiador de la pista apagado y como al empezar (SOSTENER también: lo sostenido se calla) */
+/* ARP 1 s: the track's arpeggiator off and as at the start (HOLD too: what's held goes quiet) */
 static void reset_arp(fg_box_t *b)
 {
     unsigned t = b->sel;
@@ -1775,14 +1775,14 @@ static void reset_arp(fg_box_t *b)
     send_arp(b, t);
     show_ov(b, TN[t], "ARP RESET", 0); mark(b);
 }
-/* REC 1 s: la automatización grabada de la pista, fuera */
+/* REC 1 s: the track's recorded automation, gone */
 static void clear_auto(fg_box_t *b)
 {
     fg_track_t *tr = TRK(b);
     for (unsigned s = 0; s < 32; s++) for (unsigned i = 0; i < 4; i++) tr->st[s].au[i] = FG_NONE;
     show_ov(b, "AUTOMATION", "CLEARED", 0); mark(b);
 }
-/* SCL pág. 2, MOVER: los pasos de la pista corridos uno (con todo lo que traen), dentro de su largo */
+/* SCL page 2, SHIFT: the track's steps shifted by one (with everything they carry), within its length */
 static void move_steps(fg_box_t *b, int d)
 {
     fg_track_t *tr = TRK(b);
@@ -1795,12 +1795,12 @@ static void move_steps(fg_box_t *b, int d)
     mark(b);
 }
 
-/* ---- deshacer / rehacer: el sonido de las pistas y el patrón que se estaba editando ---- */
+/* ---- undo / redo: the tracks' sound and the pattern that was being edited ---- */
 #define PACK_MAGIC 0x31424746u                           /* "FGB1" */
-#define PACK_VER 9u                                      /* 9 (0.10): 16 motores por pista (los nuevos); 8: el sonido de cada patrón y ARP pág. 2; 7 (0.9): SAMPLE y RELOJ (migrate_v6); 6: golpes sueltos en máscaras, GOLPES a mano solo si hay */
+#define PACK_VER 9u                                      /* 9 (0.10): 16 engines per track (the new ones); 8: each pattern's sound and ARP page 2; 7 (0.9): SAMPLE and CLOCK (migrate_v6); 6: loose hits in masks, hand-made HITS only if there are any */
 static uint32_t enc_track(const fg_track_t *tr, uint8_t *buf, uint32_t cap);
 static int dec_track(fg_track_t *tr, const uint8_t *buf, uint32_t len, uint32_t *n, unsigned ver);
-/* (de las perillas de los motores, solo las del motor de cada pista: las de los demás no cambian con lo que se deshace) */
+/* (of the engine knobs, only each track's engine: the others don't change with what's undone) */
 #define SNAP_SOUND(X) X(model) X(mix) X(mix2) X(fx) X(lfo) X(lfo2) X(azar) X(scl2) X(arp) X(arp2)
 static uint32_t snap_take(fg_box_t *b, uint8_t *o)
 {
@@ -1828,7 +1828,7 @@ static void snap_restore(fg_box_t *b, const uint8_t *o, uint32_t len)
     SNAP_SOUND(GETF)
 #undef GETF
     for (unsigned t = 0; t < 8; t++) { fg_copy(b->s.p[t][b->s.model[t] % FBX_NM], o + n, 8); n += 8; }
-    kit_take(&b->s, &b->kit[p]);                          /* (el sonido es del patrón del estado; se ve el de ahora) */
+    kit_take(&b->s, &b->kit[p]);                          /* (the sound belongs to the state's pattern; the current one is in view) */
     kit_put(&b->s, &b->kit[b->s.cur]);
     fg_copy(b->s.eu[p], o + n, 16); n += 16;
     for (unsigned t = 0; t < 8; t++) if (dec_track(&b->Q.pat[p].tr[t], o, len, &n, PACK_VER)) break;
@@ -1837,7 +1837,7 @@ static void snap_restore(fg_box_t *b, const uint8_t *o, uint32_t len)
     clear_acc(b);
     b->dirty = 1; b->dirty_ms = b->now;
 }
-static void undo_commit(fg_box_t *b)                        /* lo de ahora queda como un estado (lo que había adelante se va) */
+static void undo_commit(fg_box_t *b)                        /* the current one stays as a state (what was ahead goes away) */
 {
     if (b->u_i + 1u < b->u_n) b->u_n = (uint8_t)(b->u_i + 1u);
     if (b->u_n == FBX_UNDO_N) {
@@ -1845,7 +1845,7 @@ static void undo_commit(fg_box_t *b)                        /* lo de ahora queda
         b->u_n--;
     }
     uint32_t n = snap_take(b, b->undo[b->u_n]);
-    if (!n) return;                                        /* (no cupo: se queda el anterior) */
+    if (!n) return;                                        /* (it didn't fit: the previous one stays) */
     b->u_len[b->u_n] = (uint16_t)n;
     b->u_i = b->u_n++;
     b->u_dirty = 0;
@@ -1862,9 +1862,9 @@ static void undo_step(fg_box_t *b, int redo)
     show_ov(b, redo ? "REDO" : "UNDO", v, b->u_n > 1 ? b->u_i * 256 / (b->u_n - 1) : 256);
 }
 
-/* ---- botones ----
- * Un toque abre la página del botón encima de lo que haya (ENV también sobre SEQ); otro toque, su segunda página.
- * Mantener 1 s vacía o regresa a como al empezar lo de esa página. HOME + otro botón es su segunda función. */
+/* ---- buttons ----
+ * One tap opens the button's page over whatever there is (ENV also over SEQ); another tap, its second page.
+ * Holding 1 s empties or returns that page's content to how it was at the start. HOME + another button is its second function. */
 static const uint8_t PAGES_N[PG_N] = {2, 2, 2, 2, 2, 3, 1, 2, 1, 1, 1};
 static int page_of(unsigned id)
 {
@@ -1884,7 +1884,7 @@ static void set_page(fg_box_t *b, unsigned pg)
     for (unsigned k = 0; k < 4; k++) { tgt_t g; g.label = 0; int ok = target(b, k, &g); any |= ok || (g.label && pg == PG_PASO); scpy(b->names[k], ok || pg == PG_PASO ? g.label : "–", sizeof b->names[k]); }
     b->names_until = any ? ov_end(b, 1) : 0; b->ov.until = 0; b->big_until = 0;
 }
-/* HOME: al visual (las perillas, a EDIT); otro toque, los PATRONES */
+/* HOME: to the visual (the knobs, to EDIT); another tap, the PATTERNS */
 static void go_home(fg_box_t *b)
 {
     b->page = PG_EDIT; b->pn = 0; b->at_home = 1; b->arm = 0;
@@ -1900,23 +1900,23 @@ static int save_project(fg_box_t *b, unsigned slot);
 static void load_project(fg_box_t *b, unsigned slot);
 static void auto_save(fg_box_t *b);
 
-/* mantener: lo de cada botón como al empezar (REC: la automatización de la pista). Desde 0.4 s la pantalla dice qué
- * va a pasar con una barra que se llena; soltar antes lo cancela. Lo que borra (pista, sonido, automatización) pide
- * 1.5 s; lo demás, 1 s. Después dice cómo deshacerlo. */
+/* hold: each button's content as at the start (REC: the track's automation). From 0.4 s the screen says what
+ * will happen with a bar that fills up; releasing earlier cancels it. What erases (track, sound, automation) asks for
+ * 1.5 s; the rest, 1 s. Afterwards it says how to undo it. */
 #define LONG_BTNS (1u << FB_EDIT | 1u << FB_SCL | 1u << FB_ENV | 1u << FB_FX | 1u << FB_LFO | 1u << FB_GLO | 1u << FB_ARP | 1u << FB_REC)
 #define LONG_WARN 400u
 static const uint8_t LONG_ID[8] = {FB_EDIT, FB_SCL, FB_ENV, FB_FX, FB_LFO, FB_GLO, FB_ARP, FB_REC};
 static const char *const LONG_WHAT[8] = {"INITIAL SOUND", "CLEAR TRACK", "INITIAL MIX", "INITIAL EFFECTS", "REMOVE LFO",
                                          "RESET GLOBALS", "ARP RESET", "CLEAR AUTOMATION"};
 static uint32_t long_ms(unsigned id) { return id == FB_SCL || id == FB_EDIT || id == FB_REC ? 1500u : 1000u; }
-static int long_ok(const fg_box_t *b, unsigned id)       /* ¿este botón, sostenido así, va a inicializar? */
+static int long_ok(const fg_box_t *b, unsigned id)       /* will this button, held like this, initialize? */
 {
     if (!held(b, id) || ((b->used_btn | b->long_done) >> id & 1u)) return 0;
-    if (b->wdown || b->bdown || held(b, FB_HOME)) return 0;   /* (con teclas o HOME apretados es otra cosa) */
-    if (id == FB_REC && (b->page == PG_SLOTS || b->page == PG_PATS)) return 0;   /* (ahí REC + blanca borra: sostenerlo no es otra cosa) */
+    if (b->wdown || b->bdown || held(b, FB_HOME)) return 0;   /* (with keys or HOME pressed it's something else) */
+    if (id == FB_REC && (b->page == PG_SLOTS || b->page == PG_PATS)) return 0;   /* (there REC + white key erases: holding it is something else) */
     return 1;
 }
-static void undo_hint(fg_box_t *b)                       /* el aviso de lo que se inicializó, con cómo deshacerlo */
+static void undo_hint(fg_box_t *b)                       /* the notice of what was initialized, with how to undo it */
 {
     static const char H[] = "UNDO: HOME + OCT-";
     unsigned n = 0, h = 21u;                             /* (room for its longest translation: DESHACER/DESFAZER, 21 bytes) */
@@ -1952,15 +1952,15 @@ void fg_box_enc(fg_box_t *b, unsigned role, int d)
 {
     if (!d) return;
     b->idle_ms = b->now; b->intro = 0;
-    /* aceleración: girar rápido mueve más (solo perillas de rango largo) */
+    /* acceleration: turning fast moves more (only long-range knobs) */
     uint32_t dt = b->now - b->enc_ms[role];
     b->enc_ms[role] = b->now;
-    b->used_btn |= (uint16_t)(b->down & LONG_BTNS);   /* girar con el botón apretado no es mantenerlo */
+    b->used_btn |= (uint16_t)(b->down & LONG_BTNS);   /* turning with the button pressed isn't holding it */
     unsigned t = b->sel;
     switch (role) {
     case FE_SELECT: select_track(b, (unsigned)((int)t + (d > 0 ? 1 : -1) + 8) % 8u); audition(b, -1); return;
     case FE_ALGO: {
-        unsigned n = nord(t), k = (ord_of(t, b->s.model[t]) + (d > 0 ? 1u : n - 1u)) % n;   /* en el orden de ALGO */
+        unsigned n = nord(t), k = (ord_of(t, b->s.model[t]) + (d > 0 ? 1u : n - 1u)) % n;   /* in ENGINE order */
         b->s.model[t] = (uint8_t)ord_at(t, k);
         post(b, M_MODEL, t, b->s.model[t], 0, 0);
         clear_acc(b);
@@ -1975,11 +1975,11 @@ void fg_box_enc(fg_box_t *b, unsigned role, int d)
         unsigned k = role - FE_K1;
         tgt_t g;
         int mult = 1;
-        /* rango largo (0..127): 2 por clic despacio y hasta 12 girando rápido (de punta a punta en media vuelta);
-         * rango corto (modos, listas): 1 por clic, 2 si va rápido */
+        /* long range (0..127): 2 per click slowly and up to 12 turning fast (end to end in half a turn);
+         * short range (modes, lists): 1 per click, 2 if fast */
         if (target(b, k, &g)) {
-            if (g.kind == TK_GLO && g.idx == 0) mult = dt < 45u ? 3 : dt < 90u ? 2 : 1;   /* TEMPO: 1 BPM por clic despacio, 3 como mucho */
-            else if (g.max - g.min > 40) mult = dt < 20u ? 12 : dt < 45u ? 7 : dt < 90u ? 3 : 1;   /* 1 por clic despacio; rápido, de punta a punta */
+            if (g.kind == TK_GLO && g.idx == 0) mult = dt < 45u ? 3 : dt < 90u ? 2 : 1;   /* TEMPO: 1 BPM per click slowly, 3 at most */
+            else if (g.max - g.min > 40) mult = dt < 20u ? 12 : dt < 45u ? 7 : dt < 90u ? 3 : 1;   /* 1 per click slowly; fast, end to end */
             else mult = dt < 45u ? 2 : 1;
         }
         turn(b, k, d * mult);
@@ -1987,15 +1987,15 @@ void fg_box_enc(fg_box_t *b, unsigned role, int d)
     }
 }
 
-/* HOME + un botón: su segunda función */
+/* HOME + a button: its second function */
 static int home_combo(fg_box_t *b, unsigned id)
 {
     switch (id) {
-    case FB_EDIT: rand_sound(b); break;                  /* sonido al azar */
-    case FB_SCL: rand_rhythm(b); break;                  /* ritmo al azar */
-    case FB_SAVE: save_sound(b); break;                  /* el sonido de la pista al banco */
+    case FB_EDIT: rand_sound(b); break;                  /* random sound */
+    case FB_SCL: rand_rhythm(b); break;                  /* random rhythm */
+    case FB_SAVE: save_sound(b); break;                  /* the track's sound to the bank */
     case FB_OCTDN: case FB_OCTUP: undo_step(b, id == FB_OCTUP); break;
-    case FB_SEQ:                                         /* la CADENA: las filas como en un tracker */
+    case FB_SEQ:                                         /* the CHAIN: rows like a tracker */
         if (b->page == PG_CHAIN) go_home(b);
         else { open_view(b, PG_CHAIN); if (!chain_rows(b)) { b->s.crow[0] = b->s.cur; b->s.crep[0] = 1; } }
         break;
@@ -2005,10 +2005,10 @@ static int home_combo(fg_box_t *b, unsigned id)
     return 1;
 }
 
-static void touched(fg_box_t *b, int down)             /* cualquier botón o tecla */
+static void touched(fg_box_t *b, int down)             /* any button or key */
 {
     b->intro = 0; b->idle_ms = b->now;
-    if (down && b->avisos >= 2u && !b->arm) { b->ov.until = 0; b->names_until = 0; b->big_until = 0; }   /* FIJOS: se quitan al tocar otra cosa */
+    if (down && b->avisos >= 2u && !b->arm) { b->ov.until = 0; b->names_until = 0; b->big_until = 0; }   /* FIXED: they go away when something else is touched */
 }
 void fg_box_button(fg_box_t *b, unsigned id, int down)
 {
@@ -2018,20 +2018,20 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
         if (!held(b, id)) return;
         b->down &= (uint16_t)~(1u << id);
         if ((LONG_BTNS >> id & 1u) && !(b->long_done >> id & 1u) && !(b->used_btn >> id & 1u) && b->now - b->press_ms[id] >= 300u) {
-            b->used_btn |= (uint16_t)(1u << id); b->ov.until = 0;   /* (lo sostuvo y lo soltó antes de tiempo: nada) */
+            b->used_btn |= (uint16_t)(1u << id); b->ov.until = 0;   /* (held and released too early: nothing) */
             if (b->now - b->press_ms[id] >= LONG_WARN && !b->wdown && !b->bdown && !held(b, FB_HOME)) { show_ov(b, "HOLD FOR", "CANCELLED", 0); b->ov.until = b->now + 900u; }
         }
         switch (id) {
-        case FB_FX:                                      /* FX se abre al soltarlo, si no se usó para un efecto */
+        case FB_FX:                                      /* FX opens on release, if it wasn't used for an effect */
             if (!((b->used_btn | b->long_done) & (1u << FB_FX))) set_page(b, PG_FX);
-            b->latch |= (uint16_t)(b->perf_held & b->perf);  /* soltar FX antes que la blanca: se queda puesto */
+            b->latch |= (uint16_t)(b->perf_held & b->perf);  /* releasing FX before the white key: it stays on */
             break;
         case FB_HOME:
             if (b->nhome == 1) {
                 if (b->s.chain_on) { b->s.chain_on = 0; send_chain(b, 0); }
                 queue_pat(b, b->home_list[0]);
                 mark(b);
-            } else if (b->nhome > 1) {                   /* la cadena rápida: las blancas en orden quedan en las filas */
+            } else if (b->nhome > 1) {                   /* the fast chain: the white keys in order end up in the rows */
                 for (unsigned r = 0; r < 16; r++) { b->s.crow[r] = r < b->nhome ? b->home_list[r] : 255; b->s.crep[r] = 1; }
                 b->s.chain_on = 1; b->crow_cur = 0;
                 send_chain(b, 1);
@@ -2042,14 +2042,14 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
                 else go_home(b);
             }
             break;
-        case FB_SAVE:                                    /* en las RANURAS, SAVE solo (sin blanca): de regreso */
+        case FB_SAVE:                                    /* in the SLOTS, SAVE alone (without a white key): back */
             if (!b->save_open && !(b->used_btn & (1u << FB_SAVE)) && b->page == PG_SLOTS) go_home(b);
             b->save_open = 0;
             break;
         case FB_REC:
             if (!((b->used_btn | b->long_done) & (1u << FB_REC))) {
                 b->rec ^= 1u;
-                if (b->rec) {                            /* REC abre TOCAR: las blancas son notas hasta que SEQ las regrese a pasos */
+                if (b->rec) {                            /* REC opens PLAY: the white keys are notes until SEQ returns them to steps */
                     if (!b->playing) b->cursor = 0;
                     if (b->seqmode) { b->seqmode = 0; b->oct = 0; b->nhw = 0; }
                     if (keys_page(b) || b->page == PG_PASO) set_page(b, PG_EDIT);
@@ -2070,7 +2070,7 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
     if (pg >= 0) {
         uint8_t hs[16];
         unsigned nhs = locks_ok(b) ? held_steps(b, hs) : 0;
-        if (nhs && b->page == pg && (pg == PG_EDIT || pg == PG_ENV)) {   /* pasos sostenidos + su página: sin locks */
+        if (nhs && b->page == pg && (pg == PG_EDIT || pg == PG_ENV)) {   /* held steps + their page: without locks */
             fg_track_t *tr = TRK(b);
             unsigned lo = pg == PG_EDIT ? 0 : 8, hi = pg == PG_EDIT ? 8 : 12;
             for (unsigned k = 0; k < nhs; k++) for (unsigned i = lo; i < hi; i++) tr->st[hs[k]].lk[i] = FG_NONE;
@@ -2079,8 +2079,8 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
             show_ov(b, "LOCKS", "CLEARED\3b", 0); mark(b);
             return;
         }
-        if (pg == PG_FX) return;                         /* (FX sostenido + blancas son los efectos: se abre al soltarlo) */
-        if (pg == PG_ARP) {                              /* ARP: las blancas son notas */
+        if (pg == PG_FX) return;                         /* (held FX + white keys are the effects: it opens on release) */
+        if (pg == PG_ARP) {                              /* ARP: the white keys are notes */
             if (b->seqmode) { b->seqmode = 0; b->oct = 0; b->nhw = 0; }
         }
         set_page(b, (unsigned)pg);
@@ -2089,11 +2089,11 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
     }
     switch (id) {
     case FB_HOME: b->nhome = 0; b->saved_preset = 0; break;
-    case FB_SAVE:                                        /* autoguarda y abre las RANURAS; otro toque, de regreso (al soltarlo) */
+    case FB_SAVE:                                        /* autosaves and opens the SLOTS; another tap, back (on release) */
         b->save_open = b->page != PG_SLOTS;
         if (b->save_open) { open_view(b, PG_SLOTS); auto_save(b); }
         break;
-    case FB_SEQ:                                         /* las blancas son pasos; otro toque, lo de cada paso */
+    case FB_SEQ:                                         /* the white keys are steps; another tap, each step's content */
         if (b->page == PG_PASO) set_page(b, PG_EDIT);
         else if (b->seqmode && !keys_page(b) && b->page != PG_ARP) set_page(b, PG_PASO);
         else {
@@ -2135,13 +2135,13 @@ static void play_note(fg_box_t *b, unsigned i)
     } else lk = (int)(i * 8u + 4u);
     b->kt[i] = (uint8_t)t;
     b->arp_w &= (uint16_t)~(1u << i);
-    if (is_synth(t) && ((b->s.arp_on >> t) & 1u)) { b->arp_w |= (uint16_t)(1u << i); post(b, M_ARPKEY, t, 128u + i, (unsigned)lk, 1); return; }   /* al arpegiador */
-    if (is_synth(t) && b->s.arp[t][3] && b->hold_k[t - 4]) {   /* SOSTENER: una nota nueva (sin otra sostenida a mano) suelta las de antes */
+    if (is_synth(t) && ((b->s.arp_on >> t) & 1u)) { b->arp_w |= (uint16_t)(1u << i); post(b, M_ARPKEY, t, 128u + i, (unsigned)lk, 1); return; }   /* to the arpeggiator */
+    if (is_synth(t) && b->s.arp[t][3] && b->hold_k[t - 4]) {   /* HOLD: a new note (without another held by hand) releases the earlier ones */
         int other = 0;
         for (unsigned j = 0; j < 16u; j++) if (j != i && (b->wdown >> j & 1u) && b->kt[j] == t) other = 1;
         if (!other) hold_release(b, t);
     }
-    post(b, M_TRIG, t, 110, (unsigned)lk, is_synth(t) ? (int32_t)(0x100u | (128u + i)) : 0);   /* el sinte suena mientras se sostiene */
+    post(b, M_TRIG, t, 110, (unsigned)lk, is_synth(t) ? (int32_t)(0x100u | (128u + i)) : 0);   /* the synth sounds while it's held */
     if (b->rec) {
         fg_track_t *tr = TRK(b);
         unsigned s;
@@ -2175,13 +2175,13 @@ static void copy_pattern(fg_box_t *b, unsigned from, unsigned to)
     fg_copy(b->s.hand[to], b->s.hand[from], sizeof b->s.hand[0]);
     b->s.has_hand[to] = b->s.has_hand[from];
     resume_audio(b);
-    b->kit[to] = b->kit[from];                            /* (con su sonido) */
+    b->kit[to] = b->kit[from];                            /* (with its sound) */
     b->kit_own |= (uint16_t)(1u << to);
     if (to == b->s.cur) { kit_put(&b->s, &b->kit[to]); kit_now(b); clear_acc(b); }
 }
 
-/* FX sostenido + blanca: el efecto suena mientras se sostiene la blanca; si FX se suelta antes, se queda puesto.
- * FX + una blanca que ya está puesta la quita */
+/* held FX + white key: the effect sounds while the white key is held; if FX is released first, it stays on.
+ * FX + a white key that's already on turns it off */
 static void perf_press(fg_box_t *b, unsigned i)
 {
     uint16_t m = (uint16_t)(1u << i);
@@ -2198,22 +2198,22 @@ static void perf_release(fg_box_t *b, unsigned i)
     if (!(b->latch & m) && (b->perf & m)) { b->perf &= (uint16_t)~m; send_perf(b); }
 }
 
-/* lo que pide confirmar: el aviso se queda mientras la blanca siga abajo (y 4 s después de soltarla) */
+/* what asks for confirmation: the notice stays while the white key is still down (and 4 s after releasing it) */
 enum { FBA_NONE, FBA_OPEN, FBA_SAVE, FBA_PASTE, FBA_DEL, FBA_PDEL, FBA_NEW };
 static int armed(const fg_box_t *b, unsigned what, unsigned i) { return b->arm == what && b->arm_i == i; }
 static void arm_ask(fg_box_t *b, unsigned what, unsigned i, const char *label, const char *value)
 {
     show_ov(b, label, value, -1);
     b->arm = (uint8_t)what; b->arm_i = (uint8_t)i; b->arm_up = 0; b->arm_ms = b->now;
-    b->ov.until = b->now + FBX_FIJO;                      /* (hasta que se suelte: luego 4 s) */
+    b->ov.until = b->now + FBX_FIJO;                      /* (until released: then 4 s) */
 }
-/* deshacer también lo que se hace en otro patrón (vaciar uno que no suena): su estado antes y después */
+/* undo also what's done on another pattern (emptying one that isn't playing): its state before and after */
 static void undo_commit(fg_box_t *b);
 static void undo_commit_pat(fg_box_t *b, unsigned p)
 {
     unsigned cur = b->s.cur;
     if (p == cur) { undo_commit(b); return; }
-    uint8_t keep[8][8];                                   /* (las perillas de los motores de p: kit_put las pisa) */
+    uint8_t keep[8][8];                                   /* (the engine knobs of p: kit_put overwrites them) */
     for (unsigned t = 0; t < 8; t++) fg_copy(keep[t], b->s.p[t][b->kit[p].model[t] % FBX_NM], 8);
     kit_take(&b->s, &b->kit[cur]);
     kit_put(&b->s, &b->kit[p]); b->s.cur = (uint8_t)p;
@@ -2222,7 +2222,7 @@ static void undo_commit_pat(fg_box_t *b, unsigned p)
     for (unsigned t = 0; t < 8; t++) if (b->kit[p].model[t] != b->kit[cur].model[t]) fg_copy(b->s.p[t][b->kit[p].model[t] % FBX_NM], keep[t], 8);
 }
 static void clear_pattern(fg_box_t *b, unsigned p);
-static void empty_pattern(fg_box_t *b, unsigned p)       /* REC + blanca dos veces: vacío; HOME + OCT − lo regresa */
+static void empty_pattern(fg_box_t *b, unsigned p)       /* REC + white key twice: empty; HOME + OCT − brings it back */
 {
     if (b->u_dirty) undo_commit(b);
     undo_commit_pat(b, p);
@@ -2231,7 +2231,7 @@ static void empty_pattern(fg_box_t *b, unsigned p)       /* REC + blanca dos vec
     b->u_dirty = 0;
 }
 
-/* PATRONES: tocar = ese patrón (al terminar el que suena); REC + blanca, otra vez = vaciarlo; COPIAR / PEGAR + blanca */
+/* PATTERNS: tap = that pattern (at the end of the one that's playing); REC + white key, again = empty it; COPY / PASTE + white key */
 static void pats_press(fg_box_t *b, unsigned i)
 {
     char v[24], q[32];
@@ -2256,9 +2256,9 @@ static void pats_press(fg_box_t *b, unsigned i)
     mark(b);
 }
 
-/* RANURAS. SAVE sostenido + blanca: guarda ahí (encima, otra vez). REC sostenido + blanca, otra vez: la borra.
- * COPIAR / PEGAR + blanca: copia una ranura en otra. Tocar una llena, otra vez: la abre. Tocar una vacía no
- * escribe nada: solo dice cómo se guarda. Lo que escribe la flash, tocando, espera a que pares (fl_run) */
+/* SLOTS. SAVE held + white key: saves there (over, again). REC held + white key, again: deletes it.
+ * COPY / PASTE + white key: copies one slot into another. Tapping a full one, again: opens it. Tapping an empty one doesn't
+ * write anything: it only says how to save. What writes the flash, while playing, waits for you to stop (fl_run) */
 static void slot_name(char *v, unsigned cap, const char *pre, unsigned i, const char *post)
 {
     scpy(v, pre, cap); scat(v, "SLOT ", cap); cati(v, (int)i + 1, cap); scat(v, post, cap);
@@ -2277,7 +2277,7 @@ static void slot_save(fg_box_t *b, unsigned i)
     char v[24];
     if (fl_later(b, FBA_SAVE, i, 0)) return;
     if (save_project(b, i)) return;
-    b->proj_slot = (uint8_t)(i + 1u); b->pdirty = 0; b->dirty = 1; b->dirty_ms = b->now;   /* (el autoguardado recuerda la ranura) */
+    b->proj_slot = (uint8_t)(i + 1u); b->pdirty = 0; b->dirty = 1; b->dirty_ms = b->now;   /* (the autosave remembers the slot) */
     slot_name(v, sizeof v, "", i, ""); show_ov(b, "SAVED TO", v, 256);
 }
 static void slot_delete(fg_box_t *b, unsigned i)
@@ -2297,10 +2297,10 @@ static void slot_paste(fg_box_t *b, unsigned from, unsigned to)
     if (!b->store_write || !b->store_read || !px_take_buf(1) || b->store_read(from, pack_buf, sizeof pack_buf, &n) || !n ||
         b->store_write(to, pack_buf, n)) { show_ov(b, "PASTE", "COULDN'T", 0); return; }
     b->slots |= (uint16_t)(1u << to);
-    if (b->proj_slot == to + 1u) { b->proj_slot = 0; b->dirty = 1; b->dirty_ms = b->now; }   /* (ya no es este proyecto) */
+    if (b->proj_slot == to + 1u) { b->proj_slot = 0; b->dirty = 1; b->dirty_ms = b->now; }   /* (it's no longer this project) */
     slot_name(v, sizeof v, "", to, ""); show_ov(b, "PASTED TO", v, 256);
 }
-/* al parar: lo que se pidió tocando */
+/* on stop: what was asked while playing */
 static void fl_run(fg_box_t *b)
 {
     unsigned what = b->fl_pend;
@@ -2309,7 +2309,7 @@ static void fl_run(fg_box_t *b)
     else if (what == FBA_DEL) slot_delete(b, b->fl_i);
     else if (what == FBA_PASTE) slot_paste(b, b->fl_src, b->fl_i);
 }
-/* SAVE: el autoguardado (tocando, al parar) y la ranura donde estás */
+/* SAVE: the autosave (while playing, on stop) and the slot you're in */
 static void auto_save(fg_box_t *b)
 {
     char v[24];
@@ -2318,14 +2318,14 @@ static void auto_save(fg_box_t *b)
     if (b->dirty && save_project(b, FBX_SLOTS)) return;
     show_ov(b, "AUTOSAVED", v, -1);
 }
-/* una ranura vacía, abierta: el proyecto de cero (lo de fábrica, sin patrones), que va a esa ranura con SAVE + su número.
- * Los sonidos TUYOS se quedan */
+/* an empty slot, opened: the project from scratch (the factory one, without patterns), which goes to that slot with SAVE + its number.
+ * YOURS sounds stay */
 static void new_project(fg_box_t *b, unsigned slot)
 {
     char v[24];
     pause_audio(b);
     song_defaults(b);
-    for (unsigned t = 0; t < 8; t++) fg_seq_clear_track(&b->Q.pat[0].tr[t]);   /* de cero: sin el patrón de muestra */
+    for (unsigned t = 0; t < 8; t++) fg_seq_clear_track(&b->Q.pat[0].tr[t]);   /* from scratch: without the sample pattern */
     for (unsigned t = 0; t < 8; t++) for (unsigned m = 0; m < FBX_NM; m++) fg_copy(b->s.p[t][m], defp(t, m), 8);
     b->kit_own = 0;
     for (unsigned p = 0; p < FBX_NP; p++) kit_take(&b->s, &b->kit[p]);
@@ -2336,7 +2336,7 @@ static void new_project(fg_box_t *b, unsigned slot)
     resume_audio(b);
     clear_acc(b);
     mark(b);
-    b->proj_slot = (uint8_t)(slot + 1u); b->pdirty = 1;   /* (no está escrito: SAVE + su número) */
+    b->proj_slot = (uint8_t)(slot + 1u); b->pdirty = 1;   /* (it isn't written: SAVE + its number) */
     undo_reset(b);
     v[0] = 0; scpy(v, "SLOT ", sizeof v); cati(v, (int)slot + 1, sizeof v);
     show_ov(b, "NEW PROJECT", v, 256);
@@ -2372,8 +2372,8 @@ static void slots_press(fg_box_t *b, unsigned i)
         b->arm = 0; slot_paste(b, (unsigned)b->copy_idx, i);
         return;
     }
-    if (held(b, FB_HOME)) b->used_btn |= 1u << FB_HOME;  /* (HOME + blanca ya no guarda encima) */
-    if (!full) {                                         /* vacía: dos veces, un proyecto de cero */
+    if (held(b, FB_HOME)) b->used_btn |= 1u << FB_HOME;  /* (HOME + white key no longer saves over) */
+    if (!full) {                                         /* empty: twice, a project from scratch */
         if (armed(b, FBA_NEW, i)) { b->arm = 0; new_project(b, i); return; }
         if (b->pdirty) scpy(q, "UNSAVED CHANGES", sizeof q); else slot_name(q, sizeof q, "", i, " EMPTY\3b");
         arm_ask(b, FBA_NEW, i, q, "AGAIN TO START");
@@ -2384,8 +2384,8 @@ static void slots_press(fg_box_t *b, unsigned i)
     arm_ask(b, FBA_OPEN, i, q, "PRESS AGAIN");
 }
 
-/* un paso: tocar lo prende o lo apaga. Con FILL se ve y se edita el patrón como suena en el fill: lo que se
- * prende ahí suena solo en el fill y lo que se apaga, solo fuera de él */
+/* a step: tapping turns it on or off. With FILL the pattern is seen and edited as it sounds in the fill: what's
+ * turned on there sounds only in the fill and what's turned off, only outside it */
 static void step_tap(fg_box_t *b, unsigned s)
 {
     fg_step_t *st = &TRK(b)->st[s];
@@ -2397,7 +2397,7 @@ static void step_tap(fg_box_t *b, unsigned s)
         else if (st->c == FG_COND_FILL) { st->v = 0; st->c = 0; }
         else st->c = FG_COND_NOFILL;
         b->just_on = 255;
-    } else if (st->v && st->c == FG_COND_FILL) { st->c = 0; b->just_on = (uint8_t)s; }   /* (sin FILL se ve apagado: ahora suena siempre) */
+    } else if (st->v && st->c == FG_COND_FILL) { st->c = 0; b->just_on = (uint8_t)s; }   /* (without FILL it looks off: now it always sounds) */
     else if (dbl && st->v == 0) st->v = 2;
     else if (dbl && st->v == 1 && b->just_on == s) st->v = 2;
     else if (st->v) { st->v = 0; if (st->c == FG_COND_NOFILL) st->c = 0; b->just_on = 255; }
@@ -2411,7 +2411,7 @@ static void white_press(fg_box_t *b, unsigned i)
     char v[24];
     if (held(b, FB_FX)) { perf_press(b, i); return; }
     if (b->page == PG_SLOTS) { slots_press(b, i); return; }
-    if (held(b, FB_HOME)) {                              /* HOME + blancas: ese patrón; varias en orden, la cadena */
+    if (held(b, FB_HOME)) {                              /* HOME + white keys: that pattern; several in order, the chain */
         b->used_btn |= 1u << FB_HOME;
         if (i >= FBX_NP) { show_ov(b, "PATTERN", "NONE\3b", 0); return; }
         if (b->nhome < 16) b->home_list[b->nhome++] = (uint8_t)i;
@@ -2422,10 +2422,10 @@ static void white_press(fg_box_t *b, unsigned i)
     }
     switch (b->page) {
     case PG_PATS: pats_press(b, i); return;
-    case PG_CHAIN: b->crow_cur = (uint8_t)i; clear_acc(b); return;   /* en la CADENA: la fila */
+    case PG_CHAIN: b->crow_cur = (uint8_t)i; clear_acc(b); return;   /* in the CHAIN: the row */
     case PG_ENV: if (i < 8) { b->mix_armed |= (uint8_t)(1u << i); b->mix_t[i] = b->now; } return;
     }
-    if (held_b(b, BK_COPY) || held_b(b, BK_PASTE)) {     /* COPIAR / PEGAR + blanca: un paso */
+    if (held_b(b, BK_COPY) || held_b(b, BK_PASTE)) {     /* COPY / PASTE + white key: a step */
         fg_track_t *tr = TRK(b);
         unsigned s = b->sp * 16u + i;
         if (s >= tr->len) return;
@@ -2458,7 +2458,7 @@ static void white_release(fg_box_t *b, unsigned i)
     if (b->note_w & m) {
         b->note_w &= (uint16_t)~m;
         unsigned t = b->kt[i];
-        unsigned to_arp = (b->arp_w & m) != 0;           /* el fin va a donde fue la nota, aunque el ARP cambió con la tecla abajo */
+        unsigned to_arp = (b->arp_w & m) != 0;           /* the end goes to where the note went, even if the ARP changed with the key down */
         b->arp_w &= (uint16_t)~m;
         if (is_synth(t) && !to_arp && b->s.arp[t][3] && !((b->s.arp_on >> t) & 1u)) b->hold_k[t - 4] |= m;   /* SOSTENER: sigue sonando */
         else if (is_synth(t)) post(b, to_arp ? M_ARPKEY : M_NOTEOFF, t, 128u + i, 0, 0);
@@ -2471,7 +2471,7 @@ static void white_release(fg_box_t *b, unsigned i)
     }
     b->used_w &= (uint16_t)~m;
 }
-/* negras: las 8 pistas; MUTE, COPIAR y PEGAR se sostienen y cambian lo que hacen las otras */
+/* black keys: the 8 tracks; MUTE, COPY and PASTE are held and change what the others do */
 static void black_press(fg_box_t *b, unsigned i)
 {
     b->bdown |= (uint16_t)(1u << i);
@@ -2504,23 +2504,23 @@ void fg_box_tick(fg_box_t *b, uint32_t now)
 {
     b->now = now;
     if (b->arec) { b->arec = 0; mark(b); }
-    if (b->arm && b->arm_up && now - b->arm_ms > 4000u) b->arm = 0;   /* lo que pedía confirmar caduca 4 s después de soltar */
+    if (b->arm && b->arm_up && now - b->arm_ms > 4000u) b->arm = 0;   /* what asked for confirmation expires 4 s after release */
     if (b->batt >= 500 && b->batt < BATT_LOW) { if (!b->batt_low_ms) b->batt_low_ms = now | 1u; }
-    else if (b->batt >= BATT_LOW + 6 || b->batt < 500) b->batt_low_ms = 0;   /* (un poco arriba: que no parpadee en el borde) */
+    else if (b->batt >= BATT_LOW + 6 || b->batt < 500) b->batt_low_ms = 0;   /* (a bit above: so it doesn't flicker at the edge) */
     int bl = batt_level(b);
-    if (bl && (now - b->batt_ms > (bl == 2 ? 20000u : 60000u) || bl != b->batt_shown)) { b->batt_ms = now; b->batt_shown = (uint8_t)bl; }   /* el aviso: 4 s cada minuto (vacía: en cuanto se vacía y cada 20 s) */
+    if (bl && (now - b->batt_ms > (bl == 2 ? 20000u : 60000u) || bl != b->batt_shown)) { b->batt_ms = now; b->batt_shown = (uint8_t)bl; }   /* the notice: 4 s every minute (empty: as soon as it's emptied and every 20 s) */
     if (!bl) b->batt_shown = 0;
     long_press(b);
-    /* ENV: mantener la blanca de la pista = solo */
+    /* ENV: holding the track's white key = solo */
     for (unsigned i = 0; i < 8; i++)
         if (((b->mix_armed >> i) & 1u) && !((b->used_w >> i) & 1u) && now - b->mix_t[i] >= 420u) {
             b->used_w |= (uint16_t)(1u << i);
             toggle_solo(b, i);
         }
-    /* lo que el audio cambió */
+    /* what the audio changed */
     if (b->a_ext_play) { b->playing = b->a_ext_play == 1; b->a_ext_play = 0; }
     if (b->a_bpm && b->a_bpm != b->s.bpm && (b->s.reloj & 1u)) b->s.bpm = b->a_bpm;
-    if (b->a_cur != b->s.cur && b->a_cur < FBX_NP) {     /* otro patrón: su sonido pasa a la canción (el audio ya lo tiene) */
+    if (b->a_cur != b->s.cur && b->a_cur < FBX_NP) {     /* another pattern: its sound goes to the song (the audio already has it) */
         kit_take(&b->s, &b->kit[b->s.cur]);
         b->s.cur = b->a_cur;
         kit_put(&b->s, &b->kit[b->s.cur]);
@@ -2537,7 +2537,7 @@ void fg_box_tick(fg_box_t *b, uint32_t now)
     }
     for (unsigned t = 0; t < 8; t++) fg_vis_level(&b->vis, t, b->level[t]);
     if (!b->intro && !b->playing && now - b->idle_ms > 4000u && b->page != PG_SLOTS && b->page != PG_CHAIN && b->page != PG_PATS && b->page != PG_ENV) {
-        if (now - b->rest_ms >= 2000u) {                 /* reposo: cada 2 s un golpe suave de una de tus pistas */
+        if (now - b->rest_ms >= 2000u) {                 /* idle: every 2 s a soft hit from one of your tracks */
             uint8_t has[8]; unsigned n = 0;
             for (unsigned t = 0; t < 8; t++) { const fg_track_t *tr = &b->Q.pat[b->s.cur].tr[t]; for (unsigned k = 0; k < tr->len; k++) if (tr->st[k].v) { has[n++] = (uint8_t)t; break; } }
             unsigned t = n ? has[(now / 2000u) % n] : (now / 2000u) % 8u;
@@ -2546,13 +2546,13 @@ void fg_box_tick(fg_box_t *b, uint32_t now)
             fg_vis_level(&b->vis, t, 9000);
         }
     }
-    if (tip_due && !b->intro && now - b->intro_t0 > 3200u) {   /* una vez (la primera vez que arranca la 0.10): los gestos nuevos */
+    if (tip_due && !b->intro && now - b->intro_t0 > 3200u) {   /* once (the first time 0.10 starts): the new gestures */
         tip_due = 0;
         show_ov(b, "SAVE + 1 TO 16 SAVES", "REC + 1 TO 16 DELETES", -1);
         b->ov.until = now + 6000u;
         b->tip_seen = 1; dev_dirty = 1;
     }
-    if (b->intro) {                                      /* el arranque: un compás corto con los visuales de tus pistas */
+    if (b->intro) {                                      /* the startup: a short bar with your tracks' visuals */
         static const struct { uint16_t at; uint8_t t; } HIT[8] = {{420, 0}, {520, 2}, {640, 4}, {760, 0}, {860, 3}, {980, 6}, {1100, 0}, {1180, 5}};
         uint32_t it = now - b->intro_t0;
         while (b->intro_k < 8u && it >= HIT[b->intro_k].at) {
@@ -2568,23 +2568,23 @@ void fg_box_midi_in(fg_box_t *b, uint8_t st, uint8_t d1, uint8_t d2)
     unsigned t = st & 0x0Fu, ty = st & 0xF0u;
     char lab[44], val[28];
     if (!(b->s.mnotes & 1u) || t > 7u) return;
-    if (ty == 0x90u && d2) b->idle_ms = b->now;         /* (tocar por MIDI tampoco es reposo) */
-    if (t >= 4 && (ty == 0x90u || ty == 0x80u)) {        /* el fin de nota va a donde fue la nota (al ARP o al sinte) */
+    if (ty == 0x90u && d2) b->idle_ms = b->now;         /* (playing over MIDI isn't idle either) */
+    if (t >= 4 && (ty == 0x90u || ty == 0x80u)) {        /* the note end goes to where the note went (to the ARP or the synth) */
         uint32_t *ma = &b->marp[t - 4][(d1 >> 5) & 3u], bit = 1u << (d1 & 31u);
         unsigned on = ty == 0x90u && d2;
         if (on) { if ((b->s.arp_on >> t) & 1u) *ma |= bit; else *ma &= ~bit; }
-        if ((on && ((b->s.arp_on >> t) & 1u)) || (!on && (*ma & bit))) {   /* al arpegiador */
+        if ((on && ((b->s.arp_on >> t) & 1u)) || (!on && (*ma & bit))) {   /* to the arpeggiator */
             if (!on) *ma &= ~bit;
             post(b, M_ARPKEY, t, d1 & 127u, (unsigned)clampi(64 + (int)d1 - 60, 0, 127), on);
             return;
         }
     }
-    if (ty == 0x90u && d2) {                             /* sinte: suena mientras se sostiene; do 60 = su NOTA */
+    if (ty == 0x90u && d2) {                             /* synth: sounds while held; C 60 = its NOTE */
         post(b, M_TRIG, t, d2, t >= 4 ? (unsigned)clampi(64 + (int)d1 - 60, 0, 127) : FG_NONE, t >= 4 ? (int32_t)(0x100u | (d1 & 127u)) : 0);
         return;
     }
     if (ty == 0x80u || ty == 0x90u) { if (t >= 4) post(b, M_NOTEOFF, t, d1 & 127u, 0, 0); return; }
-    if (ty == 0xC0u) {                                   /* program change: el patrón, al terminar el que suena */
+    if (ty == 0xC0u) {                                   /* program change: the pattern, at the end of the one that's playing */
         if (d1 >= FBX_NP) return;
         if (b->s.chain_on) { b->s.chain_on = 0; send_chain(b, 0); }
         queue_pat(b, d1);
@@ -2595,7 +2595,7 @@ void fg_box_midi_in(fg_box_t *b, uint8_t st, uint8_t d1, uint8_t d2)
     if (ty != 0xB0u) return;
     int mx = d1 == 7 ? 0 : d1 == 10 ? 1 : d1 == 12 ? 2 : d1 == 91 ? 3 : -1;
     scpy(lab, TN[t], sizeof lab); scat(lab, " · ", sizeof lab);
-    if (d1 >= 16 && d1 <= 23) {                          /* las 8 perillas del motor de la pista */
+    if (d1 >= 16 && d1 <= 23) {                          /* the 8 knobs of the track's engine */
         unsigned i = d1 - 16u, m = b->s.model[t];
         b->s.p[t][m][i] = d2; send_param(b, t, m, i);
         if (i == 7) scat(lab, "LEVEL", sizeof lab); else scat(lab, PL(b, t, i), sizeof lab);
@@ -2610,9 +2610,9 @@ void fg_box_midi_in(fg_box_t *b, uint8_t st, uint8_t d1, uint8_t d2)
     mark(b);
 }
 
-/* ---- espejo: F0 7D 46 47 tipo … F7 (7 bits). 1 golpe: pista modelo fuerza p0..p7. 2 estado: vista, tempo (2),
- * pista, patrón, en cola, patrones con pasos (3), mutes (2), solos (2), al compás (2), hay (1), efectos (3),
- * niveles (8), mezcla (32) ---- */
+/* ---- mirror: F0 7D 46 47 type … F7 (7 bits). 1 hit: track model strength p0..p7. 2 state: view, tempo (2),
+ * track, pattern, queued, patterns with steps (3), mutes (2), solos (2), on the bar (2), has (1), effects (3),
+ * levels (8), mix (32) ---- */
 unsigned fg_box_mirror(fg_box_t *b, uint8_t *o, int state)
 {
     unsigned n = 0;
@@ -2631,14 +2631,14 @@ unsigned fg_box_mirror(fg_box_t *b, uint8_t *o, int state)
         o[n++] = (uint8_t)(u->perf >> 14) & 127u; o[n++] = (u->perf >> 7) & 127u; o[n++] = u->perf & 127u;
         for (unsigned t = 0; t < 8; t++) { int32_t l = b->level[t] >> 8; o[n++] = (uint8_t)(l > 127 ? 127 : l < 0 ? 0 : l); }
         for (unsigned t = 0; t < 8; t++) for (unsigned i = 0; i < 4; i++) o[n++] = u->mix[t][i] & 127u;
-        for (unsigned t = 0; t < 8; t++) { int s = b->pos[t]; o[n++] = (uint8_t)(b->a_playing && s >= 0 && s < 127 ? s : 127); }   /* 0.9: el paso de cada pista */
+        for (unsigned t = 0; t < 8; t++) { int s = b->pos[t]; o[n++] = (uint8_t)(b->a_playing && s >= 0 && s < 127 ? s : 127); }   /* 0.9: each track's step */
         o[n++] = b->a_playing ? 1u : 0u;
     } else return 0;
     o[n++] = 0xF7;
     return n;
 }
 
-/* ---- luces: prendida = sí, apagada = no; lo único que se mueve es la cabeza del secuenciador ---- */
+/* ---- lights: on = yes, off = no; the only thing that moves is the sequencer's head ---- */
 void fg_box_leds(fg_box_t *b, uint32_t *btn, uint32_t *keys)
 {
     const fg_track_t *tr = TRK(b);
@@ -2655,14 +2655,14 @@ void fg_box_leds(fg_box_t *b, uint32_t *btn, uint32_t *keys)
             for (unsigned k = 0; k < b->nhome; k++) if (b->home_list[k] == i) on = 1;
             if (b->s.chain_on) for (unsigned r = 0; r < 16; r++) if (b->s.crow[r] == i) on = 1;
         } else switch (b->page) {
-        case PG_PATS:                                    /* los patrones con pasos; el que suena parpadea, el de la cola rápido */
+        case PG_PATS:                                    /* the patterns with steps; the one playing blinks, the queued one fast */
             on = i < FBX_NP && pat_used(b, i);
             if (b->arm == FBA_PDEL && b->arm_i == i) on = (b->now >> 6) & 1u;
             else if (i == b->s.cur && blink) on = !on;
             else if (i == b->queued && i != b->s.cur && ((b->now >> 6) & 1u)) on = !on;
             break;
-        case PG_SLOTS: on = (b->slots >> i) & 1u; if (b->arm && b->arm_i == i) on = (b->now >> 6) & 1u; break;   /* (lo que pide confirmar: rápido) */
-        case PG_CHAIN:                                   /* las filas con patrón; la que suena parpadea */
+        case PG_SLOTS: on = (b->slots >> i) & 1u; if (b->arm && b->arm_i == i) on = (b->now >> 6) & 1u; break;   /* (what asks for confirmation: fast) */
+        case PG_CHAIN:                                   /* the rows with a pattern; the one playing blinks */
             on = b->s.crow[i] < FBX_NP;
             if ((int)i == fg_box_chain_row(b) && blink) on = !on;
             break;
@@ -2670,12 +2670,12 @@ void fg_box_leds(fg_box_t *b, uint32_t *btn, uint32_t *keys)
         default:
             if (!b->seqmode) {
                 if (is_synth(t)) on = i % SCALE_N[b->s.scale & 7u] == 0;
-                else on = i == P(b, t)[0] / 8u;          /* percusión: la altura de su TONO */
+                else on = i == P(b, t)[0] / 8u;          /* percussion: its PITCH height */
                 if ((b->wdown >> i) & 1u) on = 1;
-            } else if (b->page == PG_PASO && !b->nhw) {  /* PASO: los pasos que tienen algo de lo suyo */
+            } else if (b->page == PG_PASO && !b->nhw) {  /* STEP: the steps that have something of their own */
                 const fg_step_t *st = &tr->st[s];
                 on = s < tr->len && (st->c || st->p != 100 || st->r != 1 || st->u);
-            } else {                                     /* con FILL, como suena en el fill */
+            } else {                                     /* with FILL, as it sounds in the fill */
                 const fg_step_t *st = &tr->st[s];
                 on = s < tr->len && st->v && (fill_on(b) ? st->c != FG_COND_NOFILL : st->c != FG_COND_FILL);
                 if (b->playing && (int)s == pos) on = !on;
@@ -2708,7 +2708,7 @@ void fg_box_leds(fg_box_t *b, uint32_t *btn, uint32_t *keys)
     *btn = bt; *keys = km;
 }
 
-/* GLO TECLAS: las teclas que no están prendidas, a media luz (todas, o solo las de 1/5/9/13 para ver los cuatro tiempos) */
+/* GLO KEYS: the keys that aren't lit, at half light (all of them, or only 1/5/9/13 to see the four beats) */
 uint32_t fg_box_keys_half(const fg_box_t *b, uint32_t keys)
 {
     uint32_t h = 0;
@@ -2729,9 +2729,9 @@ uint32_t fg_box_leds_half(const fg_box_t *b)
 }
 
 /* ------------------------------------------------------------- guardado --- */
-/* v4 -> v5 (0.8): de 11 sintes quedaron 8; PLIEGUE, FASE ROTA, MUELLE y ACORDE pasan a SH (con su NOTA y su NIVEL) */
+/* v4 -> v5 (0.8): from 11 synths 8 were left; FOLD, BROKEN PHASE, SPRING and CHORD become SH (with their NOTE and LEVEL) */
 static const uint8_t SYN_V4[11] = {FGY_SH, FGY_ACIDO, FGY_SH, FGY_SH, FGY_FM, FGY_SH, FGY_CUERDAS, FGY_TEXTURA, FGY_DRON, FGY_DUB, FGY_RESONADOR};
-static int syn_v4_kept(unsigned om) { return om == 1u || (om >= 4u && om != 5u); }   /* los que siguen siendo el mismo motor */
+static int syn_v4_kept(unsigned om) { return om == 1u || (om >= 4u && om != 5u); }   /* the ones that are still the same engine */
 static void remap_synths_v4(fg_box_t *b, unsigned ver)
 {
     fbx_song_t *s = &b->s;
@@ -2741,7 +2741,7 @@ static void remap_synths_v4(fg_box_t *b, unsigned ver)
         unsigned om = s->model[t] < 11u ? s->model[t] : 0u;
         for (unsigned m = 0; m < FBX_NM; m++) fg_copy(p[m], defp(t, m), 8);
         fg_zero(e, sizeof e);
-        for (unsigned o = 0; o < 11u; o++) if (syn_v4_kept(o) && (o < 7u || ver == 4u)) {   /* (antes de v4, 7..10 no traían perillas: de fábrica) */
+        for (unsigned o = 0; o < 11u; o++) if (syn_v4_kept(o) && (o < 7u || ver == 4u)) {   /* (before v4, 7..10 didn't bring knobs: factory ones) */
             unsigned m = SYN_V4[o];
             fg_copy(p[m], s->p[t][o], 8); fg_copy(e[m], s->edited[t][o], 8);
             if ((s->has_edited[t] >> o) & 1u) he |= (uint16_t)(1u << m);
@@ -2751,7 +2751,7 @@ static void remap_synths_v4(fg_box_t *b, unsigned ver)
         s->has_edited[t] = he; s->model[t] = SYN_V4[om];
     }
 }
-/* un sonido guardado de antes de la 0.8: el de un motor que ya no está no tiene arreglo (0 = descartarlo) */
+/* a sound saved before 0.8: that of an engine that no longer exists can't be fixed (0 = discard it) */
 static int remap_upre_v4(fbx_upre_t *u)
 {
     if (u->key < 4u) return 1;
@@ -2759,7 +2759,7 @@ static int remap_upre_v4(fbx_upre_t *u)
     u->m = SYN_V4[u->m];
     return 1;
 }
-/* v3 (0.6): la canción con 10 motores de sinte (NUBE, VIENTO, ÓRGANO en 7..9) */
+/* v3 (0.6): the song with 10 synth engines (CLOUD, WIND, ORGAN in 7..9) */
 typedef struct {
     uint8_t model[8], p[8][10][8], mix[8][4], fx[8], lfo[8][4], azar[8];
     uint8_t bpm, swing, scale, muteq, cur;
@@ -2769,19 +2769,19 @@ typedef struct {
     uint8_t crow[16], crep[16], chain_on, mclk_in, mclk_out, mnotes, mix2[8][4], scl2[8][4], lfo2[8][4], arp[8][4], arp_on;
 } fbx_song_v3_t;
 
-/* v1 -> v2: el TONO del bombo bajó de rango (BARRIDO 20–97 Hz, MEMBRANA 22–120 Hz): el mismo tono, otro número */
+/* v1 -> v2: the kick's PITCH dropped in range (SWEEP 20–97 Hz, MEMBRANE 22–120 Hz): the same pitch, another number */
 static uint8_t kick_tone_v1(unsigned m, unsigned v)
 {
     if (v == FG_NONE) return FG_NONE;
     unsigned r = m ? (v * 8172u + 237200u) / 10000u : (v * 7877u + 274800u) / 10000u;
     return (uint8_t)(r > 127u ? 127u : r);
 }
-/* v6 -> v7 (0.9): RELOJ en un solo ajuste; MUESTRA pasa a SAMPLE (sus valores, sus locks y su automatización si
- * es el motor de la pista, su versión EDITADA y sus sonidos); METAL, PERC y los sintes estrenan SAMPLE de fábrica */
+/* v6 -> v7 (0.9): CLOCK in a single setting; SAMPLE-old becomes SAMPLE (its values, its locks and its automation if
+ * it's the track's engine, its EDITED version and its sounds); METAL, PERC and the synths debut SAMPLE as factory */
 static void migrate_v6(fg_box_t *b)
 {
     fbx_song_t *s = &b->s;
-    if (s->reloj <= 1u) s->reloj = (uint8_t)(s->reloj | (s->rsv_clk ? 2u : 0u));   /* (arriba de 1: la de fábrica, la v1 no los traía) */
+    if (s->reloj <= 1u) s->reloj = (uint8_t)(s->reloj | (s->rsv_clk ? 2u : 0u));   /* (above 1: the factory one, v1 didn't bring them) */
     s->rsv_clk = 0;
     for (unsigned t = 0; t < 2u; t++) {
         uint8_t o[8], e[8];
@@ -2794,7 +2794,7 @@ static void migrate_v6(fg_box_t *b)
                 muestra_locks(t, o, st->lk);
                 for (unsigned a = 0; a < 4u; a += 2u) {
                     unsigned oi = st->au[a], ni = muestra_idx(oi);
-                    if (oi >= 8u) continue;                        /* (FG_NONE o una de la mezcla) */
+                    if (oi >= 8u) continue;                        /* (FG_NONE or one from the mix) */
                     uint8_t l[8];
                     for (unsigned j = 0; j < 8u; j++) l[j] = FG_NONE;
                     l[oi] = st->au[a + 1u];
@@ -2827,8 +2827,8 @@ static void migrate_v1(fg_box_t *b)
         }
 }
 
-/* v1 y v2 guardaban la canción tal cual estaba en memoria (6 motores, np patrones, la cadena vieja): se lee campo
- * por campo a la de ahora; lo que no traían queda como en una canción nueva. Devuelve los bytes leídos */
+/* v1 and v2 saved the song just as it was in memory (6 engines, np patterns, the old chain): it's read field
+ * by field into the current one; what they didn't bring stays as in a new song. Returns the bytes read */
 static uint32_t read_old_song(fg_box_t *b, const uint8_t *q0, unsigned ver, unsigned np)
 {
     fbx_song_t *s = &b->s;
@@ -2848,7 +2848,7 @@ static uint32_t read_old_song(fg_box_t *b, const uint8_t *q0, unsigned ver, unsi
     for (unsigned t = 0; t < 8; t++) s->has_edited[t] = he[t];
     RD(chain, 32); RD(&nchain, 1);
     if (ver >= 2) { RD(s->crow, 16); RD(s->crep, 16); RD(&s->chain_on, 1); RD(&s->reloj, 1); RD(&s->rsv_clk, 1); RD(&s->mnotes, 1); }
-    else if (nchain > 1 && nchain <= 32) {                  /* v1: la cadena vieja queda en las filas */
+    else if (nchain > 1 && nchain <= 32) {                  /* v1: the old chain stays in the rows */
         for (unsigned r = 0; r < nchain && r < 16u; r++) s->crow[r] = chain[r] < FBX_NP ? chain[r] : 255;
         s->chain_on = 1;
     }
@@ -2865,9 +2865,9 @@ static int step_default(const fg_step_t *s)
     if (s->au[0] != FG_NONE || s->au[2] != FG_NONE) return 0;
     return 1;
 }
-/* v3: cada paso con algo trae su índice, qué campos trae y solo esos (un paso con solo golpe son 3 bytes, no 26).
- * v6: antes, un byte dice si siguen las máscaras de golpes y de acentos (4 bytes cada una) con los pasos que solo
- * tienen eso: una pista con 32 golpes ocupa 11 bytes y no 98. */
+/* v3: each step with something brings its index, which fields it brings and only those (a step with only a hit is 3 bytes, not 26).
+ * v6: before, a byte says whether the hit and accent masks follow (4 bytes each) with the steps that only
+ * have that: a track with 32 hits takes 11 bytes and not 98. */
 enum { SF_V = 1, SF_C = 2, SF_P = 4, SF_R = 8, SF_U = 16, SF_LK = 32, SF_AU = 64 };
 static uint32_t enc_track(const fg_track_t *tr, uint8_t *buf, uint32_t cap)
 {
@@ -2901,7 +2901,7 @@ static uint32_t enc_track(const fg_track_t *tr, uint8_t *buf, uint32_t cap)
 #undef PUT1
     return n;
 }
-/* una pista v3 (v6: con máscaras) desde buf[*n]; avanza *n. 0 = bien */
+/* a v3 track (v6: with masks) from buf[*n]; advances *n. 0 = good */
 static int dec_track(fg_track_t *tr, const uint8_t *buf, uint32_t len, uint32_t *np, unsigned ver)
 {
     uint32_t n = *np;
@@ -2925,7 +2925,7 @@ static int dec_track(fg_track_t *tr, const uint8_t *buf, uint32_t len, uint32_t 
         if (si >= FG_SEQ_NS) return -1;
         fg_step_t *st = &tr->st[si];
         G1(f);
-        unsigned x;                                       /* (cada campo, revisado: el paso está empacado en bits) */
+        unsigned x;                                       /* (each field, checked: the step is packed in bits) */
         if (f & SF_V) { G1(x); st->v = x <= 2u ? x : 1u; }
         if (f & SF_C) { G1(x); st->c = x <= FG_COND_NOFILL ? x : 0u; }
         if (f & SF_P) { G1(x); st->p = x <= 100u ? x : 100u; }
@@ -2938,8 +2938,8 @@ static int dec_track(fg_track_t *tr, const uint8_t *buf, uint32_t len, uint32_t 
     *np = n;
     return 0;
 }
-/* v8: el sonido de cada patrón contra el anterior (el primero, contra el de la canción): 0 igual, 1 un mapa de los
- * bytes que cambian y esos bytes, 2 entero. 16 patrones con el mismo sonido son 16 bytes */
+/* v8: each pattern's sound against the previous one (the first, against the song's): 0 same, 1 a map of the
+ * bytes that change and those bytes, 2 whole. 16 patterns with the same sound are 16 bytes */
 #define KIT_SZ ((unsigned)sizeof(fbx_kit_t))
 static uint32_t kit_enc(const fbx_kit_t *ref, const fbx_kit_t *k, uint8_t *o, uint32_t cap)
 {
@@ -2975,7 +2975,7 @@ static void kit_sanitize(fbx_kit_t *k)
 {
     static const uint8_t LFO_MA[4] = {6, 127, 127, 4}, ARP_MA[4] = {4, 5, 2, 1}, ARP2_MA[4] = {127, 3, 100, 3};
     uint8_t *c = (uint8_t *)k;
-    for (unsigned i = 0; i < offsetof(fbx_kit_t, arp_on); i++) if (c[i] > 127u) c[i] = 127;   /* (arp_on es una máscara) */
+    for (unsigned i = 0; i < offsetof(fbx_kit_t, arp_on); i++) if (c[i] > 127u) c[i] = 127;   /* (arp_on is a mask) */
     for (unsigned t = 0; t < 8; t++) {
         k->model[t] = (uint8_t)model_ok(t, k->model[t]);
         for (unsigned i = 0; i < 4; i++) {
@@ -2993,7 +2993,7 @@ uint32_t fg_box_pack(fg_box_t *b, uint8_t *buf, uint32_t cap)
 #define PUT(p, len) do { if (n + (len) > cap) return 0; fg_copy(buf + n, (p), (len)); n += (len); } while (0)
     uint32_t hdr[2] = {PACK_MAGIC, PACK_VER | (uint32_t)FBX_NP << 8 | (uint32_t)sizeof(fbx_song_t) << 16};
     PUT(hdr, sizeof hdr);
-    /* la canción sin hand[] (casi siempre ceros: 4 KB); después, solo las pistas con pasos a mano */
+    /* the song without hand[] (almost always zeros: 4 KB); afterwards, only the tracks with hand-made steps */
     PUT(&b->s, offsetof(fbx_song_t, hand));
     PUT(&b->s.edited, sizeof b->s - offsetof(fbx_song_t, edited));
     for (unsigned p = 0; p < FBX_NP; p++) for (unsigned t = 0; t < 8; t++) if ((b->s.has_hand[p] >> t) & 1u) PUT(b->s.hand[p][t], 32);
@@ -3007,18 +3007,18 @@ uint32_t fg_box_pack(fg_box_t *b, uint8_t *buf, uint32_t cap)
         }
     kit_take(&b->s, &b->kit[b->s.cur]);
     { uint8_t own[2] = {(uint8_t)b->kit_own, (uint8_t)(b->kit_own >> 8)}; PUT(own, 2); }
-    static fbx_kit_t ref FG_POOL;                         /* (se llena antes de usarse) */
+    static fbx_kit_t ref FG_POOL;                         /* (filled before being used) */
     kit_take(&b->s, &ref);
     for (unsigned p = 0; p < FBX_NP; p++) {
         uint32_t k = kit_enc(&ref, &b->kit[p], buf + n, cap - n);
         if (!k) return 0;
         n += k; ref = b->kit[p];
     }
-    if (n + 3u <= cap) { buf[n++] = 0xA5u; buf[n++] = b->proj_slot; buf[n++] = b->pdirty; }   /* (0.10: la ranura donde estás; si no cabe, no va) */
+    if (n + 3u <= cap) { buf[n++] = 0xA5u; buf[n++] = b->proj_slot; buf[n++] = b->pdirty; }   /* (0.10: the slot you're in; if it doesn't fit, it doesn't go) */
 #undef PUT
     return n;
 }
-/* lo que se lee de la flash se acota: el CRC protege de la corrupción, no de un proyecto de otra versión */
+/* what's read from flash is bounded: the CRC protects from corruption, not from a project of another version */
 static void lim(uint8_t *a, unsigned n, unsigned hi) { while (n--) { if (*a > hi) *a = (uint8_t)hi; a++; } }
 static void song_sanitize(fbx_song_t *s)
 {
@@ -3035,7 +3035,7 @@ static void song_sanitize(fbx_song_t *s)
     lim(&s->p[0][0][0], sizeof s->p, 127); lim(&s->edited[0][0][0], sizeof s->edited, 127);
     lim(&s->mix[0][0], sizeof s->mix, 127); lim(&s->mix2[0][0], sizeof s->mix2, 127); lim(&s->scl2[0][0], sizeof s->scl2, 127);
     lim(s->fx, sizeof s->fx, 127); lim(s->azar, sizeof s->azar, 127);
-    s->arp_on &= 0xF0u;                                   /* (solo los sintes) */
+    s->arp_on &= 0xF0u;                                   /* (only the synths) */
     if (s->bpm < 40u || s->bpm > 250u) s->bpm = 120;
     lim(&s->swing, 1, 75); lim(&s->scale, 1, 7);
     if (s->transp < -12 || s->transp > 12) s->transp = 0;
@@ -3046,8 +3046,8 @@ static void song_sanitize(fbx_song_t *s)
     }
 }
 static void song_defaults(fg_box_t *b);
-/* la canción de la v4 a la v8 (11 motores por pista) a la de ahora. a: desde el principio hasta hand; z: desde edited
- * hasta el final (sin arp2 hasta la v7). Lo de en medio es igual en las dos */
+/* the v4 to v8 song (11 engines per track) to the current one. a: from the start up to hand; z: from edited
+ * to the end (without arp2 up to v7). What's in the middle is the same in both */
 static void song_from_v8(fbx_song_t *s, const uint8_t *a, const uint8_t *z, unsigned ver)
 {
     fg_copy(s->model, a + offsetof(fbx_song_v8_t, model), 8);
@@ -3070,11 +3070,11 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
     if (ver == PACK_VER ? (ss != sizeof(fbx_song_t) || np != FBX_NP) : ver == 8u ? (ss != sizeof(fbx_song_v8_t) || np != FBX_NP) :
         ver == 7u || ver == 6u || ver == 5u || ver == 4u ? (ss != FBX_SONG_V7 || np != FBX_NP) :
         ver == 3u ? (ss != sizeof(fbx_song_v3_t) || np != 16u) : (ver < 1u || ver > 2u || ss != old_song_size(ver, np))) return -2;
-    if (ver < 6u && n + ss + 1u > len) return -1;          /* (la v6 y la v7 se revisan por partes) */
+    if (ver < 6u && n + ss + 1u > len) return -1;          /* (v6 and v7 are checked in parts) */
     pause_audio(b);
-    song_defaults(b);                                     /* (también vacía los patrones) */
+    song_defaults(b);                                     /* (it also empties the patterns) */
     for (unsigned t = 0; t < 8; t++) for (unsigned m = 0; m < FBX_NM; m++) fg_copy(b->s.p[t][m], defp(t, m), 8);
-    if (ver >= 6u) {                                      /* sin hand[]: va después (ss sigue siendo la canción entera) */
+    if (ver >= 6u) {                                      /* without hand[]: it goes after (ss is still the whole song) */
         uint32_t a = ver >= 9u ? offsetof(fbx_song_t, hand) : offsetof(fbx_song_v8_t, hand);
         uint32_t z = ver >= 9u ? sizeof b->s - offsetof(fbx_song_t, edited) : (ver >= 8u ? sizeof(fbx_song_v8_t) : FBX_SONG_V7) - offsetof(fbx_song_v8_t, edited);
         if (n + a + z + 1u > len) { resume_audio(b); return -1; }
@@ -3091,7 +3091,7 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
         song_from_v8(&b->s, buf + n, buf + n + offsetof(fbx_song_v8_t, edited), ver);
         fg_copy(b->s.hand, buf + n + offsetof(fbx_song_v8_t, hand), sizeof b->s.hand);
     }
-    else if (ver == 3u) {                                 /* 0.6: los motores 7..9 cambiaron (sus perillas quedan de fábrica) */
+    else if (ver == 3u) {                                 /* 0.6: engines 7..9 changed (their knobs stay factory) */
         static fbx_song_v3_t o;
         fbx_song_t *s = &b->s;
         fg_copy(&o, buf + n, ss);
@@ -3103,10 +3103,10 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
         fg_copy(s->eu, o.eu, sizeof o.eu); fg_copy(s->has_hand, o.has_hand, 16); fg_copy(s->hand, o.hand, sizeof o.hand);
         fg_copy(s->crow, o.crow, 16); fg_copy(s->crep, o.crep, 16);
         s->chain_on = o.chain_on; s->reloj = o.mclk_in; s->rsv_clk = o.mclk_out; s->mnotes = o.mnotes;
-        fg_copy(s->mix2, o.mix2, 32); for (unsigned t = 0; t < 8; t++) s->mix2[t][1] = 0;   /* (RESO pasó a ser ANCHO) */
+        fg_copy(s->mix2, o.mix2, 32); for (unsigned t = 0; t < 8; t++) s->mix2[t][1] = 0;   /* (RESO became WIDTH) */
         fg_copy(s->scl2, o.scl2, 32); fg_copy(s->lfo2, o.lfo2, 32); fg_copy(s->arp, o.arp, 32); s->arp_on = o.arp_on;
     } else read_old_song(b, buf + n, ver, np);
-    if (ver < 8u) for (unsigned t = 0; t < 8; t++) { static const uint8_t A2[4] = {64, 0, 100, 0}; fg_copy(b->s.arp2[t], A2, 4); }   /* (no la traían) */
+    if (ver < 8u) for (unsigned t = 0; t < 8; t++) { static const uint8_t A2[4] = {64, 0, 100, 0}; fg_copy(b->s.arp2[t], A2, 4); }   /* (they didn't bring it) */
     song_sanitize(&b->s);
     n += ss;
     uint8_t nu = buf[n++];
@@ -3116,18 +3116,18 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
 #define NEED(k) do { if (n + (k) > len) { resume_audio(b); return -1; } } while (0)
     for (unsigned p = 0; p < np; p++)
         for (unsigned t = 0; t < 8; t++) {
-            static fg_track_t dummy;                      /* (patrones de más: se leen y se tiran) */
+            static fg_track_t dummy;                      /* (extra patterns: they're read and thrown away) */
             fg_track_t *tr = p < FBX_NP ? &b->Q.pat[p].tr[t] : &dummy;
             if (ver >= 3u) { if (dec_track(tr, buf, len, &n, ver)) { resume_audio(b); return -1; } continue; }
             fg_seq_clear_track(tr);
             NEED(2);
             tr->len = buf[n] >= 1 && buf[n] <= 32 ? buf[n] : 16; tr->spd = buf[n + 1] <= 2 ? buf[n + 1] : 1; n += 2;
-            for (;;) {                                    /* v1, v2: el paso entero */
+            for (;;) {                                    /* v1, v2: the whole step */
                 NEED(1);
                 uint8_t si = buf[n++];
                 if (si == 0xFF) break;
                 if (si >= FG_SEQ_NS) { resume_audio(b); return -1; }
-                fg_step_v2_t o;                           /* (su automatización tenía las 8 perillas: quedan las 2 primeras) */
+                fg_step_v2_t o;                           /* (its automation had the 8 knobs: the first 2 remain) */
                 NEED(sizeof o); fg_copy(&o, buf + n, sizeof o); n += sizeof o;
                 fg_step_t *st = &tr->st[si];
                 st->v = o.v; st->c = o.c; st->p = o.p; st->r = o.r; st->u = o.u; fg_copy(st->lk, o.lk, 12);
@@ -3135,10 +3135,10 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
             }
         }
 #undef NEED
-    if (ver >= 8u) {                                      /* el sonido de cada patrón */
+    if (ver >= 8u) {                                      /* each pattern's sound */
         if (n + 2u > len) { resume_audio(b); return -1; }
         b->kit_own = (uint16_t)(buf[n] | buf[n + 1] << 8); n += 2;
-        static fbx_kit_t ref FG_POOL;                         /* (se llena antes de usarse) */
+        static fbx_kit_t ref FG_POOL;                         /* (filled before being used) */
         kit_take(&b->s, &ref);
         for (unsigned p = 0; p < FBX_NP; p++) {
             if (kit_dec(&b->kit[p], &ref, buf, len, &n)) { resume_audio(b); return -1; }
@@ -3154,7 +3154,7 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
         b->nupre = (uint8_t)k;
     }
     if (ver < 7u) migrate_v6(b);
-    if (ver < 8u) {                                       /* hasta la 0.9 había un solo sonido: es el de todos los patrones */
+    if (ver < 8u) {                                       /* up to 0.9 there was only one sound: it's every pattern's */
         b->kit_own = 0;
         for (unsigned p = 0; p < FBX_NP; p++) { kit_take(&b->s, &b->kit[p]); if (pat_used(b, p)) b->kit_own |= (uint16_t)(1u << p); }
     }
@@ -3174,11 +3174,11 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
     return 0;
 }
 
-/* 0 = guardado; si no, ya dijo por qué en la pantalla */
+/* 0 = saved; otherwise it already said why on the screen */
 static int save_project(fg_box_t *b, unsigned slot)
 {
     if (!b->store_write) { show_ov(b, "SAVE", "NO MEMORY", 0); return -1; }
-    if (!px_take_buf(slot < FBX_SLOTS)) return -1;       /* (el autoguardado espera a que la app termine) */
+    if (!px_take_buf(slot < FBX_SLOTS)) return -1;       /* (the autosave waits for the app to finish) */
     uint32_t n = fg_box_pack(b, pack_buf, slot < FBX_SLOTS ? FBX_PROJ_MAX : FBX_AUTO_MAX);
     if (!n) { show_ov(b, "DELETE STEPS OR PATTERNS", "DOESN'T FIT", 0); b->retry_ms = b->now + 30000u; return -1; }
     if (b->store_write(slot, pack_buf, n)) { show_ov(b, "SAVE", "FAILED", 0); b->retry_ms = b->now + 30000u; return -1; }
@@ -3214,7 +3214,7 @@ void fg_box_boot(fg_box_t *b)
     tip_due = b->store_write && !b->tip_seen;
 }
 
-void fg_box_note(fg_box_t *b, const char *label, const char *value)   /* después del arranque, unos segundos */
+void fg_box_note(fg_box_t *b, const char *label, const char *value)   /* after startup, a few seconds */
 {
     show_ov(b, label, value, 0);
     b->ov.until = b->now + 2800u + 4000u;
@@ -3222,15 +3222,15 @@ void fg_box_note(fg_box_t *b, const char *label, const char *value)   /* despué
 
 void fg_box_idle(fg_box_t *b)
 {
-    px_tick(b);                                          /* la app: avisos y traslados que se quedaron abiertos */
-    if (b->fl_pend && !b->playing && !b->wdown && !b->down) fl_run(b);   /* lo que se pidió tocando: ya paró */
-    /* deshacer: una ráfaga de cambios que lleva 0.7 s quieta queda como un estado */
+    px_tick(b);                                          /* the app: notices and transfers that were left open */
+    if (b->fl_pend && !b->playing && !b->wdown && !b->down) fl_run(b);   /* what was asked while playing: it has stopped */
+    /* undo: a burst of changes that has been still for 0.7 s becomes a state */
     if (b->u_dirty && b->now - b->dirty_ms > 700u && !b->down && !b->wdown && !b->bdown) undo_commit(b);
-    /* autoguardado: parado, con cambios, y 3 s sin tocar nada */
-    /* (si una escritura falló, se espera retry_ms: reintentar en cada vuelta borraría la flash sin parar) */
+    /* autosave: stopped, with changes, and 3 s without touching anything */
+    /* (if a write failed, retry_ms is waited out: retrying on every pass would erase the flash non-stop) */
     if ((int32_t)(b->now - b->retry_ms) < 0 || !b->store_write) return;
     if (b->dirty && !b->playing && b->now - b->dirty_ms > 3000u && !b->down && !b->wdown && !b->bdown && !batt_empty(b)) save_project(b, FBX_SLOTS);
-    if (ub_dirty && !b->playing && !b->down && !b->wdown && !b->bdown) ub_flush(b);   /* un sonido guardado tocando: al parar */
+    if (ub_dirty && !b->playing && !b->down && !b->wdown && !b->bdown) ub_flush(b);   /* a sound saved while playing: on stop */
     if (dev_dirty && !b->playing && !b->down && !b->wdown && !b->bdown && b->now - b->dirty_ms > 1000u) dev_flush(b);
 }
 

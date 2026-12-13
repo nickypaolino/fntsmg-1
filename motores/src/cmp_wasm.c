@@ -1,6 +1,6 @@
-/* Puente de la página de motores: un motor a prueba (de los de ahora o candidato) y una batería de guía,
- * por la mezcladora del aparato. El mismo C del FM-1, compilado a WebAssembly.
- * clase 0..3: bombo, caja, metal, perc; 4: sinte; 5: candidato (fg_cand.h). */
+/* Bridge for the engines page: one engine under test (a current one or a candidate) and a guide drum kit,
+ * through the device's mixer. The same C as the FM-1, compiled to WebAssembly.
+ * class 0..3: kick, snare, metal, perc; 4: synth; 5: candidate (fg_cand.h). */
 #include <emscripten.h>
 #include "fg_kick.h"
 #include "fg_snare.h"
@@ -16,7 +16,7 @@ static fg_metal_t MT, GM;
 static fg_perc_t PC;
 static fg_synth_t SY;
 static fg_synth_shared_t SH;
-static fgy_eco_t ECO;                                   /* el eco de DUB lo da la plataforma (en el aparato, fg_box) */
+static fgy_eco_t ECO;                                   /* DUB's echo is provided by the platform (on the device, fg_box) */
 static fg_cand_t CA;
 static fg_mix_t MX;
 static int cls, mdl;
@@ -46,9 +46,9 @@ EMSCRIPTEN_KEEPALIVE void cmp_init(void)
     fg_kick_model(&GK, FGK_BARRIDO); fg_metal_model(&GM, 0);
     fg_mix_init(&MX);
     for (int t = 0; t < FG_TRACKS; t++) { fg_mix_strip(&MX, (unsigned)t, 2, 0); fg_mix_strip(&MX, (unsigned)t, 3, 10); }
-    fg_mix_strip(&MX, 6, 0, 70); fg_mix_strip(&MX, 7, 0, 55);           /* la guía, más baja */
+    fg_mix_strip(&MX, 6, 0, 70); fg_mix_strip(&MX, 7, 0, 55);           /* the guide, lower */
 }
-/* elige el motor a prueba; devuelve un puntero a sus 8 valores iniciales */
+/* picks the engine under test; returns a pointer to its 8 initial values */
 EMSCRIPTEN_KEEPALIVE uint8_t *cmp_engine(int c, int m)
 {
     cls = c; mdl = m;
@@ -64,7 +64,7 @@ EMSCRIPTEN_KEEPALIVE uint8_t *cmp_engine(int c, int m)
     return DEFS;
 }
 EMSCRIPTEN_KEEPALIVE void cmp_param(int i, int v) { if (i >= 0 && i < 8) { P[i] = (uint8_t)v; put(i, v); } }
-/* note: -1 = la NOTA de la perilla; si no, el valor de NOTA para este golpe (como un lock del paso) */
+/* note: -1 = the knob's NOTE; otherwise the NOTE value for this hit (like a step lock) */
 EMSCRIPTEN_KEEPALIVE void cmp_trig(int vel, int note, int gate)
 {
     uint8_t ov[8] = {0}; unsigned mask = 0;
@@ -81,7 +81,7 @@ EMSCRIPTEN_KEEPALIVE void cmp_trig(int vel, int note, int gate)
         CA.p[0] = P[0];
     }
 }
-/* la batería de guía: 0 bombo, 1 hat */
+/* the guide drums: 0 kick, 1 hat */
 EMSCRIPTEN_KEEPALIVE void cmp_guide(int which, int vel)
 {
     if (which == 0) fg_kick_trig(&GK, (unsigned)vel, 0, 0); else fg_metal_trig(&GM, (unsigned)vel, 0, 0);

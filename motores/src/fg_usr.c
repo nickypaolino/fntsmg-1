@@ -5,15 +5,15 @@
 #define HDR 16u
 #define IDX_MAGIC 0x31555746u                    /* "FGU1" */
 #define ENT_MAGIC 0x45555746u                    /* "FGUE" */
-#define NREC ((SEC - HDR) / sizeof(fg_usr_ent_t))   /* 85 entradas antes de reescribir el índice */
+#define NREC ((SEC - HDR) / sizeof(fg_usr_ent_t))   /* 85 entries before rewriting the index */
 
 static const fg_usr_io_t *io;
-static int16_t live[FGS_USR] FG_POOL;             /* su entrada en el registro, -1 = vacío (todo se llena en fg_usr_init) */
+static int16_t live[FGS_USR] FG_POOL;             /* its entry in the log, -1 = empty (everything is filled in fg_usr_init) */
 static fg_usr_ent_t ent[FGS_USR] FG_POOL;
 static char names[FGS_USR][12] FG_POOL;
 static unsigned nrec;
 static uint32_t gen;
-static struct { uint8_t on; fg_usr_ent_t e; uint32_t got, erased; } w;   /* el que se está escribiendo */
+static struct { uint8_t on; fg_usr_ent_t e; uint32_t got, erased; } w;   /* the one being written */
 
 static uint32_t nsec(void) { uint32_t n = io ? (io->size - SEC) / SEC : 0; return n > 64u ? 64u : n; }
 static uint32_t dbase(void) { return io->base + SEC; }
@@ -39,7 +39,7 @@ static void publish(unsigned k)
     s->loop = e->loop; s->loop_s = e->loop_s; s->loop_e = e->loop_e; s->name = names[k];
     fg_usr_mask |= 1u << k;
 }
-static int put_rec(unsigned i, const fg_usr_ent_t *e)   /* la entrada y, al final, su marca */
+static int put_rec(unsigned i, const fg_usr_ent_t *e)   /* the entry and, at the end, its mark */
 {
     uint32_t m = ENT_MAGIC;
     if (io->pr(rec_at(i) + 4u, (const uint8_t *)e + 4, sizeof *e - 4u)) return FGU_FLASH;
@@ -52,11 +52,11 @@ void fg_usr_init(const fg_usr_io_t *x)
     io = x; nrec = NREC; gen++; w.on = 0;
     for (unsigned k = 0; k < FGS_USR; k++) live[k] = -1;
     fg_usr_mask = 0;
-    if (!io || io->rd(io->base, &m, 4u) || m != IDX_MAGIC) return;   /* sin índice: el primero que se escriba lo arma */
+    if (!io || io->rd(io->base, &m, 4u) || m != IDX_MAGIC) return;   /* no index: the first one written builds it */
     for (nrec = 0; nrec < NREC; nrec++) {
         fg_usr_ent_t e;
         if (io->rd(rec_at(nrec), &e, sizeof e) || e.magic == 0xFFFFFFFFu) break;
-        if (e.magic == ENT_MAGIC && sane(&e)) { live[e.k] = (int16_t)nrec; ent[e.k] = e; }   /* (la más nueva gana) */
+        if (e.magic == ENT_MAGIC && sane(&e)) { live[e.k] = (int16_t)nrec; ent[e.k] = e; }   /* (the newest wins) */
     }
     for (unsigned k = 0; k < FGS_USR; k++) publish(k);
 }
@@ -79,7 +79,7 @@ uint32_t fg_usr_free(void)
 uint32_t fg_usr_gen(void) { return gen; }
 const fg_usr_ent_t *fg_usr_entry(unsigned k) { return k < FGS_USR && live[k] >= 0 ? &ent[k] : 0; }
 
-static int compact(void)                          /* el registro lleno: se reescribe con lo vivo */
+static int compact(void)                          /* the log is full: it's rewritten with what's alive */
 {
     uint32_t h[4] = {IDX_MAGIC, 1u, 0xFFFFFFFFu, 0xFFFFFFFFu};
     if (io->er(io->base) || io->pr(io->base, h, sizeof h)) return FGU_FLASH;
@@ -138,7 +138,7 @@ int fg_usr_end(int apply)
     }
     if (~c != w.e.crc) return FGU_CRC;
     if (nrec >= NREC && compact()) return FGU_FLASH;
-    if (nrec == 0) {                               /* (el primero sin índice: compact() lo arma) */
+    if (nrec == 0) {                               /* (the first one without an index: compact() builds it) */
         uint32_t m = 0;
         if (io->rd(io->base, &m, 4u) || m != IDX_MAGIC) { if (compact()) return FGU_FLASH; }
     }
@@ -146,7 +146,7 @@ int fg_usr_end(int apply)
     int old = live[k];
     if (put_rec(nrec, &w.e)) return FGU_FLASH;
     live[k] = (int16_t)nrec++; ent[k] = w.e;
-    if (old >= 0) { uint32_t z = 0; io->pr(rec_at((unsigned)old), &z, 4u); }   /* la anterior se anula después */
+    if (old >= 0) { uint32_t z = 0; io->pr(rec_at((unsigned)old), &z, 4u); }   /* the previous one is voided afterwards */
     gen++;
     publish(k);
     return FGU_OK;
