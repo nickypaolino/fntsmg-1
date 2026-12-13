@@ -1,8 +1,8 @@
 #include "fg_snare.h"
 
 static const uint8_t DEF[FGS_MODELS][FGS_NP] = {
-    {40, 80, 90, 50, 70, 60, 70, 105},    /* caja: 909 */
-    {55, 70, 45, 50, 30, 55, 40, 105},    /* aplauso */
+    {40, 80, 90, 50, 70, 60, 70, 88},    /* caja: 909 */
+    {55, 70, 45, 50, 30, 55, 40, 93},    /* aplauso */
     {64, 24, 0, 127, 64, 0, 0, 100},      /* sample: tal cual (fg_samp.h) */
 };
 static int32_t sq2(unsigned v) { return (int32_t)(v * v * 2u); }

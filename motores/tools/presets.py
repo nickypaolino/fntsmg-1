@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Los presets de fábrica de FNTSMG-1: 20 por motor. Aquí se escriben los 7 primeros valores de cada uno (las perillas);
 el 8.o, el NIVEL, lo pone este script: toca cada preset en la Mac (tools/presets_oir.c), mide qué tan fuerte suena y lo
-iguala al INICIAL de su motor, así cambiar de preset no brinca de volumen. Avisa si alguno queda mudo, no se apaga o
+iguala a la sonoridad (ponderación K, como LUFS) de su pista: entre presets y entre motores de la misma pista, así
+cambiar de preset o de motor no brinca de volumen. También mueve el NIVEL del INICIAL de cada motor (su DEF en src/;
+con --sin-inicial no los toca). Avisa si alguno queda mudo, no se apaga o
 suena casi igual a otro. Escribe src/fg_presets.h (lo incluye fg_box.c).
   python3 tools/presets.py            (desde motores/)
   python3 tools/presets.py --wav DIR  (deja el .wav de cada preset ahí; si no, en la carpeta del oído)"""
 import pathlib, subprocess, sys, math
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
-BIN = pathlib.Path("/tmp/claude-501/-Volumes-SSD-HUB/e38ca3de-d3fd-42cc-bd46-65b0649159a6/scratchpad/presets_oir")
+import os, tempfile
+BIN = pathlib.Path(os.environ.get("FG_PRESETS_BIN") or pathlib.Path(tempfile.gettempdir()) / "fntsmg_presets" / "presets_oir")   # (el binario del oído: se compila solo)
 
 
 def n(midi):          # NOTA de los sintes: nota = 24 + p * 61 / 128
@@ -271,17 +274,17 @@ MOTORES = [
         ("DUB", [n(43), 100, 40, 0, 50, 96, 70]), ("RARO", [n(52), 60, 90, 110, 80, 100, 90])]),
 ]
 # el INICIAL de cada motor (DEF de su .c): el nivel al que se igualan sus presets
-INICIAL = {"PR_BARRIDO": [58, 60, 55, 10, 25, 50, 45, 110], "PR_MEMB": [48, 55, 60, 50, 70, 25, 45, 110], "PR_KMUESTRA": [64, 0, 127, 127, 20, 0, 40, 110],
-           "PR_CAJA": [40, 80, 90, 50, 70, 60, 70, 105], "PR_APLAUSO": [55, 70, 45, 50, 30, 55, 40, 105], "PR_SMUESTRA": [64, 0, 127, 127, 20, 0, 40, 105], "PR_GRANIZO": [80, 30, 80, 40, 0, 40, 30, 100],
-           "PR_PLACA": [50, 70, 64, 95, 70, 40, 20, 95], "PR_GOTA": [60, 40, 60, 70, 0, 50, 30, 100], "PR_CHATARRA": [40, 60, 60, 40, 60, 30, 30, 100],
-           "PR_SH": [26, 20, 60, 35, 60, 75, 40, 100], "PR_ACIDO": [20, 35, 95, 85, 45, 0, 25, 100], "PR_FM": [30, 49, 60, 50, 70, 50, 50, 95],
-           "PR_CUERDAS": [40, 60, 70, 70, 50, 90, 30, 92], "PR_TEXTURA": [76, 0, 0, 30, 90, 50, 90, 95], "PR_DRON": [40, 50, 30, 40, 60, 60, 30, 95],
-           "PR_DUB": [45, 0, 60, 50, 70, 40, 40, 95], "PR_RESON": [52, 40, 80, 30, 70, 20, 30, 95],
+INICIAL = {"PR_BARRIDO": [58, 60, 55, 10, 25, 50, 45, 97], "PR_MEMB": [48, 55, 60, 50, 70, 25, 45, 110], "PR_KMUESTRA": [64, 0, 127, 127, 20, 0, 40, 110],
+           "PR_CAJA": [40, 80, 90, 50, 70, 60, 70, 88], "PR_APLAUSO": [55, 70, 45, 50, 30, 55, 40, 93], "PR_SMUESTRA": [64, 0, 127, 127, 20, 0, 40, 105], "PR_GRANIZO": [80, 30, 80, 40, 0, 40, 30, 79],
+           "PR_PLACA": [50, 70, 64, 95, 70, 40, 20, 95], "PR_GOTA": [60, 40, 60, 70, 0, 50, 30, 110], "PR_CHATARRA": [40, 60, 60, 40, 60, 30, 30, 91],
+           "PR_SH": [26, 20, 60, 35, 60, 75, 40, 126], "PR_ACIDO": [20, 35, 95, 85, 45, 0, 25, 79], "PR_FM": [30, 49, 60, 50, 70, 50, 50, 83],
+           "PR_CUERDAS": [40, 60, 70, 70, 50, 90, 30, 116], "PR_TEXTURA": [76, 0, 0, 30, 90, 50, 90, 95], "PR_DRON": [40, 50, 30, 40, 60, 60, 30, 80],
+           "PR_DUB": [45, 0, 60, 50, 70, 40, 40, 90], "PR_RESON": [52, 40, 80, 30, 70, 20, 30, 100],
            # los nuevos (FGC_DEF de fg_cand.c)
-           "PR_IMPACTO": [40, 70, 50, 50, 70, 50, 20, 100], "PR_CAJA909": [50, 50, 50, 60, 60, 60, 40, 100], "PR_PARCHE": [25, 64, 110, 60, 100, 100, 60, 100],
-           "PR_PALMAS": [60, 64, 50, 60, 40, 60, 30, 100], "PR_METALICO": [64, 60, 70, 20, 40, 40, 20, 100], "PR_CUATRO": [40, 0, 40, 60, 50, 20, 60, 100],
-           "PR_PLIEGUE": [40, 60, 64, 40, 40, 70, 90, 100], "PR_TABLA": [40, 40, 64, 30, 80, 30, 30, 100], "PR_OXIDO": [40, 60, 30, 50, 50, 80, 50, 100],
-           "PR_ENJAMBRE": [30, 64, 40, 50, 20, 0, 70, 100], "PR_FASE": [36, 0, 40, 70, 50, 30, 30, 100], "PR_ORGANO": [40, 80, 40, 0, 60, 127, 40, 100]}
+           "PR_IMPACTO": [40, 70, 50, 50, 70, 50, 20, 106], "PR_CAJA909": [50, 50, 50, 60, 60, 60, 40, 112], "PR_PARCHE": [25, 64, 110, 60, 100, 100, 60, 100],
+           "PR_PALMAS": [60, 64, 50, 60, 40, 60, 30, 126], "PR_METALICO": [64, 60, 70, 20, 40, 40, 20, 119], "PR_CUATRO": [40, 0, 40, 60, 50, 20, 60, 126],
+           "PR_PLIEGUE": [40, 60, 64, 40, 40, 70, 90, 110], "PR_TABLA": [40, 40, 64, 30, 80, 30, 30, 126], "PR_OXIDO": [40, 60, 30, 50, 50, 80, 50, 126],
+           "PR_ENJAMBRE": [30, 64, 40, 50, 20, 0, 70, 79], "PR_FASE": [36, 0, 40, 70, 50, 30, 30, 79], "PR_ORGANO": [40, 80, 40, 0, 60, 127, 40, 79]}
 def cajas_muestra():
     """MUESTRA de la caja: cada caja del banco tal cual y, hasta llegar a 20, variaciones (TONO MUESTRA CAÍDA FILTRO | SATURA ARRANQUE PEGADA)."""
     import json
@@ -299,6 +302,13 @@ def cajas_muestra():
 
 
 PRUEBA = 100   # el NIVEL con que se oye cada preset para medirlo
+# los motores de cada pista: se igualan ENTRE ellos (sonoridad con ponderación K), no solo dentro de cada motor
+PISTAS = {"BOMBO": ["PR_BARRIDO", "PR_MEMB", "PR_KMUESTRA", "PR_IMPACTO"], "CAJA": ["PR_CAJA", "PR_SMUESTRA", "PR_APLAUSO", "PR_CAJA909", "PR_PALMAS"],
+          "METAL": ["PR_GRANIZO", "PR_PLACA", "PR_METALICO"], "PERC": ["PR_GOTA", "PR_CHATARRA", "PR_PARCHE"],
+          "SINTES": ["PR_SH", "PR_ACIDO", "PR_FM", "PR_CUERDAS", "PR_TEXTURA", "PR_DRON", "PR_DUB", "PR_RESON", "PR_CUATRO", "PR_PLIEGUE",
+                     "PR_TABLA", "PR_OXIDO", "PR_ENJAMBRE", "PR_FASE", "PR_ORGANO"]}
+def nivel_para(meta, lk):   # el NIVEL que lleva un sonido medido a lk (con PRUEBA) a la sonoridad meta (el NIVEL va al cuadrado)
+    return round(PRUEBA * 10 ** ((meta - lk) / 40))
 UMBRAL = 3.0   # dB de diferencia promedio en la huella: abajo de esto, dos presets suenan casi igual
 
 
@@ -308,10 +318,11 @@ def oir(lineas, wavdir=None):
 
 
 def main():
+    BIN.parent.mkdir(parents=True, exist_ok=True)
     if not BIN.exists() or BIN.stat().st_mtime < max(p.stat().st_mtime for p in [*(HERE / "src").glob("fg_*.c"), HERE / "tools" / "presets_oir.c"]):
         src = HERE / "src"
         subprocess.run(["cc", "-O2", "-I" + str(src), "-o", str(BIN), str(HERE / "tools" / "presets_oir.c")] +
-                       [str(src / f"fg_{x}.c") for x in ("kick", "snare", "metal", "perc", "synth", "cand", "smp", "samp", "usr", "samples", "tables")] + ["-lm"], check=True)
+                       [str(src / f"fg_{x}.c") for x in ("kick", "snare", "metal", "perc", "synth", "cand", "cand_tab", "smp", "samp", "usr", "samples", "tables")] + ["-lm"], check=True)
     wavdir = pathlib.Path(sys.argv[sys.argv.index("--wav") + 1]) if "--wav" in sys.argv else BIN.parent / "presets_wav"
     wavdir.mkdir(parents=True, exist_ok=True)
     lineas, quien = [], []
@@ -325,13 +336,42 @@ def main():
         for nm, p in [("INICIAL", INICIAL[key][:7])] + lista:
             lineas.append(f"{kind} {model} {' '.join(map(str, p))} {PRUEBA} {chord}\n"); quien.append((key, nm, p))
     res = oir(lineas, wavdir)
-    avisos, salida, ref = [], {}, {}
-    for (key, nm, p), (pico, rms, largo, brillo) in zip(quien, res):
+    avisos, salida, ref, nuevo_ini = [], {}, {}, {}
+    import re                                       # lo que no se puede oír aquí (las muestras viven en el firmware, no en src/)
+    previo, actual = {}, None                       # se queda con el NIVEL que ya tenía
+    hp = HERE / "src" / "fg_presets.h"
+    for ln in (hp.read_text().splitlines() if hp.exists() else []):
+        m_ = re.match(r"static const preset_t (PR_\w+)\[\]", ln)
+        if m_: actual = m_.group(1); continue
+        m_ = re.match(r'\s*\{"([^"]*)", \{([\d, ]+)\}\}', ln)
+        if m_ and actual: previo[(actual, m_.group(1))] = int(m_.group(2).split(",")[-1])
+    MUDO = -70
+    TOPE_DB = 4.0                                   # lo más que se mueve el INICIAL de un motor hacia la meta de su pista
+    SIN_MUESTRAS = {"PR_KMUESTRA", "PR_SMUESTRA", "PR_TEXTURA"}   # (src/fg_samples.c es un esbozo vacío: estos no se pueden medir)
+    propio = {}                                     # la sonoridad del INICIAL de cada motor con su NIVEL de verdad
+    for (key, nm, p), (pico, rms, largo, brillo, lk) in zip(quien, res):
+        if nm == "INICIAL" and lk > MUDO and key not in SIN_MUESTRAS: propio[key] = lk + 40 * math.log10(INICIAL[key][7] / PRUEBA)
+    for pista, motores in PISTAS.items():           # la meta de la pista: la mediana de sus motores
+        ms = sorted(propio[k] for k in motores if k in propio)
+        meta = ms[len(ms) // 2] if len(ms) % 2 else (ms[len(ms) // 2 - 1] + ms[len(ms) // 2]) / 2
+        for k in motores: ref[k] = meta
+    for key in propio: ref.setdefault(key, propio[key])
+    for (key, nm, p), (pico, rms, largo, brillo, lk) in zip(quien, res):
         kind = next(k for kk, k, *_ in MOTORES if kk == key)
-        if nm == "INICIAL":   # su nivel con el NIVEL de verdad del INICIAL
-            ref[key] = rms + 40 * math.log10(INICIAL[key][7] / PRUEBA); continue
+        if nm == "INICIAL":                         # el INICIAL también se mueve a la meta de su pista
+            if key not in propio: continue
+            viejo_ni = INICIAL[key][7]                  # hacia la meta, pero a lo más TOPE_DB de golpe: el carácter de cada motor se respeta
+            ni = max(round(viejo_ni * 10 ** (-TOPE_DB / 40)), min(round(viejo_ni * 10 ** (TOPE_DB / 40)), nivel_para(ref[key], lk)))
+            ni = max(40, min(127, ni))
+            ref[key] = rms + 40 * math.log10(ni / PRUEBA)   # y sus presets se igualan a ese INICIAL como antes (los 50 ms más fuertes):
+            # el motor entero se mueve junto y su balance interno no cambia
+            if ni != INICIAL[key][7]: nuevo_ini[key] = ni
+            continue
+        if lk < MUDO or key not in propio:
+            avisos.append(f"{key} {nm}: no suena aquí (¿muestras?): se queda con NIVEL {previo.get((key, nm), INICIAL[key][7])}")
+            salida.setdefault(key, []).append((nm, p + [previo.get((key, nm), INICIAL[key][7])])); continue
         if rms < -60: avisos.append(f"{key} {nm}: casi mudo ({rms:.0f} dB)")
-        nivel = round(PRUEBA * 10 ** ((ref[key] - rms) / 40))
+        nivel = nivel_para(ref[key], rms)
         if nivel > 127: avisos.append(f"{key} {nm}: le falta volumen aun con NIVEL 127 ({ref[key] - rms - 40 * math.log10(127 / PRUEBA):+.1f} dB)")
         nivel = max(40, min(127, nivel))
         pk_final = pico + 40 * math.log10(nivel / PRUEBA)
@@ -366,7 +406,17 @@ def main():
                 ha, hb = H[idx[a_]], H[idx[b_]]; vivo = np.maximum(ha, hb) > -45   # solo donde alguno suena
                 d = float(np.mean(np.abs(ha - hb)[vivo]))
                 if d < UMBRAL: avisos.append(f"{key}: {quien[idx[a_]][1]} y {quien[idx[b_]][1]} se parecen (diferencia {d:.1f} dB)")
-    h = ["/* Generado por motores/tools/presets.py (los valores y el NIVEL igualado al INICIAL de cada motor): no editar a mano. */"]
+    if "--sin-inicial" not in sys.argv:              # el NIVEL de los INICIAL: en el DEF de cada motor (src/*.c) y aquí mismo
+        for key, ni in nuevo_ini.items():
+            viejo = ", ".join(map(str, INICIAL[key])); nuevo = ", ".join(map(str, INICIAL[key][:7] + [ni]))
+            hechos = 0
+            for f in sorted((HERE / "src").glob("fg_*.c")):
+                s = f.read_text()
+                if s.count(viejo) == 1: f.write_text(s.replace(viejo, nuevo)); hechos += 1
+            me = pathlib.Path(__file__); s = me.read_text()
+            me.write_text(s.replace(f'"{key}": [{viejo}]', f'"{key}": [{nuevo}]'))
+            print(f"INICIAL {key}: NIVEL {INICIAL[key][7]} -> {ni}" + ("" if hechos == 1 else f"  (aviso: su DEF está en {hechos} archivos; revísalo a mano)"))
+    h = ["/* Generado por motores/tools/presets.py (los valores y el NIVEL igualado a la sonoridad, ponderación K, de su pista): no editar a mano. */"]
     for key, lista in salida.items():
         h.append(f"static const preset_t {key}[] = {{")
         h.append(",\n".join("    {\"%s\", {%s}}" % (nm, ", ".join(map(str, p))) for nm, p in lista))

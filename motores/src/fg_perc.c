@@ -1,8 +1,8 @@
 #include "fg_perc.h"
 
 static const uint8_t DEF[FGP_MODELS][FGP_NP] = {
-    {60, 40, 60, 70, 0, 50, 30, 100},     /* gota: madera afinada, sin rebotes */
-    {40, 60, 60, 40, 60, 30, 30, 100},    /* chatarra */
+    {60, 40, 60, 70, 0, 50, 30, 110},     /* gota: madera afinada, sin rebotes */
+    {40, 60, 60, 40, 60, 30, 30, 91},    /* chatarra */
     {64, 0, 0, 127, 64, 0, 0, 100},       /* sample */
 };
 static int32_t sq2(unsigned v) { return (int32_t)(v * v * 2u); }

@@ -1,6 +1,7 @@
 /* Escucha los presets en la Mac: lee de stdin una línea por preset ("K|S|M|P|Y modelo p0..p7"), toca un golpe (percusión)
  * o una nota sostenida 1 s (sintes; con "3" al final, tres notas como acorde) y escribe por preset:
- *   pico_db rms_db (de sus 50 ms más fuertes) largo_ms (hasta −50 dB del pico) brillo_hz
+ *   pico_db rms_db (de sus 50 ms más fuertes) largo_ms (hasta −50 dB del pico) brillo_hz lk_db (sonoridad con
+ *   ponderación K, como LUFS: los 400 ms más fuertes; compara motores distintos sin que gane el transitorio)
  * Con un directorio de argumento guarda además NNN.wav (mono 44.1 kHz).
  * Lo usa motores/tools/presets.py para nivelar el NIVEL y avisar de presets mudos, que truenan o repetidos.
  *   cc -O2 -Isrc -o /tmp/presets_oir tools/presets_oir.c src/fg_{kick,snare,metal,perc,synth,smp,samples,tables}.c -lm */
@@ -16,7 +17,7 @@
 
 #define SR 44100
 #define LEN (SR * 3)
-static int32_t buf[LEN];
+static int32_t buf[LEN + FG_BLOCK];   /* (+ un bloque: el último bloque se pasa de LEN, y antes pisaba la TABLA de fg_cand.c) */
 static fg_kick_t K; static fg_snare_t SN; static fg_metal_t MT; static fg_perc_t PC; static fg_synth_t SY; static fgy_eco_t E;
 static fg_cand_t CA;   /* C y Z: los motores nuevos (fg_cand.c), de percusión y de sinte */
 
@@ -72,8 +73,23 @@ int main(int argc, char **argv)
         for (int i = a0 + 1; i < a1; i++) if ((buf[i - 1] < 0) != (buf[i] < 0)) cross++;   /* cruces por cero: idea del brillo */
         int end = 0; double th = pk * 0.00316;                                                 /* −50 dB del pico */
         for (int i = 0; i < len; i++) if (fabs((double)buf[i]) > th) end = i;
-        printf("%u %.1f %.1f %d %.0f\n", idx, 20 * log10(pk / 32768 + 1e-9), 10 * log10(best / W / (32768.0 * 32768) + 1e-12),
-               end * 1000 / SR, cross / 2 / ((double)(a1 - a0) / SR));
+        double lkw = -120;                                                                     /* ponderación K (BS.1770) */
+        {
+            const double PI = 3.14159265358979, fs = SR;
+            double K = tan(PI * 1681.974450955533 / fs), Q = 0.7071752369554196, Vh = pow(10, 3.999843853973347 / 20), Vb = pow(Vh, 0.4996667741545416);
+            double a0 = 1 + K / Q + K * K, b[3] = {(Vh + Vb * K / Q + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0}, a[2] = {2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0};
+            double K2 = tan(PI * 38.13547087602444 / fs), Q2 = 0.5003270373238773, c0 = 1 + K2 / Q2 + K2 * K2, c[2] = {2 * (K2 * K2 - 1) / c0, (1 - K2 / Q2 + K2 * K2) / c0};
+            static double z[LEN]; double x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0, w1 = 0, w2 = 0;
+            for (int i = 0; i < len; i++) {
+                double x = buf[i] / 32768.0, y = b[0] * x + b[1] * x1 + b[2] * x2 - a[0] * y1 - a[1] * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+                double w = y - 2 * u1 + u2 - c[0] * w1 - c[1] * w2; u2 = u1; u1 = y; w2 = w1; w1 = w; z[i] = w * w;
+            }
+            int Wk = SR * 4 / 10; double bestk = 0;
+            for (int s0 = 0; s0 + Wk <= len; s0 += SR / 10) { double ss = 0; for (int i = s0; i < s0 + Wk; i++) ss += z[i]; if (ss > bestk) bestk = ss; }
+            lkw = -0.691 + 10 * log10(bestk / Wk + 1e-12);
+        }
+        printf("%u %.1f %.1f %d %.0f %.1f\n", idx, 20 * log10(pk / 32768 + 1e-9), 10 * log10(best / W / (32768.0 * 32768) + 1e-12),
+               end * 1000 / SR, cross / 2 / ((double)(a1 - a0) / SR), lkw);
         if (argc > 1) { char fn[512]; snprintf(fn, sizeof fn, "%s/%03u.wav", argv[1], idx); wav(fn, len); }
         idx++;
     }

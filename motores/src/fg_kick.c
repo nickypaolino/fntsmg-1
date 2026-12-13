@@ -1,7 +1,7 @@
 #include "fg_kick.h"
 
 static const uint8_t DEF[FGK_MODELS][FGK_NP] = {
-    {58, 60, 55, 10, 25, 50, 45, 110},    /* barrido (TONO 58 = los 38 Hz de antes; el rango ahora baja a 20 Hz) */
+    {58, 60, 55, 10, 25, 50, 45, 97},    /* barrido (TONO 58 = los 38 Hz de antes; el rango ahora baja a 20 Hz) */
     {48, 55, 60, 50, 70, 25, 45, 110},    /* membrana (TONO 48 = los 34 Hz de antes; baja a 22 Hz) */
     {64, 0, 0, 127, 64, 0, 0, 100},       /* sample: tal cual (fg_samp.h) */
 };

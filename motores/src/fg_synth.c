@@ -11,14 +11,14 @@ static inline int32_t cut_g(fgy_voice_t *v, int32_t idx)
 }
 
 static const uint8_t DEF[FGY_MODELS][FGY_NP] = {
-    {26, 20, 60, 35, 60, 75, 40, 100},    /* sh: bajo de electro */
-    {20, 35, 95, 85, 45, 0, 25, 100},     /* ácido */
-    {30, 49, 60, 50, 70, 50, 50, 95},     /* fm */
-    {40, 60, 70, 70, 50, 90, 30, 92},     /* cuerdas: pad que entra y se queda */
+    {26, 20, 60, 35, 60, 75, 40, 126},    /* sh: bajo de electro */
+    {20, 35, 95, 85, 45, 0, 25, 79},     /* ácido */
+    {30, 49, 60, 50, 70, 50, 50, 83},     /* fm */
+    {40, 60, 70, 70, 50, 90, 30, 116},     /* cuerdas: pad que entra y se queda */
     {76, 0, 0, 30, 90, 50, 90, 95},       /* textura: la nota de la muestra */
-    {40, 50, 30, 40, 60, 60, 30, 95},     /* dron */
-    {45, 0, 60, 50, 70, 40, 40, 95},      /* dub */
-    {52, 40, 80, 30, 70, 20, 30, 95},     /* resonador */
+    {40, 50, 30, 40, 60, 60, 30, 80},     /* dron */
+    {45, 0, 60, 50, 70, 40, 40, 90},      /* dub */
+    {52, 40, 80, 30, 70, 20, 30, 100},     /* resonador */
     {76, 48, 0, 127, 64, 0, 0, 64},       /* sample: la primera textura, en su nota */
 };
 static int32_t sq2(unsigned v) { return (int32_t)(v * v * 2u); }

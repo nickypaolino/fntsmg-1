@@ -1,7 +1,7 @@
 #include "fg_metal.h"
 
 static const uint8_t DEF[FGM_MODELS][FGM_NP] = {
-    {80, 30, 80, 40, 0, 40, 30, 100},     /* granizo: hat cerrado */
+    {80, 30, 80, 40, 0, 40, 30, 79},     /* granizo: hat cerrado */
     {50, 70, 64, 95, 70, 40, 20, 95},     /* placa */
     {64, 0, 0, 127, 64, 0, 0, 100},       /* sample */
 };
