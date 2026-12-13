@@ -1487,14 +1487,14 @@ static void ub_flush(fg_box_t *b)
 static void dev_flush(fg_box_t *b)
 {
     if (!dev_dirty || !b->store_write || b->playing) return;
-    uint8_t d[4] = {1, fg_lang, (uint8_t)((b->avisos & 3u) | (b->ubic ? 0u : 4u) | (b->tip_seen ? 8u : 0u)), b->keyled};   /* [version][language][notices, no strip, gestures seen][keys] */
+    uint8_t d[4] = {1, fg_lang, (uint8_t)((b->avisos & 3u) | (b->ubic ? 0u : 4u) | (b->tip_seen ? 24u : 8u)), b->keyled};   /* [version][language][notices, no strip, gestures seen][keys] */
     if (!b->store_write(FBX_DEV_SLOT, d, sizeof d)) dev_dirty = 0; else b->retry_ms = b->now + 30000u;
 }
 static void dev_load(fg_box_t *b)
 {
     uint8_t d[8]; uint32_t n = 0;
     if (b->store_read && !b->store_read(FBX_DEV_SLOT, d, sizeof d, &n) && n >= 2u && d[0] == 1u && d[1] < FG_LANGS) fg_lang = d[1];
-    if (n >= 3u && d[0] == 1u) { b->avisos = (d[2] & 3u) <= 2u ? d[2] & 3u : 1u; b->ubic = !(d[2] & 4u); b->tip_seen = (d[2] & 8u) != 0; }
+    if (n >= 3u && d[0] == 1u) { b->avisos = (d[2] & 3u) <= 2u ? d[2] & 3u : 1u; b->ubic = !(d[2] & 4u); b->tip_seen = (d[2] & 16u) != 0; }
     if (n >= 4u && d[0] == 1u) b->keyled = d[3] <= 3u ? d[3] : 0u;
 }
 /* the bank from a buffer (the flash or the app); 0 = good */
@@ -2391,7 +2391,8 @@ static void slot_hold_tick(fg_box_t *b)
 {
     if (!b->hold_what) return;
     unsigned what = b->hold_what, i = b->hold_i;
-    if (b->page != PG_SLOTS || !((b->wdown >> i) & 1u)) {   /* let go too soon (or left the page) */
+    unsigned down = i < 16u ? (b->wdown >> i) & 1u : b->bdown & 1u;   /* (16: black key 1, NEW) */
+    if (b->page != PG_SLOTS || !down) {                  /* let go too soon (or left the page) */
         b->hold_what = 0;
         if (b->page == PG_SLOTS) { show_ov(b, "HOLD", "CANCELLED", 0); b->ov.until = b->now + 900u; }
         return;
@@ -2399,8 +2400,9 @@ static void slot_hold_tick(fg_box_t *b)
     uint32_t el = b->now - b->hold_ms;
     if (el < SLOT_HOLD_MS) { b->ov.bar = (int16_t)(el * 256u / SLOT_HOLD_MS); b->ov.until = b->now + 400u; return; }
     b->hold_what = 0;
-    b->used_w |= (uint16_t)(1u << i);
-    if (what == FBA_SAVE) slot_save(b, i);
+    if (i < 16u) b->used_w |= (uint16_t)(1u << i);
+    if (what == FBA_NEW) new_project(b, 16);
+    else if (what == FBA_SAVE) slot_save(b, i);
     else if (what == FBA_DEL) slot_delete(b, i);
     else if (what == FBA_PASTE) slot_paste(b, (unsigned)b->copy_idx, i);
     else if (what == FBA_OPEN) load_project(b, i);
@@ -2438,6 +2440,7 @@ static void slots_press(fg_box_t *b, unsigned i)
     if (held(b, FB_HOME)) b->used_btn |= 1u << FB_HOME;  /* (HOME + white key no longer saves over) */
     b->arm = 0;
     if (!full) { show_ov(b, v, "EMPTY\3b", -1); return; }   /* (a tap on an empty slot starts nothing: NEW is black key 1, SAVE + key saves there) */
+    if (b->proj_slot == i + 1u && !b->pdirty) { show_ov(b, v, "ALREADY OPEN", -1); return; }   /* (reloading it would only lose the undo) */
     if (b->pdirty) { slot_hold_start(b, FBA_OPEN, i, "DISCARD CHANGES, OPEN"); return; }   /* (no undo for this yet: a hold) */
     load_project(b, i);
 }
@@ -2535,7 +2538,7 @@ static void black_press(fg_box_t *b, unsigned i)
     b->bdown |= (uint16_t)(1u << i);
     if (i >= 8) return;
     if (b->page == PG_SLOTS && i == 0 && !held(b, FB_SAVE) && !held(b, FB_REC) && !held_b(b, BK_MUTE) && !held_b(b, BK_COPY) && !held_b(b, BK_PASTE)) {
-        if (b->pdirty && !armed(b, FBA_NEW, 16)) { arm_ask(b, FBA_NEW, 16, "UNSAVED CHANGES", "PRESS AGAIN FOR NEW"); return; }   /* (no undo for this yet) */
+        if (b->pdirty) { slot_hold_start(b, FBA_NEW, 16, "DISCARD CHANGES, NEW"); return; }   /* (no undo for this yet: a hold, like the others) */
         b->arm = 0; new_project(b, 16);                  /* NEW: black key 1 on the Projects page; no slot needed */
         return;
     }

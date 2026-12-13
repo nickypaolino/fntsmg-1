@@ -220,7 +220,7 @@ void fg_box_frame(fg_box_t *b)
             s1[0] = 0; cati(s1, i + 1, sizeof s1);
             text(s1, x + 25 - text_w(&FG_FONT_M, s1) / 2, y + 22, 13, 40, full && !arm ? C_BG : full ? C_FG : C_DIM, 0);
         }
-        text("SAVE ×2 = SAVE · KEY 1 = NEW", 12, 214, 11, 216, C_DIM, 0);
+        text("SAVE ×2 = SAVE · BLACK 1 = NEW", 12, 214, 11, 216, C_DIM, 0);
         text("REC + 1 TO 16 = DELETE", 12, 232, 11, 216, C_DIM, 0);
     }
     if (u->view == FG_VIEW_PAT && now < b->ov.until) {     /* PATTERNS: the notice at the bottom, in place of the pattern (clear, copy) */

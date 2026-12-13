@@ -31,7 +31,7 @@ static void check_ev(void)
 static void run(unsigned ms) { static int32_t o[2 * FG_BLOCK]; static double acc; for (unsigned i = 0; i < ms; i++) { B.now++; fg_box_tick(&B, B.now); acc += FG_SR / 1000.0; while (acc >= FG_BLOCK) { acc -= FG_BLOCK; fg_box_audio(&B, o, FG_BLOCK); blk++; check_ev(); } if (B.now % 33u == 0) { static uint16_t px[240 * 16]; fg_box_frame(&B); for (unsigned y = 0; y < 240; y += 16) fg_box_band(&B, y, px); } fg_box_idle(&B); } }
 static void btn(unsigned id, int d) { fg_box_button(&B, id, d); run(20); }
 static void tap(unsigned id) { btn(id, 1); btn(id, 0); }
-enum { FBA_NONE, FBA_OPEN, FBA_SAVE, FBA_PASTE, FBA_DEL };   /* (as in fg_box.c) */
+enum { FBA_NONE, FBA_OPEN, FBA_SAVE, FBA_PASTE, FBA_DEL, FBA_PDEL, FBA_NEW };   /* (as in fg_box.c) */
 static void white(unsigned i, int d) { fg_box_key(&B, W2K[i], d); run(20); }
 static void wtap(unsigned i) { white(i, 1); white(i, 0); }
 static void black(unsigned i, int d) { fg_box_key(&B, B2K[i], d); run(20); }
@@ -292,6 +292,11 @@ int main(void)
         tap(FB_SAVE); run(20);
         unsigned now = 0; for (unsigned k = 0; k < 16; k++) now += SLOTN[k] ? 1u : 0u;
         ok(B.proj_slot != 0 && !B.pdirty && now == full + 1u, "SAVE again on an untitled project takes the first empty slot");
+        B.pdirty = 1; unsigned keep = B.proj_slot;
+        black(0, 1); run(300); black(0, 0); run(20);
+        ok(B.proj_slot == keep && B.pdirty, "NEW with unsaved changes, released early: nothing lost");
+        black(0, 1); run(1100); black(0, 0); run(20);
+        ok(B.proj_slot == 0 && B.pdirty, "NEW held 1 s with unsaved changes: a new untitled project");
         tap(FB_HOME); run(20);
     }
     { uint32_t n = 0; static uint8_t buf[16384]; B.proj_slot = 8; B.pdirty = 1; n = fg_box_pack(&B, buf, sizeof buf); B.proj_slot = 0; B.pdirty = 0;
