@@ -33,6 +33,7 @@ static void sweep_trig(fgk_sweep_t *v, const uint8_t *p, unsigned vel)
     v->hold = peg_hold(p[6]);
     v->drive = peg_drive(p[6]);
     v->ph = 0x40000000u;                                        /* arranca en coseno: el primer ciclo es un escalón */
+    v->fx1 = (int32_t)(((int64_t)fg_mul30(fg_sin(v->ph), v->amp) * v->fold_g) >> 12);   /* (sin salto en la primera muestra) */
     v->cnt = 0; v->on = 1;
 }
 
@@ -46,7 +47,8 @@ static void sweep_render(fgk_sweep_t *v, int32_t *out, unsigned n)
         }
         int32_t x = fg_mul30(fg_sin(v->ph), v->amp);
         v->ph += v->inc;
-        x = fg_fold((int32_t)(((int64_t)x * v->fold_g) >> 12));
+        x = (int32_t)(((int64_t)x * v->fold_g) >> 12);
+        x = v->fold_g > 4096 ? fg_fold_adaa(x, &v->fx1) : fg_fold(x);   /* DOBLEZ: con anti-aliasing (el barrido sube hasta 6 octavas) */
         x = fg_soft((int32_t)(((int64_t)x * v->drive) >> 12));      /* el cuerpo a escala completa: el bombo manda */
         if (v->att < 32767) { v->att += v->att_inc; if (v->att > 32767) v->att = 32767; x = fg_mul15(x, v->att); }
         if (v->click > 2000 && v->clvl) {                       /* el click va encima de la saturación: no se aplasta */

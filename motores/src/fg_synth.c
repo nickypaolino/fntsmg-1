@@ -69,12 +69,19 @@ static int32_t blep(uint32_t t, uint32_t dt, uint32_t rdt)       /* PolyBLEP (Q1
     if (t > 65536u - dt) { int32_t x = (int32_t)(((int64_t)((int32_t)t - 65536) * (int64_t)rdt) >> 16); return (int32_t)(((int64_t)x * x) >> 16) + 2 * x + 65536; }
     return 0;
 }
+static inline void blep_dt(uint32_t inc, uint32_t *dt, uint32_t *rdt)   /* el paso de un oscilador para blep(); 0 = quieto */
+{
+    if (!inc) { *dt = 0; *rdt = 0; return; }
+    *dt = (inc >> 16) + 1u; *rdt = 0xFFFFFFFFu / *dt;
+}
+/* un salto de altura j (en las unidades de la salida) cerca de la fase t: la corrección BLEP */
+static inline int32_t blep_j(uint32_t t, uint32_t dt, uint32_t rdt, int32_t j) { return (int32_t)(((int64_t)(blep(t, dt, rdt) >> 1) * j) >> 16); }
 static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
     const uint8_t *p = v->p;
     unsigned onda = p[1];
-    int32_t g = 0, kq = (int32_t)p[4] * 16000 / 127, sub = (int32_t)(p[2] > 95 ? 127 : p[2] * 127 / 95) * 200;
-    uint32_t dt = 1, rdt = 65536, w = 32768, subsh = p[2] > 95 ? 2u : 1u;
+    int32_t g = v->cg, kq = (int32_t)p[4] * 16000 / 127, sub = (int32_t)(p[2] > 95 ? 127 : p[2] * 127 / 95) * 200;
+    uint32_t dt = v->cdt ? v->cdt : 1u, rdt = v->cdt ? v->crdt : 65536u, w = v->cw ? v->cw : 32768u, subsh = p[2] > 95 ? 2u : 1u;
     int32_t xf = onda <= 42 ? (int32_t)onda * 32767 / 42 : 32767;   /* sierra -> cuadrada */
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
@@ -99,6 +106,10 @@ static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         v->ph[0] += v->inc[0];
         v->ph[1] += v->inc[0] >> subsh;
         x = ((x * 3) >> 2) + ((v->ph[1] & 0x80000000u) ? sub : -sub);
+        if (sub) {                                               /* el sub también sin aliasing: sube a la mitad, baja al dar la vuelta */
+            uint32_t t2 = v->ph[1] >> 16, d2 = (dt >> subsh) + 1u, r2 = rdt << subsh;
+            x += blep_j((t2 + 32768u) & 65535u, d2, r2, 2 * sub) - blep_j(t2, d2, r2, 2 * sub);
+        }
         int32_t in = fg_soft(x - (int32_t)(((int64_t)kq * v->y[3]) >> 12));
         v->y[0] += fg_mul15(g, in - v->y[0]);
         v->y[1] += fg_mul15(g, v->y[0] - v->y[1]);
@@ -115,6 +126,7 @@ static void sh_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         out[i] += fg_mul15(fg_mul15(fg_soft(y), a), lvl);
         if ((v->rel || (!v->tens && v->att >= (32767 << 12))) && v->env < (FG_ONE30 >> 11)) v->on = 0;
     }
+    v->cg = g; v->cdt = dt; v->crdt = rdt; v->cw = w;
 }
 
 /* ------------------------------------------------------------ ácido --- */
@@ -127,8 +139,10 @@ static void acido_trig(fgy_voice_t *v, unsigned vel)
 }
 static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
-    int32_t g = 0, kq = (int32_t)v->p[2] * 17203 / 127;        /* RESO: 0 .. 4.2: canta solo arriba */
+    int32_t g = v->cg, kq = (int32_t)v->p[2] * 17203 / 127;    /* RESO: 0 .. 4.2: canta solo arriba */
     unsigned rug = v->p[5];
+    uint32_t dt0, rdt0, dt1, rdt1;                               /* BLEP de la sierra y de la del sync */
+    blep_dt(v->inc[0], &dt0, &rdt0); blep_dt(v->inc[1], &dt1, &rdt1);
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
             if (v->note_q8 != v->target_q8) {                   /* GLIDE */
@@ -137,6 +151,7 @@ static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
             }
             v->inc[0] = fg_note_inc(v->note_q8);
             v->inc[1] = (uint32_t)(((uint64_t)v->inc[0] * (65536u + (rug > 64 ? (rug - 64u) * 196608u / 63u : 0u))) >> 16);
+            blep_dt(v->inc[0], &dt0, &rdt0); blep_dt(v->inc[1], &dt1, &rdt1);
             int32_t idx = 120 + (int32_t)v->p[1] * 800 / 127 + (int32_t)(((int64_t)(v->env >> 15) * ((int32_t)v->p[3] * 720 / 127 + (v->accent ? 150 : 0))) >> 15)
                         + ((v->note_q8 >> 8) - 36) * 8;
             g = cut_g(v, idx);
@@ -144,14 +159,24 @@ static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         uint32_t old = v->ph[0];
         v->ph[0] += v->inc[0];
         int32_t x;
-        if (rug <= 64) {
-            int32_t saw = (int32_t)(v->ph[0] >> 16) - 32768, saw2 = (int32_t)((v->ph[0] + 0x80000000u) >> 16) - 32768;
-            int32_t sq = (saw - saw2) >> 1;
-            x = saw + (((sq - saw) * (int32_t)rug) >> 6);          /* RUGOSIDAD 0..64: sierra -> cuadrada */
+        uint32_t t0 = v->ph[0] >> 16;
+        if (rug <= 64) {                                         /* (con BLEP: sin aliasing en los agudos) */
+            int32_t saw = (int32_t)t0 - 32768 - (blep(t0, dt0, rdt0) >> 1);
+            if (rug) {
+                uint32_t t2 = (t0 + 32768u) & 65535u;
+                int32_t saw2 = (int32_t)t2 - 32768 - (blep(t2, dt0, rdt0) >> 1), sq = (saw - saw2) >> 1;
+                x = saw + (((sq - saw) * (int32_t)rug) >> 6);      /* RUGOSIDAD 0..64: sierra -> cuadrada */
+            } else x = saw;
         } else {
-            if (v->ph[0] < old) v->sph = 0;                      /* 64..127: sync duro, áspero */
+            if (v->ph[0] < old) { v->fbz = (int32_t)(v->sph >> 16) - 32768; v->sph = 0; }   /* 64..127: sync duro, áspero */
             v->sph += v->inc[1];
-            x = (int32_t)(v->sph >> 16) - 32768;
+            uint32_t t1 = v->sph >> 16;
+            x = (int32_t)t1 - 32768;
+            if (dt0 && t0 < dt0) x += blep_j(t0, dt0, rdt0, -32768 - v->fbz);                   /* el salto del sync, ya dado */
+            else {
+                if (dt0 && t0 > 65536u - dt0) x += blep_j(t0, dt0, rdt0, -32768 - x);          /* y el que viene */
+                x -= blep(t1, dt1, rdt1) >> 1;                   /* su propia vuelta */
+            }
         }
         int32_t in = fg_soft(x - (int32_t)(((int64_t)kq * v->y[3]) >> 12));
         v->y[0] += fg_mul15(g, in - v->y[0]);
@@ -165,6 +190,7 @@ static void acido_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         out[i] += fg_mul15(fg_mul15(fg_soft(y), a), lvl);
         if (v->rel && v->amp < 2000) v->on = 0;
     }
+    v->cg = g;
 }
 
 /* --------------------------------------------------------------- fm --- */
@@ -179,7 +205,7 @@ static void fm_trig(fgy_voice_t *v, unsigned vel)
 }
 static void fm_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
-    int32_t idx = 0, fb = fg_amount(v->p[3], 32767), fold = 4096 + (int32_t)v->p[6] * 230, golpe = v->p[4];
+    int32_t idx = v->cg, fb = fg_amount(v->p[3], 32767), fold = 4096 + (int32_t)v->p[6] * 230, golpe = v->p[4];
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
             int32_t e = v->env >> 15;                            /* 0..32767 */
@@ -201,6 +227,7 @@ static void fm_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         out[i] += fg_mul15(fg_mul15(s, a), lvl);
         if (v->rel && v->amp < 2000) v->on = 0;
     }
+    v->cg = idx;
 }
 
 /* ---------------------------------------------------------- cuerdas --- */
@@ -215,7 +242,9 @@ static void cuerdas_trig(fgy_voice_t *v, unsigned vel)
 }
 static void cuerdas_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
-    int32_t g = 0, sub = (int32_t)v->p[6] * 150;
+    int32_t g = v->cg, sub = (int32_t)v->p[6] * 150;
+    uint32_t d, r;                                               /* BLEP (camino de una nota): las tres a ±40 cents, el mismo paso */
+    blep_dt(v->gwinc[0], &d, &r);
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
             if (v->nn > 1u) {                                    /* parafonía: dos sierras desafinadas por nota */
@@ -227,6 +256,7 @@ static void cuerdas_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
             } else {
                 uint32_t inc = fg_note_inc(v->note_q8), dd = (uint32_t)(((uint64_t)inc * ((uint32_t)v->p[1] * 3u + 2u)) >> 14);   /* ±0 .. 40 cents */
                 v->gwinc[0] = inc; v->gwinc[1] = inc + dd; v->gwinc[2] = inc - dd; v->gwinc[3] = inc >> 1;
+                blep_dt(inc, &d, &r);
             }
             int32_t idx = 250 + (int32_t)v->p[2] * 650 / 127 + ((v->note_q8 >> 8) - 48) * 3;
             g = cut_g(v, idx);
@@ -238,8 +268,11 @@ static void cuerdas_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
             s = (int32_t)(((int64_t)s * (v->nn > 2u ? 6554 : 9830)) >> 15) + ((v->subph & 0x80000000u) ? sub : -sub);
             v->subph += v->sph;
         } else {
-            s = (int32_t)(v->gpos[0] >> 16) + (int32_t)(v->gpos[1] >> 16) + (int32_t)(v->gpos[2] >> 16) - 98304;
+            uint32_t t3 = v->gpos[3] >> 16;
+            s = 0;
+            for (int k = 0; k < 3; k++) { uint32_t t = v->gpos[k] >> 16; s += (int32_t)t - 32768 - (blep(t, d, r) >> 1); }
             s = (int32_t)(((int64_t)s * 10923) >> 15) + ((v->gpos[3] & 0x80000000u) ? sub : -sub);
+            if (sub && d) { uint32_t d2 = (d >> 1) + 1u, r2 = r << 1; s += blep_j((t3 + 32768u) & 65535u, d2, r2, 2 * sub) - blep_j(t3, d2, r2, 2 * sub); }
             for (int k = 0; k < 4; k++) v->gpos[k] += v->gwinc[k];
         }
         v->y[0] += fg_mul15(g, s - v->y[0]);
@@ -248,6 +281,7 @@ static void cuerdas_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
         out[i] += fg_mul15(fg_mul15(fg_soft(v->y[1]) * 13 >> 5, a), lvl);   /* (−8 dB: el pad se encima con las otras voces) */
         if (v->rel && v->att >= (32767 << 12) && v->amp < 2000) v->on = 0;
     }
+    v->cg = g;
 }
 
 /* ---------------------------------------------------------- textura --- */
@@ -272,8 +306,8 @@ static void textura_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
 {
     const fg_sample_t *sm = tex_of(v->p);
     if (!sm) { v->on = 0; return; }
-    int32_t g = 0;
-    uint32_t st[3] = {0, 0, 0};
+    int32_t g = v->cg;
+    uint32_t *st = v->gwinc;                                     /* (los pasos de las cabezas: siguen entre tramos) */
     unsigned heads = v->nn > 1u ? (v->nn < 3u ? v->nn : 3u) : 1u;
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
@@ -291,6 +325,7 @@ static void textura_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n
         out[i] += fg_mul15(fg_mul15(v->y[1], a), lvl);
         if (v->rel && v->att >= (32767 << 12) && v->amp < 2000) v->on = 0;
     }
+    v->cg = g;
 }
 
 /* ------------------------------------------------------------- dron --- */
@@ -306,8 +341,8 @@ static void dron_trig(fgy_voice_t *v, unsigned vel)
 static void dron_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
     const uint8_t *p = v->p;
-    int32_t g = 0, forma = p[2], drive = 4096 + p[6] * 170;
-    uint32_t pw = 0x80000000u;
+    int32_t g = v->cg, forma = p[2], drive = 4096 + p[6] * 170;
+    uint32_t pw = v->cw ? v->cw : 0x80000000u;
     unsigned no = v->nn > 1u ? 2u * v->nn : 3u;
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
@@ -337,6 +372,7 @@ static void dron_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
         out[i] += fg_mul15(fg_mul15(y, a), lvl);
         if (v->rel && v->att >= (32767 << 12) && v->amp < 2000) v->on = 0;
     }
+    v->cg = g; v->cw = pw;
 }
 
 /* -------------------------------------------------------------- dub --- */
@@ -352,22 +388,29 @@ static void dub_trig(fgy_voice_t *v, unsigned vel)
 }
 static void dub_render(fgy_voice_t *v, int32_t *out, int32_t lvl, unsigned n)
 {
-    int32_t g = 0;
+    int32_t g = v->cg;
+    uint32_t dk[3], rk[3];                                       /* BLEP de cada pulso */
+    for (int k = 0; k < 3; k++) blep_dt(v->gwinc[k], &dk[k], &rk[k]);
     for (unsigned i = 0; i < n && v->on; i++) {
         if ((v->cnt++ & 15u) == 0) {
             const int8_t *ch = DUBCH[v->p[1] * 8u / 128u];
-            for (int k = 0; k < 3; k++) v->gwinc[k] = fg_note_inc(v->note_q8 + ch[k] * 256);
+            for (int k = 0; k < 3; k++) { v->gwinc[k] = fg_note_inc(v->note_q8 + ch[k] * 256); blep_dt(v->gwinc[k], &dk[k], &rk[k]); }
             int32_t idx = 200 + (int32_t)v->p[2] * 600 / 127 + (int32_t)(((int64_t)(v->env >> 15) * 260) >> 15);
             g = cut_g(v, idx);
         }
         int32_t s = 0;
-        for (int k = 0; k < 3; k++) { s += (v->gpos[k] < 0x60000000u ? 20000 : -12000); v->gpos[k] += v->gwinc[k]; }   /* pulsos de 37 % */
+        for (int k = 0; k < 3; k++) {                            /* pulsos de 37 %, con BLEP en los dos bordes */
+            uint32_t t = v->gpos[k] >> 16;
+            s += (v->gpos[k] < 0x60000000u ? 20000 : -12000) + blep_j(t, dk[k], rk[k], 32000) - blep_j((t - 24576u) & 65535u, dk[k], rk[k], 32000);
+            v->gpos[k] += v->gwinc[k];
+        }
         v->y[0] += fg_mul15(g, s - v->y[0]); v->y[1] += fg_mul15(g, v->y[0] - v->y[1]);
         v->env = fg_mul30(v->env, v->ke);
         int32_t a = env_step(v);
         out[i] += fg_mul15(fg_mul15(fg_soft(v->y[1]), a), lvl);
         if (v->rel && v->amp < 2000) v->on = 0;
     }
+    v->cg = g;
 }
 
 /* -------------------------------------------------------- resonador --- */

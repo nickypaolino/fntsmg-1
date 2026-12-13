@@ -54,6 +54,7 @@ typedef struct {
     int32_t fbz;
     uint8_t key;                         /* la tecla que la sostiene (255: ninguna); para soltarla */
     uint8_t nn, keys[4];                 /* parafonía (pads): las notas sostenidas que suenan en esta voz */
+    int32_t cg; uint32_t cdt, crdt, cw;  /* lo que se calcula cada 16 muestras (corte, BLEP, ancho, índice): sigue entre tramos */
     int16_t idx_s;                       /* corte suavizado (Q4; 0 = sin empezar): las perillas de 7 bits no dan escalones. Va en el relleno */
     int32_t nq[4];
     uint32_t age, rng;

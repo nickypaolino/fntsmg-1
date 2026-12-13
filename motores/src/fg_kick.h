@@ -21,6 +21,7 @@ typedef struct {
     int32_t amp, ka, kill;           /* envolvente de amplitud Q30 */
     int32_t penv, kp16, sweep;       /* envolvente de altura Q30, octavas de barrido Q16 */
     int32_t fold_g, lvl;             /* doblez Q12, nivel Q15 */
+    int32_t fx1;                     /* la entrada anterior del plegado (ADAA) */
     int32_t hold, drive;             /* pegada: muestras sin caer, ganancia Q12 a la saturación */
     int32_t click, kc, clvl, chp;    /* CLICK: 0 = ataque suave de ~3 ms, 127 = chasquido fuerte */
     int32_t att, att_inc;

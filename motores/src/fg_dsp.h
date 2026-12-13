@@ -75,6 +75,14 @@ static inline uint32_t fg_note_inc(int32_t note_q8)
 /* coeficiente de un filtro de estado variable que corre DOS veces por muestra: estable hasta ~15 kHz */
 static inline int32_t fg_svf2_f(uint32_t fc_hz) { return 2 * fg_sin((uint32_t)(((uint64_t)(fc_hz << 8) * FG_INC_HZ) >> 18)); }
 typedef struct { int32_t lo, bp, hi; } fg_svf_t;
+/* el tope del filtro: arriba de 49152 entra en una rodilla (1/4) antes de la pared de ±65534: con mucha Q satura, no
+ * se estrella */
+static inline int32_t fg_svf_knee(int32_t v)
+{
+    if (v > 49152) { v = 49152 + ((v - 49152) >> 2); return v > 65534 ? 65534 : v; }
+    if (v < -49152) { v = -49152 - ((-49152 - v) >> 2); return v < -65534 ? -65534 : v; }
+    return v;
+}
 /* un paso del filtro (dos iteraciones); devuelve en s->lo, s->bp, s->hi */
 static inline void fg_svf2(fg_svf_t *s, int32_t x, int32_t f, int32_t q)
 {
@@ -82,8 +90,8 @@ static inline void fg_svf2(fg_svf_t *s, int32_t x, int32_t f, int32_t q)
         s->lo += (int32_t)(((int64_t)f * s->bp) >> 15);
         s->hi = x - s->lo - (int32_t)(((int64_t)q * s->bp) >> 15);
         s->bp += (int32_t)(((int64_t)f * s->hi) >> 15);
-        s->lo = s->lo > 65534 ? 65534 : s->lo < -65534 ? -65534 : s->lo;
-        s->bp = s->bp > 65534 ? 65534 : s->bp < -65534 ? -65534 : s->bp;
+        s->lo = fg_svf_knee(s->lo);
+        s->bp = fg_svf_knee(s->bp);
     }
 }
 
@@ -107,6 +115,28 @@ static inline int32_t fg_fold(int32_t v)
 {
     uint32_t u = (uint32_t)(v + 32768) & 0x1FFFFu;
     return u < 65536u ? (int32_t)u - 32768 : 98303 - (int32_t)u;
+}
+
+/* el plegado con anti-aliasing de primer orden (ADAA): la diferencia de su integral entre esta muestra y la anterior,
+ * dividida entre lo que se movió. Sin buffers; *x1 guarda la entrada anterior. Medio paso de retraso */
+static inline int64_t fg_fold_int(int32_t v)                     /* la integral de fg_fold desde −32768 */
+{
+    int64_t w = (int64_t)v + 32768, k = w >= 0 ? w / 131072 : -((-w + 131071) / 131072), u = w - k * 131072;
+    const int64_t H = 65536LL * 65536 / 2 - 32768LL * 65536;     /* G(65536) */
+    int64_t g = u < 65536 ? u * u / 2 - 32768 * u : H + 98303 * (u - 65536) - (u * u - 65536LL * 65536) / 2;
+    const int64_t P = H + 98303LL * 65536 - (131072LL * 131072 - 65536LL * 65536) / 2;   /* G de un periodo entero */
+    return k * P + g;
+}
+static inline int32_t fg_fold_adaa(int32_t x, int32_t *x1)
+{
+    int32_t d = x - *x1, y;
+    if (d > 8 || d < -8) {
+        int64_t dF = fg_fold_int(x) - fg_fold_int(*x1);
+        y = dF > -2147483647LL && dF < 2147483647LL ? (int32_t)dF / d : (int32_t)(dF / d);   /* (casi siempre: la división de 32 bits) */
+    }
+    else y = fg_fold((int32_t)(((int64_t)x + *x1) >> 1));
+    *x1 = x;
+    return y;
 }
 
 /* saturación suave cúbica: lineal cerca de 0, se dobla hacia ±32767 */

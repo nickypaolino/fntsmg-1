@@ -227,7 +227,7 @@ void fg_cand_trig(fg_cand_t *c, unsigned vel, uint32_t gate)
     case FGC_TABLA: {
         unsigned f = p[6];
         c->att_inc = f > 64 ? (int32_t)(top / (int32_t)(1u + (f - 64u) * (FG_SR / 50u) / 63u)) : top / 40;
-        c->kd = fg_decay(70u + f / 2u, 0, 127);
+        c->kd = fg_decay(f > 114u ? 127u : 70u + f / 2u, 0, 127);   /* (sin el tope se salía de FG_DECAY con f > 115) */
         c->sus = f < 40 ? 0 : f > 100 ? FG_ONE30 : (FG_ONE30 / 60) * (int32_t)(f - 40u);
         c->kr = fg_decay(30u + f / 2u, 0, 127);
         c->env2 = FG_ONE30; c->k2 = fg_decay(50u + f / 3u, 0, 127);
