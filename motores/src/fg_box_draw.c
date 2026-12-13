@@ -7,8 +7,11 @@
 #include "fg_lang.h"
 
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
-static const uint16_t C_FG = RGB(242, 238, 228), C_BG = RGB(11, 11, 10), C_DIM = RGB(150, 146, 138), C_LINE = RGB(70, 68, 64),
-                      C_RED = RGB(214, 64, 46);
+static const uint16_t C_FG = RGB(232, 224, 206), C_BG = RGB(8, 7, 9), C_DIM = RGB(140, 132, 128), C_LINE = RGB(66, 56, 62),
+                      C_RED = RGB(168, 48, 74), C_HOT = RGB(255, 233, 194);
+/* una tinta por pista (sigilos): el visual y las marcas de la pista elegida van en su color */
+static const uint16_t INK[8] = {RGB(168, 48, 74), RGB(139, 90, 158), RGB(184, 154, 85), RGB(184, 176, 154),
+                                RGB(62, 140, 138), RGB(106, 111, 196), RGB(217, 154, 58), RGB(168, 117, 127)};
 
 enum { D_RECT, D_TEXT, D_DOT };
 typedef struct { uint8_t kind, align; int16_t x, y, w, h; uint16_t col; const fg_font_t *f; char s[44]; } dcmd_t;
@@ -95,7 +98,7 @@ static void cati(char *d, int v, unsigned cap)
     char o[14]; unsigned k = 0; if (v < 0) o[k++] = '-'; while (n) o[k++] = t[--n]; o[k] = 0;
     scat(d, o, cap);
 }
-static const char *const TN[8] = {"BOMBO", "CAJA", "METAL", "PERC", "SINTE A", "SINTE B", "SINTE C", "SINTE D"};
+static const char *const TN[8] = {"TOMB", "HEX", "KNELL", "RITE", "WRAITH", "COVEN", "WARD", "OMEN"};   /* (los sigilos: iguales en los tres idiomas) */
 /* (los nombres de los motores: fbx_model_name en fg_box.c; no se traducen) */
 static const char *const CONDS[12] = {"SIEMPRE", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "FILL", "SIN FILL"};
 static const char *const MIXL[4] = {"VOLUMEN", "PANEO", "DELAY", "REVERB"};
@@ -204,13 +207,13 @@ void fg_box_frame(fg_box_t *b)
         rect(0, 0, 240, 240, C_BG);
         text("RANURAS", 12, 25, 16, 120, C_FG, 0);
         if (b->pdirty) text("NO GUARDADO", 228, 25, 11, 100, C_RED, 1);
-        rect(0, 35, 240, 1, C_LINE);
+        rect(0, 33, 240, 3, INK[b->sel & 7u]);
         for (int i = 0; i < 16; i++) {
             int x = 8 + (i & 3) * 58, y = 41 + (i >> 2) * 40, full = (b->slots >> i) & 1u;
             int arm = b->arm && b->arm_i == i && ((now >> 7) & 1u);
             rect(x, y, 50, 32, full ? C_FG : C_LINE);       /* (vacía: el borde es una caja con otra encima) */
-            if (!full || arm) rect(x + 2, y + 2, 46, 28, C_BG);
-            if (b->proj_slot == i + 1) rect(x, y + 34, 50, 3, C_RED);
+            if (!full || arm) rect(x + 3, y + 3, 44, 26, C_BG);
+            if (b->proj_slot == i + 1) rect(x, y + 34, 50, 4, C_HOT);
             s1[0] = 0; cati(s1, i + 1, sizeof s1);
             text(s1, x + 25 - text_w(&FG_FONT_M, s1) / 2, y + 22, 13, 40, full && !arm ? C_BG : full ? C_FG : C_DIM, 0);
         }
@@ -333,7 +336,7 @@ void fg_box_frame(fg_box_t *b)
         band(96);
         char d[2] = {(char)('1' + b->sel), 0};
         number(d, 10, 226, C_FG);
-        text(TN[b->sel], 74, 174, 13, 154, C_DIM, 0);
+        text(TN[b->sel], 74, 174, 13, 154, INK[b->sel & 7u], 0);
         text(fbx_model_name(b->sel, b->s.model[b->sel]), 74, 212, 28, 154, C_FG, 0);
     } else if (b->nhw && b->seqmode && nhs) {
         band(40);
@@ -429,11 +432,11 @@ int fg_box_band(fg_box_t *b, unsigned y0, uint16_t *px)
     /* ¿cambió? los bits del visual y los textos del cuadro; si no, ni se convierte */
     uint32_t h = 2166136261u;
     for (unsigned i = 0; i < sizeof bits; i++) h = (h ^ bits[i]) * 16777619u;
-    h ^= dl_hash * 0x9E3779B1u;
+    h ^= dl_hash * 0x9E3779B1u; h += (b->sel & 7u) * 0x85EBCA6Bu;
     unsigned bi = y0 / FG_VIS_BAND;
     if (bi < 16 && b->band_sum[bi] == h) return 0;
     if (bi < 16) b->band_sum[bi] = h;
-    const uint16_t fg = swp(C_FG), bg = swp(C_BG);
+    const uint16_t fg = swp(INK[b->sel & 7u]), bg = swp(C_BG);
     for (unsigned y = 0; y < FG_VIS_BAND; y++) {                /* (el visual es de 240×240: 30 bytes por fila) */
         uint16_t *o = px + y * 240;
         const uint8_t *r = bits + y * 30u;
