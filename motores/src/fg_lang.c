@@ -1,7 +1,7 @@
 #include "fg_lang.h"
 #include "fg_lang_tab.h"                         /* FG_LANG_N, FG_LH (los textos en español, por su hash), FG_LO, FG_LS */
 
-uint8_t fg_lang;
+uint8_t fg_lang = FG_EN;                         /* de fábrica: inglés (el aparato guarda el que elijas) */
 const char *const FG_LANG_NAME[FG_LANGS] = {"\1ESPAÑOL", "\1ENGLISH", "\1PORTUGUÊS"};
 
 static uint32_t hash(const char *s, unsigned n)  /* FNV-1a */
@@ -43,7 +43,11 @@ static void seg(out_t *w, const char *s, unsigned n)
 {
     unsigned a = 0;
     while (a < n && s[a] == ' ') a++;
-    if (a < n && s[a] == 1) { put(w, s, a); put(w, s + a + 1u, n - a - 1u); return; }   /* no se traduce */
+    if (a < n && s[a] == 1) {                         /* nombres: solo si la tabla los tiene (motores, presets, samples) */
+        put(w, s, a);
+        if (!word(w, s + a + 1u, n - a - 1u)) put(w, s + a + 1u, n - a - 1u);
+        return;
+    }
     if (word(w, s, n)) return;
     for (unsigned i = 0; i < n;) {                    /* los números se quedan; lo de en medio, por su lado */
         unsigned j = i;

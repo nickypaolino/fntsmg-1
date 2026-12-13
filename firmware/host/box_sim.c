@@ -138,6 +138,9 @@ int main(int argc, char **argv)
     btn(FB_REC, 1); step(0); run(100); shot("patrones-vaciar"); step(0); run(100); shot("patrones-vacio"); btn(FB_REC, 0); run(2500);
     tap(FB_HOME); run(100);
     tap(FB_GLO); tap(FB_GLO); tap(FB_GLO); run(100); shot("glo-pag3"); enc(FE_K1, 1); shot("glo-avisos"); enc(FE_K1, -1); run(3000);
+    /* mantener para inicializar: aviso con barra, hecho con cómo deshacer, y soltar antes cancela */
+    btn(FB_SCL, 1); run(800); shot("mantener-aviso"); run(900); shot("mantener-hecho"); btn(FB_SCL, 0); run(3000);
+    btn(FB_ENV, 1); run(700); btn(FB_ENV, 0); shot("mantener-cancelado"); run(3000);
     tap(FB_EDIT); run(3000); shot("franja");
     run(5000); shot("reposo"); run(2100); shot("reposo-2");
     B.batt = 538; run(6000); shot("bateria-baja"); B.batt = 0; run(4000);

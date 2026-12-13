@@ -137,7 +137,7 @@ const EN = {
   'mez.gloAyuda': 'Whole-project settings.', 'mez.mutes': 'Mutes', 'mez.alInstante': 'Instant', 'mez.alCompas': 'On the bar', 'mez.reloj': 'MIDI clock',
   'mez.relojNo': 'Off', 'mez.relojEntra': 'In', 'mez.relojSale': 'Out', 'mez.relojAmbos': 'In and out', 'mez.relojAyuda': 'In: follow another device’s tempo. Out: others follow the FM-1.',
   'mez.notas': 'Notes & CC', 'mez.entran': 'In', 'mez.salen': 'Out', 'mez.lasDos': 'Both', 'mez.idioma': 'FM-1 language',
-  'mez.idiomaAyuda': 'Changes the device’s screen. Engine and preset names stay as they are.', 'mez.cadena': 'Pattern chain (CADENA)', 'mez.cadenaAyuda': 'Patterns in order, each as many times as you like.', 'mez.veces': 'Times',
+  'mez.idiomaAyuda': 'Changes the device’s screen. In English, engine and preset names are translated too.', 'mez.cadena': 'Pattern chain (CADENA)', 'mez.cadenaAyuda': 'Patterns in order, each as many times as you like.', 'mez.veces': 'Times',
   'smp.eyebrow': 'Your samples', 'smp.espacio': 'Space on the FM-1', 'smp.zona': '{k} area', 'smp.enAparato': 'On the device', 'smp.porMandar': 'To send', 'smp.libre': 'Free', 'smp.segundos': '≈ {s} s at 44.1 kHz',
   'smp.sinAparato': 'You can prepare samples without the device; to send them, connect it or open the demo.',
   'smp.soltar': 'Drop audio here or tap to choose', 'smp.soltarAyuda': 'WAV, AIFF, FLAC or MP3. It’s made mono and compressed right here, the way the FM-1 stores it.',
@@ -259,7 +259,7 @@ const PT = {
 };
 
 const D = { es: ES, en: EN, pt: PT };
-let lang = (() => { const p = pref('idioma'); if (D[p]) return p; return 'es'; })();
+let lang = (() => { const p = pref('idioma'); if (D[p]) return p; return 'en'; })();
 export const idiomaApp = () => lang;
 export function ponerIdioma(l) { if (D[l]) { lang = l; pref('idioma', l); } }
 export function t(k, v) {

@@ -1899,17 +1899,39 @@ static int save_project(fg_box_t *b, unsigned slot);
 static void load_project(fg_box_t *b, unsigned slot);
 static void auto_save(fg_box_t *b);
 
-/* mantener 1 s: lo de cada botón como al empezar (REC: la automatización de la pista) */
+/* mantener: lo de cada botón como al empezar (REC: la automatización de la pista). Desde 0.4 s la pantalla dice qué
+ * va a pasar con una barra que se llena; soltar antes lo cancela. Lo que borra (pista, sonido, automatización) pide
+ * 1.5 s; lo demás, 1 s. Después dice cómo deshacerlo. */
 #define LONG_BTNS (1u << FB_EDIT | 1u << FB_SCL | 1u << FB_ENV | 1u << FB_FX | 1u << FB_LFO | 1u << FB_GLO | 1u << FB_ARP | 1u << FB_REC)
+#define LONG_WARN 400u
+static const uint8_t LONG_ID[8] = {FB_EDIT, FB_SCL, FB_ENV, FB_FX, FB_LFO, FB_GLO, FB_ARP, FB_REC};
+static const char *const LONG_WHAT[8] = {"SONIDO INICIAL", "VACIAR PISTA", "MEZCLA INICIAL", "EFECTOS INICIALES", "QUITAR LFO",
+                                         "GLOBALES INICIALES", "ARP INICIAL", "BORRAR AUTOMATIZACIÓN"};
+static uint32_t long_ms(unsigned id) { return id == FB_SCL || id == FB_EDIT || id == FB_REC ? 1500u : 1000u; }
+static int long_ok(const fg_box_t *b, unsigned id)       /* ¿este botón, sostenido así, va a inicializar? */
+{
+    if (!held(b, id) || ((b->used_btn | b->long_done) >> id & 1u)) return 0;
+    if (b->wdown || b->bdown || held(b, FB_HOME)) return 0;   /* (con teclas o HOME apretados es otra cosa) */
+    if (id == FB_REC && (b->page == PG_SLOTS || b->page == PG_PATS)) return 0;   /* (ahí REC + blanca borra: sostenerlo no es otra cosa) */
+    return 1;
+}
+static void undo_hint(fg_box_t *b)                       /* el aviso de lo que se inicializó, con cómo deshacerlo */
+{
+    static const char H[] = "DESHACER: HOME + OCT-";
+    unsigned n = 0, h = sizeof H - 1u;
+    while (b->ov.label[n]) n++;
+    if (n + 5u + h < sizeof b->ov.label) { scat(b->ov.label, " · ", sizeof b->ov.label); scat(b->ov.label, H, sizeof b->ov.label); }
+    else scpy(b->ov.label, H, sizeof b->ov.label);
+    b->ov.until = ov_end(b, 1);
+}
 static void long_press(fg_box_t *b)
 {
-    static const uint8_t ID[8] = {FB_EDIT, FB_SCL, FB_ENV, FB_FX, FB_LFO, FB_GLO, FB_ARP, FB_REC};
     for (unsigned k = 0; k < 8; k++) {
-        unsigned id = ID[k];
-        if (!held(b, id) || ((b->used_btn | b->long_done) >> id & 1u)) continue;
-        if (b->wdown || b->bdown || held(b, FB_HOME)) continue;   /* (con teclas o HOME apretados es otra cosa) */
-        if (id == FB_REC && (b->page == PG_SLOTS || b->page == PG_PATS)) continue;   /* (ahí REC + blanca borra: sostenerlo no es otra cosa) */
-        if (b->now - b->press_ms[id] < 1000u) continue;
+        unsigned id = LONG_ID[k];
+        if (!long_ok(b, id)) continue;
+        uint32_t el = b->now - b->press_ms[id], need = long_ms(id);
+        if (el < LONG_WARN) continue;
+        if (el < need) { show_ov(b, "MANTÉN PARA", LONG_WHAT[k], (int)((el - LONG_WARN) * 256u / (need - LONG_WARN))); continue; }
         b->long_done |= (uint16_t)(1u << id);
         switch (id) {
         case FB_EDIT: init_sound(b); break;
@@ -1921,6 +1943,7 @@ static void long_press(fg_box_t *b)
         case FB_ARP: reset_arp(b); break;
         default: clear_auto(b);
         }
+        undo_hint(b);
     }
 }
 
@@ -1994,7 +2017,8 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
         if (!held(b, id)) return;
         b->down &= (uint16_t)~(1u << id);
         if ((LONG_BTNS >> id & 1u) && !(b->long_done >> id & 1u) && !(b->used_btn >> id & 1u) && b->now - b->press_ms[id] >= 300u) {
-            b->used_btn |= (uint16_t)(1u << id); b->ov.until = 0;   /* (lo sostuvo y lo soltó antes de 1 s: nada) */
+            b->used_btn |= (uint16_t)(1u << id); b->ov.until = 0;   /* (lo sostuvo y lo soltó antes de tiempo: nada) */
+            if (b->now - b->press_ms[id] >= LONG_WARN && !b->wdown && !b->bdown && !held(b, FB_HOME)) { show_ov(b, "MANTÉN PARA", "CANCELADO", 0); b->ov.until = b->now + 900u; }
         }
         switch (id) {
         case FB_FX:                                      /* FX se abre al soltarlo, si no se usó para un efecto */
