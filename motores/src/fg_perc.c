@@ -127,7 +127,7 @@ static void scrap_render(fgp_voice_t *v, int32_t *out, unsigned n)
         x = fg_fold((int32_t)(((int64_t)x * v->fold) >> 12));    /* rotura */
         x = x > 26000 ? 26000 : x < -26000 ? -26000 : x;          /* y recorte duro */
         if (v->crush_hold > 1u || v->crush_mask != ~0) {
-            if (v->crush_cnt++ % v->crush_hold == 0) v->crush_v = x & v->crush_mask;
+            if (v->crush_cnt++ % v->crush_hold == 0) v->crush_v = (x + ((~v->crush_mask + 1) >> 1)) & v->crush_mask;
             x = v->crush_v;
         }
         out[i] += fg_mul15(x, v->lvl) * 2;

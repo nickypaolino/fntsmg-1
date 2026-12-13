@@ -257,7 +257,7 @@ void fg_mix_render(fg_mix_t *m, int32_t *const in[FG_TRACKS], int32_t *outl, int
         if (m->perf & FGP_BITS) {
             unsigned rate = 1u + m->pk[2][1] * 10u / 127u, bits = 6u + m->pk[2][0] * 8u / 127u;   /* K1 cuántos bits se van, K2 tasa */
             int32_t keep = ~(int32_t)((1u << bits) - 1u);
-            if (m->crush_cnt++ % rate == 0) { m->crush_l = l & keep; m->crush_r = r & keep; }
+            if (m->crush_cnt++ % rate == 0) { int32_t h = (~keep + 1) >> 1; m->crush_l = (l + h) & keep; m->crush_r = (r + h) & keep; }
             l = m->crush_l; r = m->crush_r;
         }
         if (m->perf & FGP_GATE) {

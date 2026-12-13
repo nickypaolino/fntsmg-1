@@ -2160,8 +2160,8 @@ static void perf_press(fg_box_t *b, unsigned i)
     uint16_t m = (uint16_t)(1u << i);
     b->used_btn |= 1u << FB_FX; b->used_w |= m;
     b->perf_held |= m; b->perf_last = (uint8_t)i;
-    if (b->latch & m) { b->latch &= (uint16_t)~m; b->perf &= (uint16_t)~m; }
-    else b->perf |= m;
+    if (b->latch & m) { b->latch &= (uint16_t)~m; b->perf &= (uint16_t)~m; show_ov(b, "FX", PERF[i].name, 0); }
+    else { b->perf |= m; show_ov(b, "FX", PERF[i].name, 256); }
     send_perf(b);
 }
 static void perf_release(fg_box_t *b, unsigned i)
@@ -2298,6 +2298,7 @@ static void new_project(fg_box_t *b, unsigned slot)
     char v[24];
     pause_audio(b);
     song_defaults(b);
+    for (unsigned t = 0; t < 8; t++) fg_seq_clear_track(&b->Q.pat[0].tr[t]);   /* de cero: sin el patrón de muestra */
     for (unsigned t = 0; t < 8; t++) for (unsigned m = 0; m < FBX_NM; m++) fg_copy(b->s.p[t][m], defp(t, m), 8);
     b->kit_own = 0;
     for (unsigned p = 0; p < FBX_NP; p++) kit_take(&b->s, &b->kit[p]);

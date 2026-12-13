@@ -124,7 +124,7 @@ void fg_sampv_render(fg_sampv_t *v, int32_t *out, unsigned n)
         }
         int32_t x = head_next(v);
         if (v->g < 32000) { v->y0 += (v->g * ((x - v->y0) >> 1)) >> 14; v->y1 += (v->g * ((v->y0 - v->y1) >> 1)) >> 14; x = v->hp ? x - v->y1 : v->y1; }
-        if (v->crush_n) { if (v->crush_k++ == 0) v->crush_y = x & v->crush_m; if (v->crush_k >= v->crush_n) v->crush_k = 0; x = v->crush_y; }
+        if (v->crush_n) { if (v->crush_k++ == 0) v->crush_y = (x + ((~v->crush_m + 1) >> 1)) & v->crush_m; if (v->crush_k >= v->crush_n) v->crush_k = 0; x = v->crush_y; }
         int32_t z = (x * v->m) >> 13;                    /* la envolvente y el NIVEL; arriba de ~6000 satura suave */
         out[i] += z > 6000 || z < -6000 ? fg_soft(z) : z;
         v->m += v->dm; v->seg--;
