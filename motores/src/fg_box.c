@@ -13,7 +13,7 @@ static int px_take_buf(int user);                          /* (comparte pack_buf
 
 /* ------------------------------------------------------------------ tablas --- */
 
-static const char *const TN[8] = {"BOMBO", "CAJA", "METAL", "PERC", "SINTE A", "SINTE B", "SINTE C", "SINTE D"};
+static const char *const TN[8] = {"KICK", "SNARE", "METAL", "PERC", "SYNTH A", "SYNTH B", "SYNTH C", "SYNTH D"};
 #define DSAMPLE 2u                                       /* SAMPLE en la percusión (en los sintes: FGY_SAMPLE) */
 /* Los motores de cada pista (0.10). Cada uno tiene su lugar en el proyecto (s.model, s.p[t][m]), que no se mueve entre
  * versiones: los de antes siguen donde estaban y los nuevos van después. ALGO los recorre en ORD. Los que salieron
@@ -39,24 +39,24 @@ static unsigned gone(unsigned t, unsigned m)
 }
 static unsigned model_ok(unsigned t, unsigned m) { if (m >= NSTORE[t]) return ord_at(t, 0); unsigned g = gone(t, m); return g != 255 ? g : m; }
 /* los nombres de los motores no se traducen: "\1" adelante (fg_lang.c lo quita) */
-static const char *const MNAME[4][5] = {{"\1BARRIDO", "\1MEMBRANA", "\1SAMPLE", "\1IMPACTO"}, {"\1CAJA", "\1APLAUSO", "\1SAMPLE", "\1CAJA 909", "\1PALMAS"},
-                                        {"\1GRANIZO", "\1PLACA", "\1SAMPLE", "\1METÁLICO"}, {"\1GOTA", "\1CHATARRA", "\1SAMPLE", "\1PARCHE", "\1PLACA"}};
-static const char *const YNAME[16] = {"\1SH", "\1ÁCIDO", "\1FM", "\1CUERDAS", "\1TEXTURA", "\1DRON", "\1DUB", "\1RESONADOR", "\1SAMPLE",
-                                      "\1CUATRO", "\1PLIEGUE", "\1TABLA", "\1ÓXIDO", "\1ENJAMBRE", "\1FASE", "\1ÓRGANO"};
+static const char *const MNAME[4][5] = {{"\1SWEEP", "\1MEMBRANE", "\1SAMPLE\3b", "\1IMPACT"}, {"\1SNARE", "\1CLAP", "\1SAMPLE\3b", "\1909 SNARE", "\1CLAPS"},
+                                        {"\1HAIL", "\1PLATE", "\1SAMPLE\3b", "\1METALLIC"}, {"\1DROP", "\1SCRAP", "\1SAMPLE\3b", "\1DRUMHEAD", "\1PLATE"}};
+static const char *const YNAME[16] = {"\1SH", "\1ACID", "\1FM", "\1STRINGS", "\1TEXTURE", "\1DRONE", "\1DUB", "\1RESONATOR", "\1SAMPLE\3b",
+                                      "\1FOUR", "\1FOLD\3c", "\1TABLE", "\1RUST", "\1SWARM", "\1PHASE", "\1ORGAN"};
 const char *fbx_model_name(unsigned t, unsigned m) { return t >= 4 ? YNAME[m % 16u] : MNAME[t % 4u][m % NSTORE[t % 4u]]; }
-#define SAMPLE_L {"AFINACIÓN", "SAMPLE", "PUNTO INICIO", "CAÍDA", "FILTRO", "DEGRADAR", "MODO"}
+#define SAMPLE_L {"TUNING", "SAMPLE\3b", "START POINT", "DECAY", "FILTER", "BITCRUSH", "MODE"}
 static const char *const PLAB_D[4][3][7] = {
-    {{"TONO", "BARRIDO", "CAÍDA", "PLEGAR", "SATURACIÓN", "CLIC", "PUNCH"}, {"TONO", "TENSIÓN", "CAÍDA", "MATERIAL", "DUREZA", "SATURACIÓN", "PUNCH"},
+    {{"PITCH", "SWEEP", "DECAY", "FOLD\3d", "SATURATION", "CLICK\3b", "PUNCH\3b"}, {"PITCH", "TENSION", "DECAY", "MATERIAL", "HARDNESS", "SATURATION", "PUNCH\3b"},
      SAMPLE_L},
-    {{"TONO", "CUERPO", "RUIDO", "CAÍDA", "BRILLO", "CLIC", "PUNCH"}, {"TONO", "CANTIDAD", "SEPARACIÓN", "CAÍDA", "SALA", "COLOR", "PUNCH"},
+    {{"PITCH", "BODY", "NOISE", "DECAY", "BRIGHT", "CLICK\3b", "PUNCH\3b"}, {"PITCH", "COUNT", "SPREAD", "DECAY", "ROOM", "COLOR", "PUNCH\3b"},
      SAMPLE_L},
-    {{"GRANOS", "CAÍDA", "BRILLO", "RESONANCIA", "ATAQUE", "TAMAÑO", "PUNCH"}, {"TONO", "CAÍDA", "FORMA", "BRILLO", "DUREZA", "DESAFINA", "PUNCH"}, SAMPLE_L},
-    {{"TONO", "DIRECCIÓN", "RESONANCIA", "DUREZA", "REBOTE", "MATERIAL", "PUNCH"}, {"TONO", "CAOS", "RESONADOR", "CAÍDA", "ASPEREZA", "DEGRADAR", "RUIDO"}, SAMPLE_L}};
+    {{"GRAINS", "DECAY", "BRIGHT", "RESONANCE", "ATTACK", "SIZE", "PUNCH\3b"}, {"PITCH", "DECAY", "SHAPE", "BRIGHT", "HARDNESS", "DETUNE", "PUNCH\3b"}, SAMPLE_L},
+    {{"PITCH", "DIRECTION", "RESONANCE", "HARDNESS", "BOUNCE", "MATERIAL", "PUNCH\3b"}, {"PITCH", "CHAOS", "RESONATOR", "DECAY", "GRIT\3b", "BITCRUSH", "NOISE"}, SAMPLE_L}};
 static const char *const PLAB_Y[FGY_MODELS][7] = {
-    {"NOTA", "ONDA", "SUB", "FILTRO", "RESONANCIA", "ENVOLVENTE", "TIPO ADSR"}, {"NOTA", "FILTRO", "RESONANCIA", "ENVOLVENTE", "CAÍDA", "ONDA", "PORTAMENTO"},
-    {"NOTA", "RAZÓN", "ÍNDICE", "FEEDBACK", "GOLPE", "CAÍDA", "RUGIDO"}, {"NOTA", "DESAFINACIÓN", "BRILLO", "CORO", "ATAQUE", "LIBERACIÓN", "SUB"},
-    {"NOTA", "SAMPLE", "POSICIÓN", "MOVIMIENTO", "BRILLO", "REVERB", "LIBERACIÓN"}, {"NOTA", "BATIMIENTO", "ONDA", "DERIVA", "BRILLO", "CHORUS", "SATURACIÓN"},
-    {"NOTA", "ACORDE", "FILTRO", "CAÍDA", "ECO", "TIEMPO", "SUCIEDAD"}, {"NOTA", "MATERIAL", "CAÍDA", "ROCE", "BRILLO", "RETORNO", "VIBRATO"}, SAMPLE_L};
+    {"NOTE", "WAVE", "SUB", "FILTER", "RESONANCE", "ENVELOPE", "ADSR TYPE"}, {"NOTE", "FILTER", "RESONANCE", "ENVELOPE", "DECAY", "WAVE", "PORTAMENTO"},
+    {"NOTE", "RATIO", "INDEX", "FEEDBACK", "HIT", "DECAY", "GROWL"}, {"NOTE", "DETUNE\3b", "BRIGHT", "CHORUS", "ATTACK", "RELEASE\3b", "SUB"},
+    {"NOTE", "SAMPLE\3b", "POSITION", "MOTION", "BRIGHT", "REVERB", "RELEASE\3b"}, {"NOTE", "BEATING\3b", "WAVE", "DRIFT", "BRIGHT", "CHORUS\3b", "SATURATION"},
+    {"NOTE", "CHORD", "FILTER", "DECAY", "ECHO", "TIME", "DIRT\3b"}, {"NOTE", "MATERIAL", "DECAY", "BOW\3b", "BRIGHT", "FEEDBACK\3c", "VIBRATO"}, SAMPLE_L};
 
 typedef struct { const char *name; uint8_t p[8]; } preset_t;
 /* presets de fábrica: 20 por motor, en motores/tools/presets.py (de ahí sale fg_presets.h con el NIVEL ya igualado) */
@@ -79,26 +79,26 @@ static uint8_t UBN, ub_dirty;
 #define UB_VER 3u                                        /* 3 (0.9): los sonidos de MUESTRA pasan a SAMPLE */
 static int remap_upre_v4(fbx_upre_t *u);
 
-static const char *const MIXL[4] = {"VOLUMEN", "PANEO", "DELAY", "REVERB"};
-static const char *const FXL[8] = {"DELAY TIEMPO", "DELAY REPITE", "TONO DELAY", "REVERB TAMAÑO", "TONO REVERB", "FILTRO", "SATURACIÓN", "COMPRESIÓN"};
+static const char *const MIXL[4] = {"VOLUME", "PAN", "DELAY", "REVERB"};
+static const char *const FXL[8] = {"DELAY TIME", "DELAY REPEAT", "DELAY TONE\3b", "REVERB SIZE", "REVERB TONE\3b", "FILTER", "SATURATION", "COMPRESSION"};
 static const uint8_t FXDEF[8] = {4, 50, 70, 70, 60, 64, 0, 30};
 static const uint8_t FXPAGE[2][4] = {{0, 1, 3, 5}, {2, 4, 6, 7}};
-static const char *const CONDS[12] = {"SIEMPRE", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "FILL", "SIN FILL"};
+static const char *const CONDS[12] = {"ALWAYS", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "FILL", "NO FILL"};
 static const char *const SPEEDS[3] = {"½", "1", "2"};
-static const char *const SHAPES[5] = {"SENO", "TRIÁNGULO", "SIERRA", "CUADRADA", "AZAR"};
-static const char *const SCALEN[8] = {"CROMÁTICA", "MENOR", "MAYOR", "DÓRICA", "FRIGIA", "PENTA MENOR", "PENTA MAYOR", "ÁRABE"};
+static const char *const SHAPES[5] = {"SINE", "TRIANGLE", "SAW", "SQUARE", "RANDOM"};
+static const char *const SCALEN[8] = {"CHROMATIC", "MINOR", "MAJOR", "DORIAN", "PHRYGIAN", "PENTA MINOR", "PENTA MAJOR", "ARABIC"};
 static const uint8_t SCALE_N[8] = {12, 7, 7, 7, 7, 5, 5, 7};
 static const uint8_t SCALE_I[8][12] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 9, 10},
                                        {0, 1, 3, 5, 7, 8, 10}, {0, 3, 5, 7, 10}, {0, 2, 4, 7, 9}, {0, 1, 4, 5, 7, 8, 11}};
 /* FX de performance, una por blanca: nombre, bits de la mezcla, bits del secuenciador */
 static const struct { const char *name; uint16_t mix; uint8_t seq; } PERF[16] = {
-    {"REPITE 1/4", 0, FG_SEQ_REP4}, {"REPITE 1/8", 0, FG_SEQ_REP8}, {"STUTTER 16", FGP_STUT16, 0}, {"STUTTER 32", FGP_STUT32, 0},
-    {"REVERSA", FGP_REV, 0}, {"MEDIO TIEMPO", FGP_HALF, 0}, {"FRENO", FGP_BRAKE, 0}, {"GATE", FGP_GATE, 0},
-    {"SOLO GRAVES", FGP_LP, 0}, {"SOLO AGUDOS", FGP_HP, 0}, {"BITS", FGP_BITS, 0}, {"ECO", FGP_THROW, 0},
-    {"CONGELA", FGP_FREEZE, 0}, {"SOLO BATERÍA", 0, FG_SEQ_SOLOPERC}, {"SIN BOMBO", 0, FG_SEQ_NOKICK}, {"FILL", 0, 0}};   /* (FILL: FBX_PERF_FILL) */
+    {"REPEAT 1/4", 0, FG_SEQ_REP4}, {"REPEAT 1/8", 0, FG_SEQ_REP8}, {"STUTTER 16", FGP_STUT16, 0}, {"STUTTER 32", FGP_STUT32, 0},
+    {"REVERSE", FGP_REV, 0}, {"HALF TIME", FGP_HALF, 0}, {"BRAKE", FGP_BRAKE, 0}, {"GATE", FGP_GATE, 0},
+    {"LOWS ONLY", FGP_LP, 0}, {"HIGHS ONLY", FGP_HP, 0}, {"BITS", FGP_BITS, 0}, {"ECHO", FGP_THROW, 0},
+    {"FREEZE", FGP_FREEZE, 0}, {"DRUMS ONLY", 0, FG_SEQ_SOLOPERC}, {"NO KICK", 0, FG_SEQ_NOKICK}, {"FILL", 0, 0}};   /* (FILL: FBX_PERF_FILL) */
 static const char *const NOTES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const FMR[9] = {"×.5", "×1", "×1.41", "×2", "×2.76", "×3", "×3.5", "×5.19", "×7.13"};
-static const char *const SHF[4] = {"PLUCK", "BAJO", "LEAD", "PAD"};
+static const char *const SHF[4] = {"PLUCK", "BASS", "LEAD", "PAD"};
 
 /* teclas: F3..G5, el patrón blanca/negra desde F */
 static const int8_t KEYW[FBX_KEYS] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
@@ -133,7 +133,7 @@ static const char *MN(const fg_box_t *b, unsigned t) { return fbx_model_name(t, 
 static int is_samp(const fg_box_t *b, unsigned t) { return b->s.model[t] == (is_synth(t) ? FGY_SAMPLE : DSAMPLE); }
 static const char *PL(const fg_box_t *b, unsigned t, unsigned i)
 {
-    if (i >= 7) return "AZAR";
+    if (i >= 7) return "RANDOM";
     unsigned m = b->s.model[t], c = CAND[t][m % FBX_NM];
     if (c == CN_PLACA) return PLAB_D[2][1][i];
     if (c != CN_OLD) return FGC_LAB[c][i];
@@ -955,7 +955,7 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
     if (locks_ok(b)) nhs = held_steps(b, hs);
     g->step8 = 256; g->min = 0; g->max = 127;
     if (b->page == PG_PASO) {                            /* SEQ otra vez: lo de los pasos que se sostienen */
-        static const char *const L[4] = {"CONDICIÓN", "% AZAR", "REDOBLE", "DESFASE"};
+        static const char *const L[4] = {"CONDITION", "% CHANCE", "RATCHET\3b", "NUDGE"};
         static const int16_t MI[4] = {0, 0, 1, -8}, MA[4] = {11, 100, 4, 7};
         static const uint16_t ST[4] = {128, 256, 96, 128};
         g->label = L[k];
@@ -964,9 +964,9 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
         return 1;
     }
     {                                                    /* un efecto de performance sonando: K1 y K2 son suyos */
-        static const char *const L[16][2] = {{0, 0}, {0, 0}, {"TAMAÑO", 0}, {"TAMAÑO", 0}, {"REVERSA VELOCIDAD", 0},
-            {"VEL. CINTA", 0}, {"FRENO TIEMPO", 0}, {"GATE VELOCIDAD", "GATE ANCHO"}, {"FILTRO CORTE", "FILTRO RESO"},
-            {"FILTRO CORTE", "FILTRO RESO"}, {"BITCRUSH", "CALIDAD"}, {"ECO REPITE", "ECO TONO"}, {"CONGELA TAMAÑO", "CONGELA TONO"},
+        static const char *const L[16][2] = {{0, 0}, {0, 0}, {"SIZE", 0}, {"SIZE", 0}, {"REVERSE SPEED", 0},
+            {"TAPE SPEED", 0}, {"BRAKE TIME", 0}, {"GATE SPEED", "GATE WIDTH"}, {"FILTER CUTOFF", "FILTER RESO"},
+            {"FILTER CUTOFF", "FILTER RESO"}, {"BITCRUSH\3b", "QUALITY"}, {"ECHO REPEAT", "ECHO TONE"}, {"FREEZE SIZE", "FREEZE TONE"},
             {0, 0}, {0, 0}, {0, 0}};
         unsigned e = b->perf_last;
         if (k < 2u && e < 16u && ((b->perf >> e) & 1u) && L[e][k]) {
@@ -974,7 +974,7 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
         }
     }
     if (b->page == PG_ARP) {                             /* el arpegiador de la pista (MODO en NO: apagado) */
-        static const char *const L[8] = {"MODO", "RITMO", "OCTAVAS", "SOSTENER", "DURACIÓN", "REPETIR", "% AZAR", "ACENTO"};
+        static const char *const L[8] = {"MODE", "RATE", "OCTAVES", "HOLD", "GATE\3b", "REPEAT\3b", "% CHANCE", "ACCENT"};
         static const int16_t MA[8] = {5, 5, 2, 1, 127, 3, 100, 3};
         static const uint16_t ST[8] = {96, 96, 96, 64, 256, 96, 256, 96};
         unsigned i = b->pn * 4u + k;
@@ -992,40 +992,40 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
         if (is_samp(b, t)) {
             if (i == 0 && !is_synth(t)) { g->min = 40; g->max = 88; }
             if (i == 6) g->step8 = 43u * 256u;                /* un clic, otro MODO */
-            if (i == 1) { static char L[24]; static const char *const BK[4] = {"BOMBOS", "SNARES", "TEXTURAS", "TUYOS"};
+            if (i == 1) { static char L[24]; static const char *const BK[4] = {"KICKS", "SNARES\3b", "TEXTURES", "YOURS"};
                           int v = tget(b, g); scpy(L, BK[fg_samp_bank((unsigned)v)], sizeof L); g->label = L; }   /* (el banco: «SAMPLE · …» no cabía) */
         }
         return 1; }
     case PG_ENV:
-        if (b->pn) { static const char *const L[4] = {"FILTRO", "ANCHO", "SATURACIÓN", "SIDECHAIN"}; g->idx = (uint8_t)(4 + k); g->label = L[k]; g->kind = TK_MIX; return 1; }
+        if (b->pn) { static const char *const L[4] = {"FILTER", "WIDTH", "SATURATION", "SIDECHAIN"}; g->idx = (uint8_t)(4 + k); g->label = L[k]; g->kind = TK_MIX; return 1; }
         g->idx = (uint8_t)k; g->label = MIXL[k]; g->kind = nhs ? TK_MLOCK : TK_MIX; return 1;
     case PG_FX: g->idx = FXPAGE[b->pn & 1u][k]; g->label = FXL[g->idx]; g->kind = TK_FX; return 1;
     case PG_SCL: {
         if (b->pn) {
-            static const char *const L[4] = {"DESPLAZAR", "TRANSPONER", "HUMANIZAR", "DENSIDAD"};
+            static const char *const L[4] = {"SHIFT\3b", "TRANSPOSE", "HUMANIZE", "DENSITY"};
             static const int16_t MI[4] = {-64, 40, 0, 0}, MA[4] = {64, 88, 127, 127};
             static const uint16_t ST[4] = {256, 128, 256, 256};
             g->kind = TK_SCL2; g->idx = (uint8_t)k; g->label = L[k]; g->min = MI[k]; g->max = MA[k]; g->step8 = ST[k]; return 1;
         }
-        static const char *const L[4] = {"PASOS", "VELOCIDAD", "EUCLÍDEO", "GIRAR"};
+        static const char *const L[4] = {"STEPS", "SPEED", "EUCLIDEAN", "ROTATE\3b"};
         static const int16_t MI[4] = {1, 0, 0, 0}, MA[4] = {32, 2, 32, 31};
         static const uint16_t ST[4] = {256, 64, 256, 256};
         g->kind = TK_SCL; g->idx = (uint8_t)k; g->label = L[k]; g->min = MI[k]; g->max = MA[k]; g->step8 = ST[k]; return 1; }
     case PG_LFO: {
-        static const char *const L[4] = {"DESTINO", "VELOCIDAD", "PROFUNDIDAD", "FORMA"};
+        static const char *const L[4] = {"TARGET", "SPEED", "DEPTH", "SHAPE"};
         static const int16_t MA[4] = {6, 127, 127, 4};
         static const uint16_t ST[4] = {96, 256, 256, 96};
-        static const char *const L2[4] = {"DESTINO 2", "VELOCIDAD 2", "PROFUNDIDAD 2", "FORMA 2"};
+        static const char *const L2[4] = {"TARGET 2", "SPEED 2", "DEPTH 2", "SHAPE 2"};
         g->kind = b->pn ? TK_LFO2 : TK_LFO; g->idx = (uint8_t)k; g->label = b->pn ? L2[k] : L[k]; g->max = MA[k]; g->step8 = ST[k]; return 1; }
     case PG_GLO:
         if (b->pn == 0) {
-            static const char *const L[4] = {"TEMPO", "SWING", "NOTA BASE", "ESCALA"};
+            static const char *const L[4] = {"TEMPO", "SWING", "ROOT NOTE", "SCALE"};
             static const int16_t MI[4] = {60, 0, -12, 0}, MA[4] = {200, 75, 12, 7};
             static const uint16_t ST[4] = {256, 256, 128, 96};
             g->kind = TK_GLO; g->idx = (uint8_t)k; g->label = L[k]; g->min = MI[k]; g->max = MA[k]; g->step8 = ST[k]; return 1;
         }
         if (b->pn == 2) {                                /* pág. 3: la pantalla (del aparato, no del proyecto) */
-            static const char *const L[4] = {"INTERFAZ", "UBICACIÓN", "TECLAS", 0};
+            static const char *const L[4] = {"INTERFACE", "LOCATION", "KEYS", 0};
             static const int16_t MA[4] = {2, 1, 3, 0};
             static const uint16_t ST[4] = {96, 64, 64, 0};
             g->label = L[k] ? L[k] : "–";
@@ -1033,13 +1033,13 @@ static int target(fg_box_t *b, unsigned k, tgt_t *g)
             g->kind = TK_GLO3; g->idx = (uint8_t)k; g->label = L[k]; g->max = MA[k]; g->step8 = ST[k]; return 1;
         }
         {
-            static const char *const L[4] = {"MUTES", "RELOJ", "IDIOMA", "MIDI"};
+            static const char *const L[4] = {"MUTES\3b", "CLOCK", "LANGUAGE", "MIDI"};
             static const int16_t MA[4] = {1, 3, FG_LANGS - 1, 3};
             static const uint16_t ST[4] = {64, 96, 96, 96};
             g->kind = TK_GLO2; g->idx = (uint8_t)k; g->label = L[k]; g->max = MA[k]; g->step8 = ST[k]; return 1;
         }
     case PG_CHAIN: {
-        static const char *const L[4] = {"PATRÓN", "VECES", 0, "CADENA"};
+        static const char *const L[4] = {"PATTERN", "TIMES", 0, "CHAIN"};
         static const int16_t MI[4] = {0, 1, 0, 0}, MA[4] = {FBX_NP, 16, 0, 1};
         static const uint16_t ST[4] = {128, 128, 0, 64};
         if (k == 2) return 0;
@@ -1185,32 +1185,32 @@ static void fmt_param(fg_box_t *b, unsigned t, unsigned i, int v, int rel, char 
     if (is_synth(t)) {
         if (i == 0) { note_name(o, midi_of(v), cap); return; }
         if (m == FGY_FM && i == 1) { scpy(o, FMR[v * 9 / 128], cap); return; }
-        if (m == FGY_SH && i == 1) { scpy(o, v <= 10 ? "SIERRA" : v < 36 ? "SIERRA·CUAD" : v <= 46 ? "CUADRADA" : v <= 84 ? "PULSO" : "PWM", cap); return; }
-        if (m == FGY_SH && i == 2) { if (!v) scpy(o, "SIN SUB", cap); else { scpy(o, v > 95 ? "−2 OCT " : "−1 OCT ", cap); cati(o, v > 95 ? 127 : v * 127 / 95, cap); } return; }
+        if (m == FGY_SH && i == 1) { scpy(o, v <= 10 ? "SAW" : v < 36 ? "SAW·SQR" : v <= 46 ? "SQUARE" : v <= 84 ? "PULSE" : "PWM", cap); return; }
+        if (m == FGY_SH && i == 2) { if (!v) scpy(o, "NO SUB", cap); else { scpy(o, v > 95 ? "−2 OCT " : "−1 OCT ", cap); cati(o, v > 95 ? 127 : v * 127 / 95, cap); } return; }
         if (m == FGY_SH && i == 6) { scpy(o, SHF[v >> 5], cap); scat(o, " ", cap); cati(o, (v & 31) * 100 / 31, cap); return; }
     }
     if (is_samp(b, t)) {
-        static const char *const MO[3] = {"GOLPE", "LAZO", "REVERSA"};
+        static const char *const MO[3] = {"HIT", "LOOP", "REVERSE"};
         const fg_sample_t *sm;
         switch (i) {
         case 0: catsi(o, clampi(v, 40, 88) - 64, cap); scat(o, " ST", cap); return;   /* (en los sintes, la nota: arriba) */
-        case 1: sm = fg_samp_at((unsigned)v); scpy(o, sm ? raw(sm->name) : "NO HAY", cap); return;
+        case 1: sm = fg_samp_at((unsigned)v); scpy(o, sm ? raw(sm->name) : "NONE\3b", cap); return;
         case 2: cati(o, v * 100 / 128, cap); scat(o, "%", cap); return;
-        case 3: if (v >= 120) scpy(o, "COMPLETO", cap); else cati(o, v, cap); return;
-        case 4: if (v >= 63 && v <= 65) scpy(o, "ABIERTO", cap); else { scpy(o, v < 64 ? "GRAVES " : "AGUDOS ", cap); cati(o, v < 64 ? 64 - v : v - 64, cap); } return;
-        case 5: if (v) cati(o, v, cap); else scpy(o, "CERO", cap); return;
+        case 3: if (v >= 120) scpy(o, "FULL\3b", cap); else cati(o, v, cap); return;
+        case 4: if (v >= 63 && v <= 65) scpy(o, "OPEN", cap); else { scpy(o, v < 64 ? "LP " : "HP ", cap); cati(o, v < 64 ? 64 - v : v - 64, cap); } return;
+        case 5: if (v) cati(o, v, cap); else scpy(o, "ZERO", cap); return;
         case 6: scpy(o, MO[v * 3 / 128], cap); return;
         }
     }
-    if (t == 1 && m == 1 && i == 1) { cati(o, 1 + v * 5 / 127, cap); scat(o, " PALMAS", cap); return; }
+    if (t == 1 && m == 1 && i == 1) { cati(o, 1 + v * 5 / 127, cap); scat(o, " CLAPS", cap); return; }
     if (i == 1 && is_synth(t) && m == FGY_TEXTURA && FG_SMP_TEX_N) { scpy(o, raw(FG_SMP_TEX[(unsigned)v * FG_SMP_TEX_N / 128u].name), cap); return; }   /* MUESTRA: su nombre */
-    if (t == 3 && m == 0 && i == 1) { scpy(o, v < 60 ? "CAE" : v > 68 ? "SUBE" : "QUIETA", cap); return; }
+    if (t == 3 && m == 0 && i == 1) { scpy(o, v < 60 ? "FALLS" : v > 68 ? "RISES" : "STILL", cap); return; }
     cati(o, v, cap);
 }
 static void fmt_mix(unsigned i, int v, char *o, unsigned cap)
 {
     o[0] = 0;
-    if (i == 1) { if (v < 60) { scpy(o, "IZQ ", cap); cati(o, 64 - v, cap); } else if (v > 68) { scpy(o, "DER ", cap); cati(o, v - 64, cap); } else scpy(o, "CENTRO", cap); return; }
+    if (i == 1) { if (v < 60) { scpy(o, "L ", cap); cati(o, 64 - v, cap); } else if (v > 68) { scpy(o, "R ", cap); cati(o, v - 64, cap); } else scpy(o, "CENTER", cap); return; }
     cati(o, v, cap);
 }
 static void fmt_fx(unsigned i, int v, char *o, unsigned cap)
@@ -1218,7 +1218,7 @@ static void fmt_fx(unsigned i, int v, char *o, unsigned cap)
     static const char *const DT[8] = {"1/32", "1/16", "3/32", "1/8", "3/16", "1/4", "3/8", "1/2"};
     o[0] = 0;
     if (i == 0) { scpy(o, DT[v * 8 / 128], cap); return; }
-    if (i == 5) { if (v < 61) { scpy(o, "GRAVE ", cap); cati(o, 64 - v, cap); } else if (v > 67) { scpy(o, "AGUDO ", cap); cati(o, v - 64, cap); } else scpy(o, "ABIERTO", cap); return; }
+    if (i == 5) { if (v < 61) { scpy(o, "LOW ", cap); cati(o, 64 - v, cap); } else if (v > 67) { scpy(o, "HIGH ", cap); cati(o, v - 64, cap); } else scpy(o, "OPEN", cap); return; }
     cati(o, v, cap);
 }
 static void tfmt(fg_box_t *b, const tgt_t *g, int v, char *o, unsigned cap)
@@ -1234,26 +1234,26 @@ static void tfmt(fg_box_t *b, const tgt_t *g, int v, char *o, unsigned cap)
         return;
     case TK_PARAM: fmt_param(b, t, g->idx, v, 0, o, cap); return;
     case TK_PLOCK: fmt_param(b, t, g->idx, v, rel_param(b, t, g->idx), o, cap); return;
-    case TK_AZAR: if (v) cati(o, v, cap); else scpy(o, "CERO", cap); return;
+    case TK_AZAR: if (v) cati(o, v, cap); else scpy(o, "ZERO", cap); return;
     case TK_MIX: case TK_MLOCK:
-        if (g->idx == 4) { if (v == 64) scpy(o, "ABIERTO", cap); else { scpy(o, v < 64 ? "GRAVES " : "AGUDOS ", cap); cati(o, v < 64 ? 64 - v : v - 64, cap); } return; }
-        if (g->idx > 4) { if (g->idx == 7 && t == 0) { scpy(o, "(MANDA)", cap); return; } if (v) cati(o, v, cap); else scpy(o, "CERO", cap); return; }
+        if (g->idx == 4) { if (v == 64) scpy(o, "OPEN", cap); else { scpy(o, v < 64 ? "LP " : "HP ", cap); cati(o, v < 64 ? 64 - v : v - 64, cap); } return; }
+        if (g->idx > 4) { if (g->idx == 7 && t == 0) { scpy(o, "(SENDS)", cap); return; } if (v) cati(o, v, cap); else scpy(o, "ZERO", cap); return; }
         fmt_mix(g->idx, v, o, cap); return;
     case TK_SCL2:
-        if (g->idx == 0) scpy(o, "← GIRA →", cap);
-        else if (g->idx == 1) { if (v == 64) scpy(o, "CERO", cap); else { catsi(o, v - 64, cap); scat(o, t >= 4 ? " ST" : "", cap); } }
-        else if (g->idx == 2) { if (v) cati(o, v, cap); else scpy(o, "CERO", cap); }
-        else { if (v >= 127) scpy(o, "TODOS", cap); else { cati(o, v * 100 / 127, cap); scat(o, "%", cap); } }
+        if (g->idx == 0) scpy(o, "← TURN →", cap);
+        else if (g->idx == 1) { if (v == 64) scpy(o, "ZERO", cap); else { catsi(o, v - 64, cap); scat(o, t >= 4 ? " ST" : "", cap); } }
+        else if (g->idx == 2) { if (v) cati(o, v, cap); else scpy(o, "ZERO", cap); }
+        else { if (v >= 127) scpy(o, "ALL", cap); else { cati(o, v * 100 / 127, cap); scat(o, "%", cap); } }
         return;
-    case TK_PERFK: if (v == 64) scpy(o, "COMO SIEMPRE", cap); else { catsi(o, v - 64, cap); } return;
+    case TK_PERFK: if (v == 64) scpy(o, "AS USUAL", cap); else { catsi(o, v - 64, cap); } return;
     case TK_ARPC: {
-        static const char *const MO[5] = {"ARRIBA", "ABAJO", "SUBE Y BAJA", "AL AZAR", "COMO TOCAS"};
-        static const char *const VE[6] = {"1/32", "1/16", "1/8", "1/4", "1/16 TRESILLO", "1/8 TRESILLO"};
-        static const char *const AC[4] = {"NO", "CADA 2", "CADA 3", "CADA 4"};
-        if (g->idx == 0) scpy(o, v ? MO[clampi(v - 1, 0, 4)] : "NO", cap);
+        static const char *const MO[5] = {"UP", "DOWN", "UP & DOWN", "RANDOM\3b", "AS PLAYED"};
+        static const char *const VE[6] = {"1/32", "1/16", "1/8", "1/4", "1/16 TRIPLET", "1/8 TRIPLET"};
+        static const char *const AC[4] = {"OFF", "EVERY 2", "EVERY 3", "EVERY 4"};
+        if (g->idx == 0) scpy(o, v ? MO[clampi(v - 1, 0, 4)] : "OFF", cap);
         else if (g->idx == 1) scpy(o, VE[clampi(v, 0, 5)], cap);
-        else if (g->idx == 2) { cati(o, v + 1, cap); scat(o, v ? " OCTAVAS" : " OCTAVA", cap); }
-        else if (g->idx == 3) scpy(o, v ? "SÍ" : "NO", cap);
+        else if (g->idx == 2) { cati(o, v + 1, cap); scat(o, v ? " OCTAVES" : " OCTAVE", cap); }
+        else if (g->idx == 3) scpy(o, v ? "ON" : "OFF", cap);
         else if (g->idx == 4) { cati(o, v == 64 ? 100 : 12 + v * 176 / 127, cap); scat(o, "%", cap); }
         else if (g->idx == 5) { scpy(o, "×", cap); cati(o, v + 1, cap); }
         else if (g->idx == 6) { cati(o, v, cap); scat(o, "%", cap); }
@@ -1261,9 +1261,9 @@ static void tfmt(fg_box_t *b, const tgt_t *g, int v, char *o, unsigned cap)
         return; }
     case TK_FX: fmt_fx(g->idx, v, o, cap); return;
     case TK_SCL:
-        if (g->idx == 0) { cati(o, v, cap); scat(o, " PASOS", cap); }
+        if (g->idx == 0) { cati(o, v, cap); scat(o, " STEPS", cap); }
         else if (g->idx == 1) { scpy(o, SPEEDS[clampi(v, 0, 2)], cap); scat(o, "×", cap); }
-        else if (g->idx == 2) { if (v) { cati(o, v, cap); scat(o, " DE ", cap); cati(o, TRK(b)->len, cap); } else scpy(o, "A MANO", cap); }
+        else if (g->idx == 2) { if (v) { cati(o, v, cap); scat(o, " OF ", cap); cati(o, TRK(b)->len, cap); } else scpy(o, "MANUAL", cap); }
         else { scpy(o, "+", cap); cati(o, v, cap); }
         return;
     case TK_LFO: case TK_LFO2:
@@ -1281,20 +1281,20 @@ static void tfmt(fg_box_t *b, const tgt_t *g, int v, char *o, unsigned cap)
         else scpy(o, SCALEN[clampi(v, 0, 7)], cap);
         return;
     case TK_GLO2:
-        if (g->idx == 0) scpy(o, v ? "AL COMPÁS" : "INMEDIATOS", cap);
-        else if (g->idx == 1) { static const char *const R[4] = {"NO", "ENTRA", "SALE", "ENTRA Y SALE"}; scpy(o, R[clampi(v, 0, 3)], cap); }
+        if (g->idx == 0) scpy(o, v ? "ON THE BAR" : "INSTANT", cap);
+        else if (g->idx == 1) { static const char *const R[4] = {"OFF", "IN", "OUT", "IN & OUT"}; scpy(o, R[clampi(v, 0, 3)], cap); }
         else if (g->idx == 2) scpy(o, FG_LANG_NAME[clampi(v, 0, FG_LANGS - 1)], cap);
-        else { static const char *const N[4] = {"NO", "ENTRAN", "SALEN", "LAS DOS"}; scpy(o, N[clampi(v, 0, 3)], cap); }
+        else { static const char *const N[4] = {"OFF", "IN\3b", "OUT\3b", "BOTH"}; scpy(o, N[clampi(v, 0, 3)], cap); }
         return;
     case TK_GLO3:
-        if (g->idx == 0) { static const char *const A[3] = {"1 SEG", "2 SEG", "NO QUITAR"}; scpy(o, A[clampi(v, 0, 2)], cap); }
-        else if (g->idx == 2) { static const char *const K[4] = {"SEGÚN ESTADO", "TENUES", "TODAS", "TENUES 1-5-9-13"}; scpy(o, K[clampi(v, 0, 3)], cap); }
-        else scpy(o, v ? "SÍ" : "NO", cap);
+        if (g->idx == 0) { static const char *const A[3] = {"1 SEC", "2 SEC", "KEEP"}; scpy(o, A[clampi(v, 0, 2)], cap); }
+        else if (g->idx == 2) { static const char *const K[4] = {"BY STATE", "DIM", "ALL ON", "DIM 1-5-9-13"}; scpy(o, K[clampi(v, 0, 3)], cap); }
+        else scpy(o, v ? "ON" : "OFF", cap);
         return;
     case TK_CHAIN:
-        if (g->idx == 0) { if (v) { scpy(o, "PATRÓN ", cap); cati(o, v, cap); } else scpy(o, "– VACÍA", cap); }
+        if (g->idx == 0) { if (v) { scpy(o, "PATTERN ", cap); cati(o, v, cap); } else scpy(o, "– EMPTY", cap); }
         else if (g->idx == 1) { scpy(o, "×", cap); cati(o, v, cap); }
-        else scpy(o, v ? "SÍ" : "NO", cap);
+        else scpy(o, v ? "ON" : "OFF", cap);
         return;
     }
 }
@@ -1306,9 +1306,9 @@ static void turn(fg_box_t *b, unsigned k, int d)
     tgt_t g;
     { unsigned a = b->kmov[k] + (unsigned)(d < 0 ? -d : d) * 48u; b->kmov[k] = (uint16_t)(a > 256u ? 256u : a); }   /* el visual siente el giro */
     if (!target(b, k, &g)) {
-        if (b->page == PG_PASO) show_ov(b, g.label, "SOSTÉN UN PASO", 0);
-        else if (b->page == PG_ARP) show_ov(b, TN[b->sel], "SOLO SINTES", 0);
-        else show_ov(b, "LIBRE", "–", 0);
+        if (b->page == PG_PASO) show_ov(b, g.label, "HOLD A STEP", 0);
+        else if (b->page == PG_ARP) show_ov(b, TN[b->sel], "SYNTHS ONLY", 0);
+        else show_ov(b, "FREE", "–", 0);
         return;
     }
     if ((g.kind == TK_PARAM || g.kind == TK_PLOCK) && g.idx == 1 && is_samp(b, b->sel)) {   /* SAMPLE: de uno en uno, sin huecos */
@@ -1323,7 +1323,7 @@ static void turn(fg_box_t *b, unsigned k, int d)
     }
     if (g.kind == TK_SCL2 && g.idx == 0) {               /* MOVER: un paso por clic, no una posición */
         move_steps(b, d > 0 ? 1 : -1);
-        show_ov(b, "DESPLAZAR", d > 0 ? "→ UN PASO" : "← UN PASO", 128);
+        show_ov(b, "SHIFT\3b", d > 0 ? "→ ONE STEP" : "← ONE STEP", 128);
         return;
     }
     uint32_t key = 1u + b->page + b->pn * 16u + k * 64u + g.kind * 1024u;
@@ -1341,7 +1341,7 @@ static void turn(fg_box_t *b, unsigned k, int d)
     if ((g.kind == TK_PLOCK || g.kind == TK_MLOCK) && nhs) {
         scat(lab, " · LOCK", sizeof lab);
         for (unsigned i = 0; i < nhs && i < 3; i++) { scat(lab, " ", sizeof lab); cati(lab, hs[i] + 1, sizeof lab); }
-    } else if (g.kind == TK_ARP && nhs) { scat(lab, " · PASO ", sizeof lab); cati(lab, hs[0] + 1, sizeof lab); }
+    } else if (g.kind == TK_ARP && nhs) { scat(lab, " · STEP ", sizeof lab); cati(lab, hs[0] + 1, sizeof lab); }
     else if (g.kind == TK_CHAIN) { b->ov.until = 0; return; }   /* (la tabla de la CADENA ya lo dice) */
     int nv = tget(b, &g);
     tfmt(b, &g, nv, val, sizeof val);
@@ -1425,8 +1425,8 @@ static const char *preset_at(fg_box_t *b, unsigned t, unsigned i, uint8_t *out)
     unsigned m = b->s.model[t];
     const preset_t *fac; unsigned nfac;
     presets_of(b, t, &fac, &nfac);
-    if (b->s.has_edited[t] & (1u << m)) { if (i == 0) { fg_copy(out, b->s.edited[t][m], 8); return "EDITADO"; } i--; }
-    if (i == 0) { fg_copy(out, defp(t, m), 8); return "INICIAL"; }
+    if (b->s.has_edited[t] & (1u << m)) { if (i == 0) { fg_copy(out, b->s.edited[t][m], 8); return "EDITED"; } i--; }
+    if (i == 0) { fg_copy(out, defp(t, m), 8); return "INITIAL"; }
     i--;
     if (i < nfac) { preset_p(t, m, fac[i].p, out); return fac[i].name; }
     i -= nfac;
@@ -1457,7 +1457,7 @@ static void ub_flush(fg_box_t *b)
     pack_buf[1] = UBN;
     fg_copy(pack_buf + 2, UB, UBN * sizeof UB[0]);
     if (!b->store_write(FBX_UBANK_SLOT, pack_buf, 2u + UBN * sizeof UB[0])) ub_dirty = 0;
-    else { show_ov(b, "SONIDOS", "NO SE GUARDARON", 0); b->retry_ms = b->now + 30000u; }
+    else { show_ov(b, "SOUNDS", "NOT SAVED", 0); b->retry_ms = b->now + 30000u; }
 }
 /* los ajustes del aparato (el idioma): aparte de los proyectos, se escriben parado */
 static void dev_flush(fg_box_t *b)
@@ -1527,7 +1527,7 @@ static int ub_shown(fg_box_t *b, unsigned t, unsigned m)
 static void save_sound(fg_box_t *b)
 {
     unsigned t = b->sel, m = b->s.model[t];
-    if (UBN >= FBX_UBANK) { show_ov(b, "SONIDOS", "YA NO CABEN", 256); return; }
+    if (UBN >= FBX_UBANK) { show_ov(b, "SOUNDS", "NO ROOM", 256); return; }
     char nm[12];
     for (unsigned n = 1;; n++) {                     /* el primer número libre: MOTOR 1, MOTOR 2… */
         char num[6]; num[0] = 0; cati(num, (int)n, sizeof num);
@@ -1547,7 +1547,7 @@ static void save_sound(fg_box_t *b)
     fg_copy(u->p, P(b, t), 8);
     b->preset_idx[t][m] = (uint8_t)(preset_count(b, t) - 1u);   /* queda a la vista: el último de la lista */
     ub_dirty = 1; ub_flush(b);
-    show_ov(b, "SONIDO GUARDADO", raw(nm), 256);
+    show_ov(b, "SOUND SAVED", raw(nm), 256);
 }
 
 static void enc_presets(fg_box_t *b, int d)
@@ -1559,12 +1559,12 @@ static void enc_presets(fg_box_t *b, int d)
         b->saved_preset = 1;
         if (d < 0) {
             int k = ub_shown(b, t, m);
-            if (k < 0) { show_ov(b, "BORRAR", "SOLO TUS SONIDOS", 256); return; }
+            if (k < 0) { show_ov(b, "DELETE", "ONLY YOUR SOUNDS", 256); return; }
             char nm[12]; scpy(nm, UB[k].name, sizeof nm);
             for (unsigned i = (unsigned)k; i + 1u < UBN; i++) UB[i] = UB[i + 1];
             UBN--; ub_dirty = 1; ub_flush(b);
             if (b->preset_idx[t][m]) b->preset_idx[t][m]--;
-            show_ov(b, "SONIDO BORRADO", raw(nm), 256);
+            show_ov(b, "SOUND DELETED", raw(nm), 256);
             return;
         }
         save_sound(b);
@@ -1611,8 +1611,8 @@ static void rand_sound(fg_box_t *b)
     if (is_samp(b, t)) { o[1] = p[1]; o[6] = p[6]; }        /* SAMPLE: el mismo sample y el mismo MODO */
     for (unsigned j = 0; j < 8; j++) { b->s.p[t][m][j] = o[j]; send_param(b, t, m, j); }
     clear_acc(b);
-    char lab[44]; scpy(lab, TN[t], sizeof lab); scat(lab, " · AL AZAR", sizeof lab);
-    show_ov(b, lab, "SONIDO", -1);
+    char lab[44]; scpy(lab, TN[t], sizeof lab); scat(lab, " · RANDOM\3b", sizeof lab);
+    show_ov(b, lab, "SOUND", -1);
     audition(b, -1); mark(b);
 }
 
@@ -1686,8 +1686,8 @@ static void rand_rhythm(fg_box_t *b)
     resume_audio(b);
     b->rtrk_sum = trk_sum(tr);
     b->s.eu[b->s.cur][t][0] = 0; b->s.has_hand[b->s.cur] &= (uint8_t)~(1u << t);
-    char lab[44]; scpy(lab, TN[t], sizeof lab); scat(lab, " · AL AZAR", sizeof lab);
-    show_ov(b, lab, "PATRÓN", -1);
+    char lab[44]; scpy(lab, TN[t], sizeof lab); scat(lab, " · RANDOM\3b", sizeof lab);
+    show_ov(b, lab, "PATTERN", -1);
     mark(b);
 }
 
@@ -1701,7 +1701,7 @@ static void init_sound(fg_box_t *b)
     b->s.azar[t] = 0; post(b, M_AZAR, t, 0, 0, 0);
     b->pn = 0; clear_acc(b);
     char lab[44]; scpy(lab, TN[t], sizeof lab); scat(lab, " · ", sizeof lab); scat(lab, MN(b, t), sizeof lab);
-    show_ov(b, lab, "INICIALIZADO", 256);
+    show_ov(b, lab, "INITIALIZED", 256);
     audition(b, -1); mark(b);
 }
 /* SCL 1 s: la pista vacía (su largo y velocidad se quedan); una blanca 1 s en PATRONES: ese patrón vacío (su sonido se queda) */
@@ -1715,8 +1715,8 @@ static void clear_track(fg_box_t *b)
     tr->len = len; tr->spd = spd;
     resume_audio(b);
     b->s.eu[b->s.cur][t][0] = 0; b->s.has_hand[b->s.cur] &= (uint8_t)~(1u << t);
-    char lab[44]; scpy(lab, TN[t], sizeof lab); scat(lab, " · PATRÓN ", sizeof lab); cati(lab, b->s.cur + 1, sizeof lab);
-    show_ov(b, lab, "PISTA VACÍA", 0); mark(b);
+    char lab[44]; scpy(lab, TN[t], sizeof lab); scat(lab, " · PATTERN ", sizeof lab); cati(lab, b->s.cur + 1, sizeof lab);
+    show_ov(b, lab, "TRACK CLEARED", 0); mark(b);
 }
 static void clear_pattern(fg_box_t *b, unsigned p)
 {
@@ -1724,8 +1724,8 @@ static void clear_pattern(fg_box_t *b, unsigned p)
     for (unsigned t = 0; t < 8; t++) fg_seq_clear_track(&b->Q.pat[p].tr[t]);
     resume_audio(b);
     fg_zero(b->s.eu[p], sizeof b->s.eu[p]); b->s.has_hand[p] = 0;
-    char lab[44]; scpy(lab, "PATRÓN ", sizeof lab); cati(lab, (int)p + 1, sizeof lab);
-    show_ov(b, lab, "VACÍO", 0); mark(b);
+    char lab[44]; scpy(lab, "PATTERN ", sizeof lab); cati(lab, (int)p + 1, sizeof lab);
+    show_ov(b, lab, "EMPTY", 0); mark(b);
 }
 /* ENV 1 s: la mezcla de la pista como al empezar (las dos páginas) */
 static void reset_mix(fg_box_t *b)
@@ -1734,27 +1734,27 @@ static void reset_mix(fg_box_t *b)
     static const uint8_t M2[4] = {64, 0, 0, 64};               /* FILTRO abierto, sin ANCHO ni SATURA, SIDECHAIN de siempre */
     for (unsigned i = 0; i < 4; i++) { b->s.mix[t][i] = MIX0[t][i]; post(b, M_MIX, t, i, 0, MIX0[t][i]); }
     for (unsigned i = 0; i < 4; i++) { b->s.mix2[t][i] = t == 0 && i == 3 ? 0 : M2[i]; post(b, M_MIX, t, 4 + i, 0, b->s.mix2[t][i]); }
-    show_ov(b, TN[t], "MEZCLA INICIAL", 256); mark(b);
+    show_ov(b, TN[t], "INITIAL MIX", 256); mark(b);
 }
 static void reset_fx(fg_box_t *b)
 {
     for (unsigned i = 0; i < 8; i++) { b->s.fx[i] = FXDEF[i]; post(b, M_FX, 0, i, 0, FXDEF[i]); }
     b->perf = b->latch = b->perf_held = 0; send_perf(b);   /* (y los de performance, apagados) */
-    show_ov(b, "EFECTOS", "INICIALIZADOS", 256); mark(b);
+    show_ov(b, "EFFECTS", "INITIALIZED\3b", 256); mark(b);
 }
 static void reset_lfo(fg_box_t *b)
 {
     unsigned t = b->sel;
     b->s.lfo[t][2] = 0; b->s.lfo2[t][2] = 0;
     send_lfo(b, t); send_lfo2(b, t);
-    show_ov(b, TN[t], "SIN LFO", 0); mark(b);
+    show_ov(b, TN[t], "NO LFO", 0); mark(b);
 }
 static void reset_glo(fg_box_t *b)
 {
     b->s.swing = 0; post(b, M_SWING, 0, 0, 0, 0);
     b->s.transp = 0; post(b, M_TRANSP, 0, 0, 0, 0);
     b->s.scale = 1;
-    show_ov(b, "SWING, NOTA BASE Y ESCALA", "INICIALIZADOS", 256); mark(b);
+    show_ov(b, "SWING, ROOT & SCALE\3b", "INITIALIZED\3b", 256); mark(b);
 }
 /* SOSTENER sin ARP: lo que se soltó deja de sonar (otra nota, o SOSTENER apagado) */
 static void hold_release(fg_box_t *b, unsigned t)
@@ -1773,14 +1773,14 @@ static void reset_arp(fg_box_t *b)
     fg_copy(b->s.arp[t], A0, 4); fg_copy(b->s.arp2[t], A2, 4);
     hold_release(b, t);
     send_arp(b, t);
-    show_ov(b, TN[t], "ARP INICIAL", 0); mark(b);
+    show_ov(b, TN[t], "ARP RESET", 0); mark(b);
 }
 /* REC 1 s: la automatización grabada de la pista, fuera */
 static void clear_auto(fg_box_t *b)
 {
     fg_track_t *tr = TRK(b);
     for (unsigned s = 0; s < 32; s++) for (unsigned i = 0; i < 4; i++) tr->st[s].au[i] = FG_NONE;
-    show_ov(b, "AUTOMATIZACIÓN", "BORRADA", 0); mark(b);
+    show_ov(b, "AUTOMATION", "CLEARED", 0); mark(b);
 }
 /* SCL pág. 2, MOVER: los pasos de la pista corridos uno (con todo lo que traen), dentro de su largo */
 static void move_steps(fg_box_t *b, int d)
@@ -1855,11 +1855,11 @@ static void undo_step(fg_box_t *b, int redo)
 {
     char v[28];
     if (b->u_dirty) undo_commit(b);
-    if (redo ? b->u_i + 1u >= b->u_n : b->u_i == 0) { show_ov(b, redo ? "REHACER" : "DESHACER", "NO HAY MÁS", 0); return; }
+    if (redo ? b->u_i + 1u >= b->u_n : b->u_i == 0) { show_ov(b, redo ? "REDO" : "UNDO", "NO MORE", 0); return; }
     b->u_i = (uint8_t)(redo ? b->u_i + 1u : b->u_i - 1u);
     snap_restore(b, b->undo[b->u_i], b->u_len[b->u_i]);
-    v[0] = 0; cati(v, b->u_i + 1, sizeof v); scat(v, " DE ", sizeof v); cati(v, b->u_n, sizeof v);
-    show_ov(b, redo ? "REHACER" : "DESHACER", v, b->u_n > 1 ? b->u_i * 256 / (b->u_n - 1) : 256);
+    v[0] = 0; cati(v, b->u_i + 1, sizeof v); scat(v, " OF ", sizeof v); cati(v, b->u_n, sizeof v);
+    show_ov(b, redo ? "REDO" : "UNDO", v, b->u_n > 1 ? b->u_i * 256 / (b->u_n - 1) : 256);
 }
 
 /* ---- botones ----
@@ -1906,8 +1906,8 @@ static void auto_save(fg_box_t *b);
 #define LONG_BTNS (1u << FB_EDIT | 1u << FB_SCL | 1u << FB_ENV | 1u << FB_FX | 1u << FB_LFO | 1u << FB_GLO | 1u << FB_ARP | 1u << FB_REC)
 #define LONG_WARN 400u
 static const uint8_t LONG_ID[8] = {FB_EDIT, FB_SCL, FB_ENV, FB_FX, FB_LFO, FB_GLO, FB_ARP, FB_REC};
-static const char *const LONG_WHAT[8] = {"SONIDO INICIAL", "VACIAR PISTA", "MEZCLA INICIAL", "EFECTOS INICIALES", "QUITAR LFO",
-                                         "GLOBALES INICIALES", "ARP INICIAL", "BORRAR AUTOMATIZACIÓN"};
+static const char *const LONG_WHAT[8] = {"INITIAL SOUND", "CLEAR TRACK", "INITIAL MIX", "INITIAL EFFECTS", "REMOVE LFO",
+                                         "RESET GLOBALS", "ARP RESET", "CLEAR AUTOMATION"};
 static uint32_t long_ms(unsigned id) { return id == FB_SCL || id == FB_EDIT || id == FB_REC ? 1500u : 1000u; }
 static int long_ok(const fg_box_t *b, unsigned id)       /* ¿este botón, sostenido así, va a inicializar? */
 {
@@ -1918,8 +1918,8 @@ static int long_ok(const fg_box_t *b, unsigned id)       /* ¿este botón, soste
 }
 static void undo_hint(fg_box_t *b)                       /* el aviso de lo que se inicializó, con cómo deshacerlo */
 {
-    static const char H[] = "DESHACER: HOME + OCT-";
-    unsigned n = 0, h = sizeof H - 1u;
+    static const char H[] = "UNDO: HOME + OCT-";
+    unsigned n = 0, h = 21u;                             /* (room for its longest translation: DESHACER/DESFAZER, 21 bytes) */
     while (b->ov.label[n]) n++;
     if (n + 5u + h < sizeof b->ov.label) { scat(b->ov.label, " · ", sizeof b->ov.label); scat(b->ov.label, H, sizeof b->ov.label); }
     else scpy(b->ov.label, H, sizeof b->ov.label);
@@ -1932,7 +1932,7 @@ static void long_press(fg_box_t *b)
         if (!long_ok(b, id)) continue;
         uint32_t el = b->now - b->press_ms[id], need = long_ms(id);
         if (el < LONG_WARN) continue;
-        if (el < need) { show_ov(b, "MANTÉN PARA", LONG_WHAT[k], (int)((el - LONG_WARN) * 256u / (need - LONG_WARN))); continue; }
+        if (el < need) { show_ov(b, "HOLD FOR", LONG_WHAT[k], (int)((el - LONG_WARN) * 256u / (need - LONG_WARN))); continue; }
         b->long_done |= (uint16_t)(1u << id);
         switch (id) {
         case FB_EDIT: init_sound(b); break;
@@ -1964,7 +1964,7 @@ void fg_box_enc(fg_box_t *b, unsigned role, int d)
         b->s.model[t] = (uint8_t)ord_at(t, k);
         post(b, M_MODEL, t, b->s.model[t], 0, 0);
         clear_acc(b);
-        char lab[32]; scpy(lab, TN[t], sizeof lab); scat(lab, " · MOTOR", sizeof lab);
+        char lab[32]; scpy(lab, TN[t], sizeof lab); scat(lab, " · ENGINE", sizeof lab);
         show_ov(b, lab, MN(b, t), n > 1 ? (int)(k * 256u / (n - 1u)) : 0);
         audition(b, -1); mark(b);
         return; }
@@ -2019,7 +2019,7 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
         b->down &= (uint16_t)~(1u << id);
         if ((LONG_BTNS >> id & 1u) && !(b->long_done >> id & 1u) && !(b->used_btn >> id & 1u) && b->now - b->press_ms[id] >= 300u) {
             b->used_btn |= (uint16_t)(1u << id); b->ov.until = 0;   /* (lo sostuvo y lo soltó antes de tiempo: nada) */
-            if (b->now - b->press_ms[id] >= LONG_WARN && !b->wdown && !b->bdown && !held(b, FB_HOME)) { show_ov(b, "MANTÉN PARA", "CANCELADO", 0); b->ov.until = b->now + 900u; }
+            if (b->now - b->press_ms[id] >= LONG_WARN && !b->wdown && !b->bdown && !held(b, FB_HOME)) { show_ov(b, "HOLD FOR", "CANCELLED", 0); b->ov.until = b->now + 900u; }
         }
         switch (id) {
         case FB_FX:                                      /* FX se abre al soltarlo, si no se usó para un efecto */
@@ -2053,7 +2053,7 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
                     if (!b->playing) b->cursor = 0;
                     if (b->seqmode) { b->seqmode = 0; b->oct = 0; b->nhw = 0; }
                     if (keys_page(b) || b->page == PG_PASO) set_page(b, PG_EDIT);
-                    show_ov(b, "REC", "TOCAR", -1);
+                    show_ov(b, "REC", "PLAY", -1);
                 }
             }
             break;
@@ -2076,7 +2076,7 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
             for (unsigned k = 0; k < nhs; k++) for (unsigned i = lo; i < hi; i++) tr->st[hs[k]].lk[i] = FG_NONE;
             b->used_w |= b->wdown;
             b->used_btn |= (uint16_t)(1u << id);
-            show_ov(b, "LOCKS", "BORRADOS", 0); mark(b);
+            show_ov(b, "LOCKS", "CLEARED\3b", 0); mark(b);
             return;
         }
         if (pg == PG_FX) return;                         /* (FX sostenido + blancas son los efectos: se abre al soltarlo) */
@@ -2084,7 +2084,7 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
             if (b->seqmode) { b->seqmode = 0; b->oct = 0; b->nhw = 0; }
         }
         set_page(b, (unsigned)pg);
-        if (pg == PG_ARP && !is_synth(b->sel)) show_ov(b, TN[b->sel], "TOCAR", -1);
+        if (pg == PG_ARP && !is_synth(b->sel)) show_ov(b, TN[b->sel], "PLAY", -1);
         return;
     }
     switch (id) {
@@ -2099,7 +2099,7 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
         else {
             b->seqmode = 1; b->oct = 0;
             if (keys_page(b) || b->page == PG_ARP) set_page(b, PG_EDIT);
-            show_ov(b, "SEQ", "PASOS", -1);
+            show_ov(b, "SEQ", "STEPS", -1);
         }
         break;
     case FB_PLAY:
@@ -2113,11 +2113,11 @@ void fg_box_button(fg_box_t *b, unsigned id, int down)
             int pages = (TRK(b)->len + 15) / 16;
             b->sp = (uint8_t)clampi(b->sp + d, 0, pages - 1);
             v[0] = 0; cati(v, b->sp * 16 + 1, sizeof v); scat(v, "–", sizeof v); cati(v, clampi(b->sp * 16 + 16, 1, TRK(b)->len), sizeof v);
-            show_ov(b, "PASOS", v, b->sp * 256);
+            show_ov(b, "STEPS", v, b->sp * 256);
         } else {
             b->oct = (int8_t)clampi(b->oct + d, -2, 2);
             v[0] = 0; catsi(v, b->oct, sizeof v);
-            show_ov(b, "OCTAVA", v, (b->oct + 2) * 64);
+            show_ov(b, "OCTAVE", v, (b->oct + 2) * 64);
         }
         break; }
     }
@@ -2157,13 +2157,13 @@ static void toggle_mute(fg_box_t *b, unsigned t)
     uint8_t m = (uint8_t)((b->has_pend ? b->pend : b->mute) ^ (1u << t));
     if (b->s.muteq && b->playing) { b->pend = m; b->has_pend = 1; post(b, M_MUTE, 0, m, b->solo, 0); }
     else { b->mute = m; b->has_pend = 0; send_mutes(b, 1); }
-    if (b->page != PG_ENV || held_b(b, BK_MUTE)) show_ov(b, TN[t], (m >> t) & 1u ? "SILENCIO" : "SUENA", (m >> t) & 1u ? 0 : 256);
+    if (b->page != PG_ENV || held_b(b, BK_MUTE)) show_ov(b, TN[t], (m >> t) & 1u ? "MUTED" : "PLAYING", (m >> t) & 1u ? 0 : 256);
 }
 static void toggle_solo(fg_box_t *b, unsigned t)
 {
     b->solo ^= (uint8_t)(1u << t);
     send_mutes(b, 1);
-    show_ov(b, TN[t], (b->solo >> t) & 1u ? "SOLO" : "SIN SOLO", (b->solo >> t) & 1u ? 256 : 0);
+    show_ov(b, TN[t], (b->solo >> t) & 1u ? "SOLO" : "NO SOLO", (b->solo >> t) & 1u ? 256 : 0);
 }
 
 static void copy_pattern(fg_box_t *b, unsigned from, unsigned to)
@@ -2236,19 +2236,19 @@ static void pats_press(fg_box_t *b, unsigned i)
 {
     char v[24], q[32];
     if (i >= FBX_NP) return;
-    v[0] = 0; scpy(v, "PATRÓN ", sizeof v); cati(v, (int)i + 1, sizeof v);
+    v[0] = 0; scpy(v, "PATTERN ", sizeof v); cati(v, (int)i + 1, sizeof v);
     if (held(b, FB_REC)) {
         b->used_btn |= 1u << FB_REC;
-        if (!armed(b, FBA_PDEL, i)) { scpy(q, "VACIAR ", sizeof q); scat(q, v, sizeof q); arm_ask(b, FBA_PDEL, i, q, "PRESIONA DE NUEVO"); return; }
+        if (!armed(b, FBA_PDEL, i)) { scpy(q, "CLEAR ", sizeof q); scat(q, v, sizeof q); arm_ask(b, FBA_PDEL, i, q, "PRESS AGAIN"); return; }
         b->arm = 0;
         empty_pattern(b, i);
         return;
     }
     b->arm = 0;
-    if (held_b(b, BK_COPY)) { b->copy_kind = 1; b->copy_idx = (int8_t)i; show_ov(b, "COPIADO", v, 0); return; }
+    if (held_b(b, BK_COPY)) { b->copy_kind = 1; b->copy_idx = (int8_t)i; show_ov(b, "COPIED", v, 0); return; }
     if (held_b(b, BK_PASTE)) {
-        if (b->copy_kind != 1) { show_ov(b, "PEGAR", "COPIA UN PATRÓN", 0); return; }
-        copy_pattern(b, (unsigned)b->copy_idx, i); show_ov(b, "PEGADO", v, 256); mark(b);
+        if (b->copy_kind != 1) { show_ov(b, "PASTE", "COPY A PATTERN FIRST", 0); return; }
+        copy_pattern(b, (unsigned)b->copy_idx, i); show_ov(b, "PASTED", v, 256); mark(b);
         return;
     }
     if (b->s.chain_on) { b->s.chain_on = 0; send_chain(b, 0); }
@@ -2261,7 +2261,7 @@ static void pats_press(fg_box_t *b, unsigned i)
  * escribe nada: solo dice cómo se guarda. Lo que escribe la flash, tocando, espera a que pares (fl_run) */
 static void slot_name(char *v, unsigned cap, const char *pre, unsigned i, const char *post)
 {
-    scpy(v, pre, cap); scat(v, "RANURA ", cap); cati(v, (int)i + 1, cap); scat(v, post, cap);
+    scpy(v, pre, cap); scat(v, "SLOT ", cap); cati(v, (int)i + 1, cap); scat(v, post, cap);
 }
 static int fl_later(fg_box_t *b, unsigned what, unsigned i, unsigned src)
 {
@@ -2269,7 +2269,7 @@ static int fl_later(fg_box_t *b, unsigned what, unsigned i, unsigned src)
     if (!b->playing) return 0;
     b->fl_pend = (uint8_t)what; b->fl_i = (uint8_t)i; b->fl_src = (uint8_t)src;
     slot_name(v, sizeof v, "", i, "");
-    show_ov(b, v, what == FBA_DEL ? "SE BORRARÁ AL PARAR" : "SE GUARDARÁ AL PARAR", -1);
+    show_ov(b, v, what == FBA_DEL ? "DELETES WHEN YOU STOP" : "SAVES WHEN YOU STOP", -1);
     return 1;
 }
 static void slot_save(fg_box_t *b, unsigned i)
@@ -2278,16 +2278,16 @@ static void slot_save(fg_box_t *b, unsigned i)
     if (fl_later(b, FBA_SAVE, i, 0)) return;
     if (save_project(b, i)) return;
     b->proj_slot = (uint8_t)(i + 1u); b->pdirty = 0; b->dirty = 1; b->dirty_ms = b->now;   /* (el autoguardado recuerda la ranura) */
-    slot_name(v, sizeof v, "", i, ""); show_ov(b, "GUARDADO EN", v, 256);
+    slot_name(v, sizeof v, "", i, ""); show_ov(b, "SAVED TO", v, 256);
 }
 static void slot_delete(fg_box_t *b, unsigned i)
 {
     char v[24];
     if (fl_later(b, FBA_DEL, i, 0)) return;
-    if (!b->store_write || !px_take_buf(1) || b->store_write(i, pack_buf, 0)) { show_ov(b, "BORRAR", "NO SE PUDO", 0); return; }
+    if (!b->store_write || !px_take_buf(1) || b->store_write(i, pack_buf, 0)) { show_ov(b, "DELETE", "COULDN'T", 0); return; }
     b->slots &= (uint16_t)~(1u << i);
     if (b->proj_slot == i + 1u) { b->proj_slot = 0; b->dirty = 1; b->dirty_ms = b->now; }
-    slot_name(v, sizeof v, "", i, ""); show_ov(b, v, "BORRADA", 0);
+    slot_name(v, sizeof v, "", i, ""); show_ov(b, v, "CLEARED", 0);
 }
 static void slot_paste(fg_box_t *b, unsigned from, unsigned to)
 {
@@ -2295,10 +2295,10 @@ static void slot_paste(fg_box_t *b, unsigned from, unsigned to)
     uint32_t n = 0;
     if (fl_later(b, FBA_PASTE, to, from)) return;
     if (!b->store_write || !b->store_read || !px_take_buf(1) || b->store_read(from, pack_buf, sizeof pack_buf, &n) || !n ||
-        b->store_write(to, pack_buf, n)) { show_ov(b, "PEGAR", "NO SE PUDO", 0); return; }
+        b->store_write(to, pack_buf, n)) { show_ov(b, "PASTE", "COULDN'T", 0); return; }
     b->slots |= (uint16_t)(1u << to);
     if (b->proj_slot == to + 1u) { b->proj_slot = 0; b->dirty = 1; b->dirty_ms = b->now; }   /* (ya no es este proyecto) */
-    slot_name(v, sizeof v, "", to, ""); show_ov(b, "PEGADO EN", v, 256);
+    slot_name(v, sizeof v, "", to, ""); show_ov(b, "PASTED TO", v, 256);
 }
 /* al parar: lo que se pidió tocando */
 static void fl_run(fg_box_t *b)
@@ -2313,10 +2313,10 @@ static void fl_run(fg_box_t *b)
 static void auto_save(fg_box_t *b)
 {
     char v[24];
-    if (b->proj_slot) slot_name(v, sizeof v, "", b->proj_slot - 1u, ""); else scpy(v, "SAVE + BLANCA GUARDA", sizeof v);
-    if (b->playing) { show_ov(b, "AUTOGUARDADO AL PARAR", v, -1); return; }
+    if (b->proj_slot) slot_name(v, sizeof v, "", b->proj_slot - 1u, ""); else scpy(v, "SAVE + WHITE SAVES", sizeof v);
+    if (b->playing) { show_ov(b, "AUTOSAVE WHEN YOU STOP", v, -1); return; }
     if (b->dirty && save_project(b, FBX_SLOTS)) return;
-    show_ov(b, "AUTOGUARDADO", v, -1);
+    show_ov(b, "AUTOSAVED", v, -1);
 }
 /* una ranura vacía, abierta: el proyecto de cero (lo de fábrica, sin patrones), que va a esa ranura con SAVE + su número.
  * Los sonidos TUYOS se quedan */
@@ -2338,8 +2338,8 @@ static void new_project(fg_box_t *b, unsigned slot)
     mark(b);
     b->proj_slot = (uint8_t)(slot + 1u); b->pdirty = 1;   /* (no está escrito: SAVE + su número) */
     undo_reset(b);
-    v[0] = 0; scpy(v, "RANURA ", sizeof v); cati(v, (int)slot + 1, sizeof v);
-    show_ov(b, "PROYECTO NUEVO", v, 256);
+    v[0] = 0; scpy(v, "SLOT ", sizeof v); cati(v, (int)slot + 1, sizeof v);
+    show_ov(b, "NEW PROJECT", v, 256);
 }
 static void slots_press(fg_box_t *b, unsigned i)
 {
@@ -2348,40 +2348,40 @@ static void slots_press(fg_box_t *b, unsigned i)
     slot_name(v, sizeof v, "", i, "");
     if (held(b, FB_SAVE)) {
         b->used_btn |= 1u << FB_SAVE;
-        if (full && !armed(b, FBA_SAVE, i)) { slot_name(q, sizeof q, "GUARDAR ENCIMA DE ", i, ""); arm_ask(b, FBA_SAVE, i, q, "PRESIONA DE NUEVO"); return; }
+        if (full && !armed(b, FBA_SAVE, i)) { slot_name(q, sizeof q, "OVERWRITE ", i, ""); arm_ask(b, FBA_SAVE, i, q, "PRESS AGAIN"); return; }
         b->arm = 0; slot_save(b, i);
         return;
     }
     if (held(b, FB_REC)) {
         b->used_btn |= 1u << FB_REC;
-        if (!full) { b->arm = 0; show_ov(b, v, "VACÍA", -1); return; }
-        if (!armed(b, FBA_DEL, i)) { slot_name(q, sizeof q, "BORRAR ", i, ""); arm_ask(b, FBA_DEL, i, q, "DE NUEVO PARA BORRAR"); return; }
+        if (!full) { b->arm = 0; show_ov(b, v, "EMPTY\3b", -1); return; }
+        if (!armed(b, FBA_DEL, i)) { slot_name(q, sizeof q, "DELETE ", i, ""); arm_ask(b, FBA_DEL, i, q, "AGAIN TO DELETE"); return; }
         b->arm = 0; slot_delete(b, i);
         return;
     }
     if (held_b(b, BK_COPY)) {
         b->arm = 0;
-        if (!full) { show_ov(b, v, "VACÍA", -1); return; }
-        b->copy_kind = 4; b->copy_idx = (int8_t)i; show_ov(b, "COPIADO", v, 0);
+        if (!full) { show_ov(b, v, "EMPTY\3b", -1); return; }
+        b->copy_kind = 4; b->copy_idx = (int8_t)i; show_ov(b, "COPIED", v, 0);
         return;
     }
     if (held_b(b, BK_PASTE)) {
-        if (b->copy_kind != 4) { b->arm = 0; show_ov(b, "PEGAR", "COPIA UNA RANURA", 0); return; }
-        if ((unsigned)b->copy_idx == i) { b->arm = 0; show_ov(b, v, "ES LA COPIADA", -1); return; }
-        if (full && !armed(b, FBA_PASTE, i)) { slot_name(q, sizeof q, "GUARDAR ENCIMA DE ", i, ""); arm_ask(b, FBA_PASTE, i, q, "PRESIONA DE NUEVO"); return; }
+        if (b->copy_kind != 4) { b->arm = 0; show_ov(b, "PASTE", "COPY A SLOT FIRST", 0); return; }
+        if ((unsigned)b->copy_idx == i) { b->arm = 0; show_ov(b, v, "THAT'S THE COPIED ONE", -1); return; }
+        if (full && !armed(b, FBA_PASTE, i)) { slot_name(q, sizeof q, "OVERWRITE ", i, ""); arm_ask(b, FBA_PASTE, i, q, "PRESS AGAIN"); return; }
         b->arm = 0; slot_paste(b, (unsigned)b->copy_idx, i);
         return;
     }
     if (held(b, FB_HOME)) b->used_btn |= 1u << FB_HOME;  /* (HOME + blanca ya no guarda encima) */
     if (!full) {                                         /* vacía: dos veces, un proyecto de cero */
         if (armed(b, FBA_NEW, i)) { b->arm = 0; new_project(b, i); return; }
-        if (b->pdirty) scpy(q, "CAMBIOS SIN GUARDAR", sizeof q); else slot_name(q, sizeof q, "", i, " VACÍA");
-        arm_ask(b, FBA_NEW, i, q, "DE NUEVO PARA EMPEZAR");
+        if (b->pdirty) scpy(q, "UNSAVED CHANGES", sizeof q); else slot_name(q, sizeof q, "", i, " EMPTY\3b");
+        arm_ask(b, FBA_NEW, i, q, "AGAIN TO START");
         return;
     }
     if (armed(b, FBA_OPEN, i)) { b->arm = 0; load_project(b, i); return; }
-    if (b->pdirty) scpy(q, "CAMBIOS SIN GUARDAR", sizeof q); else slot_name(q, sizeof q, "ABRIR ", i, "");
-    arm_ask(b, FBA_OPEN, i, q, "PRESIONA DE NUEVO");
+    if (b->pdirty) scpy(q, "UNSAVED CHANGES", sizeof q); else slot_name(q, sizeof q, "OPEN ", i, "");
+    arm_ask(b, FBA_OPEN, i, q, "PRESS AGAIN");
 }
 
 /* un paso: tocar lo prende o lo apaga. Con FILL se ve y se edita el patrón como suena en el fill: lo que se
@@ -2413,11 +2413,11 @@ static void white_press(fg_box_t *b, unsigned i)
     if (b->page == PG_SLOTS) { slots_press(b, i); return; }
     if (held(b, FB_HOME)) {                              /* HOME + blancas: ese patrón; varias en orden, la cadena */
         b->used_btn |= 1u << FB_HOME;
-        if (i >= FBX_NP) { show_ov(b, "PATRÓN", "NO HAY", 0); return; }
+        if (i >= FBX_NP) { show_ov(b, "PATTERN", "NONE\3b", 0); return; }
         if (b->nhome < 16) b->home_list[b->nhome++] = (uint8_t)i;
         v[0] = 0;
         for (unsigned k = 0; k < b->nhome; k++) { if (k) scat(v, " › ", sizeof v); cati(v, b->home_list[k] + 1, sizeof v); }
-        show_ov(b, b->nhome > 1 ? "CADENA" : "PATRÓN", v, (int)(i * 256u / 15u));
+        show_ov(b, b->nhome > 1 ? "CHAIN" : "PATTERN", v, (int)(i * 256u / 15u));
         return;
     }
     switch (b->page) {
@@ -2429,10 +2429,10 @@ static void white_press(fg_box_t *b, unsigned i)
         fg_track_t *tr = TRK(b);
         unsigned s = b->sp * 16u + i;
         if (s >= tr->len) return;
-        v[0] = 0; scpy(v, "PASO ", sizeof v); cati(v, (int)s + 1, sizeof v);
-        if (held_b(b, BK_COPY)) { b->copy_kind = 2; b->copy_idx = (int8_t)s; b->copy_st = tr->st[s]; show_ov(b, "COPIADO", v, 0); }
-        else if (b->copy_kind != 2) show_ov(b, "PEGAR", "COPIA UN PASO", 0);
-        else { tr->st[s] = b->copy_st; show_ov(b, "PEGADO", v, 256); mark(b); }
+        v[0] = 0; scpy(v, "STEP ", sizeof v); cati(v, (int)s + 1, sizeof v);
+        if (held_b(b, BK_COPY)) { b->copy_kind = 2; b->copy_idx = (int8_t)s; b->copy_st = tr->st[s]; show_ov(b, "COPIED", v, 0); }
+        else if (b->copy_kind != 2) show_ov(b, "PASTE", "COPY A STEP FIRST", 0);
+        else { tr->st[s] = b->copy_st; show_ov(b, "PASTED", v, 256); mark(b); }
         return;
     }
     if (!b->seqmode) { b->note_w |= (uint16_t)(1u << i); play_note(b, i); return; }
@@ -2477,13 +2477,13 @@ static void black_press(fg_box_t *b, unsigned i)
     b->bdown |= (uint16_t)(1u << i);
     if (i >= 8) return;
     if (held_b(b, BK_MUTE)) { toggle_mute(b, i); return; }
-    if (held_b(b, BK_COPY)) { b->copy_kind = 3; b->copy_idx = (int8_t)i; b->copy_pat = b->s.cur; show_ov(b, "COPIADO", TN[i], 0); return; }
+    if (held_b(b, BK_COPY)) { b->copy_kind = 3; b->copy_idx = (int8_t)i; b->copy_pat = b->s.cur; show_ov(b, "COPIED", TN[i], 0); return; }
     if (held_b(b, BK_PASTE)) {
-        if (b->copy_kind != 3) { show_ov(b, "PEGAR", "COPIA UNA PISTA", 0); return; }
+        if (b->copy_kind != 3) { show_ov(b, "PASTE", "COPY A TRACK FIRST", 0); return; }
         pause_audio(b);
         b->Q.pat[b->s.cur].tr[i] = b->Q.pat[b->copy_pat].tr[b->copy_idx];
         resume_audio(b);
-        show_ov(b, "PEGADO", TN[i], 256); mark(b);
+        show_ov(b, "PASTED", TN[i], 256); mark(b);
         return;
     }
     select_track(b, i);
@@ -2548,7 +2548,7 @@ void fg_box_tick(fg_box_t *b, uint32_t now)
     }
     if (tip_due && !b->intro && now - b->intro_t0 > 3200u) {   /* una vez (la primera vez que arranca la 0.10): los gestos nuevos */
         tip_due = 0;
-        show_ov(b, "SAVE + 1 A 16 PARA GUARDAR", "REC + 1 A 16 PARA BORRAR", -1);
+        show_ov(b, "SAVE + 1 TO 16 SAVES", "REC + 1 TO 16 DELETES", -1);
         b->ov.until = now + 6000u;
         b->tip_seen = 1; dev_dirty = 1;
     }
@@ -2588,7 +2588,7 @@ void fg_box_midi_in(fg_box_t *b, uint8_t st, uint8_t d1, uint8_t d2)
         if (d1 >= FBX_NP) return;
         if (b->s.chain_on) { b->s.chain_on = 0; send_chain(b, 0); }
         queue_pat(b, d1);
-        scpy(val, "PATRÓN ", sizeof val); cati(val, d1 + 1, sizeof val);
+        scpy(val, "PATTERN ", sizeof val); cati(val, d1 + 1, sizeof val);
         show_ov(b, "MIDI", val, d1 * 256 / (FBX_NP - 1)); mark(b);
         return;
     }
@@ -2598,7 +2598,7 @@ void fg_box_midi_in(fg_box_t *b, uint8_t st, uint8_t d1, uint8_t d2)
     if (d1 >= 16 && d1 <= 23) {                          /* las 8 perillas del motor de la pista */
         unsigned i = d1 - 16u, m = b->s.model[t];
         b->s.p[t][m][i] = d2; send_param(b, t, m, i);
-        if (i == 7) scat(lab, "NIVEL", sizeof lab); else scat(lab, PL(b, t, i), sizeof lab);
+        if (i == 7) scat(lab, "LEVEL", sizeof lab); else scat(lab, PL(b, t, i), sizeof lab);
         if (i == 7) { val[0] = 0; cati(val, d2, sizeof val); } else fmt_param(b, t, i, d2, 0, val, sizeof val);
     } else if (mx >= 0) {
         b->s.mix[t][mx] = d2; post(b, M_MIX, t, (unsigned)mx, 0, d2);
@@ -3177,11 +3177,11 @@ int fg_box_unpack(fg_box_t *b, const uint8_t *buf, uint32_t len)
 /* 0 = guardado; si no, ya dijo por qué en la pantalla */
 static int save_project(fg_box_t *b, unsigned slot)
 {
-    if (!b->store_write) { show_ov(b, "GUARDAR", "SIN MEMORIA", 0); return -1; }
+    if (!b->store_write) { show_ov(b, "SAVE", "NO MEMORY", 0); return -1; }
     if (!px_take_buf(slot < FBX_SLOTS)) return -1;       /* (el autoguardado espera a que la app termine) */
     uint32_t n = fg_box_pack(b, pack_buf, slot < FBX_SLOTS ? FBX_PROJ_MAX : FBX_AUTO_MAX);
-    if (!n) { show_ov(b, "BORRA PASOS O PATRONES", "NO CABE", 0); b->retry_ms = b->now + 30000u; return -1; }
-    if (b->store_write(slot, pack_buf, n)) { show_ov(b, "GUARDAR", "FALLÓ", 0); b->retry_ms = b->now + 30000u; return -1; }
+    if (!n) { show_ov(b, "DELETE STEPS OR PATTERNS", "DOESN'T FIT", 0); b->retry_ms = b->now + 30000u; return -1; }
+    if (b->store_write(slot, pack_buf, n)) { show_ov(b, "SAVE", "FAILED", 0); b->retry_ms = b->now + 30000u; return -1; }
     if (slot < FBX_SLOTS) b->slots |= (uint16_t)(1u << slot);
     if (slot == FBX_SLOTS) b->dirty = 0;
     return 0;
@@ -3191,8 +3191,8 @@ static void load_project(fg_box_t *b, unsigned slot)
     uint32_t n = 0;
     char v[24];
     px_take_buf(1);
-    if (!b->store_read || b->store_read(slot, pack_buf, sizeof pack_buf, &n) || fg_box_unpack(b, pack_buf, n)) { show_ov(b, "ABRIR", "NO SE PUDO", 0); return; }
-    if (slot < FBX_SLOTS) { v[0] = 0; scpy(v, "RANURA ", sizeof v); cati(v, (int)slot + 1, sizeof v); show_ov(b, "ABIERTO", v, 256); }
+    if (!b->store_read || b->store_read(slot, pack_buf, sizeof pack_buf, &n) || fg_box_unpack(b, pack_buf, n)) { show_ov(b, "OPEN\3b", "COULDN'T", 0); return; }
+    if (slot < FBX_SLOTS) { v[0] = 0; scpy(v, "SLOT ", sizeof v); cati(v, (int)slot + 1, sizeof v); show_ov(b, "OPEN", v, 256); }
     mark(b);
     if (slot < FBX_SLOTS) { b->proj_slot = (uint8_t)(slot + 1u); b->pdirty = 0; }
     undo_reset(b);

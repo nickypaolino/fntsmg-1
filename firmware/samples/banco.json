@@ -7,13 +7,13 @@
    "origen": "generado"
   },
   {
-   "nombre": "808 LARGO",
+   "nombre": "808 LONG",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/bombos/808 LARGO.wav",
    "tasa": 11025,
    "origen": "generado"
   },
   {
-   "nombre": "ROTO",
+   "nombre": "BROKEN",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/bombos/ROTO.wav",
    "tasa": 11025,
    "origen": "generado"
@@ -25,13 +25,13 @@
    "origen": "generado"
   },
   {
-   "nombre": "CINTA",
+   "nombre": "TAPE",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/bombos/CINTA.wav",
    "tasa": 11025,
    "origen": "generado"
   },
   {
-   "nombre": "SECO",
+   "nombre": "DRY\u0003b",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/bombos/SECO.wav",
    "tasa": 44100,
    "origen": "generado"
@@ -64,63 +64,63 @@
  "texturas": [],
  "cajas": [
   {
-   "nombre": "CAJA P12",
+   "nombre": "SNARE P12",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P12.wav",
    "largo": 0.15,
    "tasa": 32000,
    "origen": "librería: Librería 1/PACKS/PACK 12/SNARE.wav"
   },
   {
-   "nombre": "CAJA P13",
+   "nombre": "SNARE P13",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P13.wav",
    "largo": 0.19,
    "tasa": 44100,
    "origen": "librería: Librería 1/PACKS/PACK 13/SNARE.WAV"
   },
   {
-   "nombre": "CAJA P22 GRAVE",
+   "nombre": "SNARE P22 LOW",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P22 GRAVE.wav",
    "largo": 0.2,
    "tasa": 44100,
    "origen": "librería: Librería 1/PACKS/PACK 22/SNARE 3.wav"
   },
   {
-   "nombre": "CAJA P23",
+   "nombre": "SNARE P23",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P23.wav",
    "largo": 0.27,
    "tasa": 22050,
    "origen": "librería: Librería 1/PACKS/PACK 23/SNARE.wav"
   },
   {
-   "nombre": "CAJA P17",
+   "nombre": "SNARE P17",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P17.wav",
    "largo": 0.16,
    "tasa": 44100,
    "origen": "librería: Librería 1/PACKS/PACK 17/SNARE.wav"
   },
   {
-   "nombre": "CAJA P12 B",
+   "nombre": "SNARE P12 B",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P12 B.wav",
    "largo": 0.13,
    "tasa": 32000,
    "origen": "librería: Librería 1/PACKS/PACK 12/SNARE 2.wav"
   },
   {
-   "nombre": "CAJA P10 B",
+   "nombre": "SNARE P10 B",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P10 B.wav",
    "largo": 0.22,
    "tasa": 44100,
    "origen": "librería: Librería 1/PACKS/PACK 10/SNARE 2.WAV"
   },
   {
-   "nombre": "CAJA P10",
+   "nombre": "SNARE P10",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P10.wav",
    "largo": 0.22,
    "tasa": 44100,
    "origen": "librería: Librería 1/PACKS/PACK 10/SNARE.wav"
   },
   {
-   "nombre": "CAJA P25",
+   "nombre": "SNARE P25",
    "archivo": "/Volumes/SSD-HUB/tools/fm1-groovebox/firmware/samples/candidatos/cajas/CAJA P25.wav",
    "largo": 0.23,
    "tasa": 44100,

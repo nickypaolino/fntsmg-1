@@ -4,13 +4,16 @@
 #include "fg_lang.h"
 int main(void)
 {
-    static const char *T[] = {"BOMBO", "RANURA 3", "SINTE A · PATRÓN 12", "\1CAJA", "CAJA · \1CAJA", "3 PALMAS", "1 DE 4", "SIERRA·CUAD",
-        "MANTÉN = GUARDAR ENCIMA", "1/16 TRESILLO", "−2 OCT 127", "DESTINO 2", "SAMPLE · BOMBOS", "NO CUPO EN 8 KB", "LOCK · 3 7", "ALGO QUE NO ESTÁ"};
+    static const char *T[] = {"KICK", "SLOT 3", "SYNTH A · PATTERN 12", "\1SNARE", "SNARE · \1SNARE", "3 CLAPS", "1 OF 4", "SAW·SQR",
+        "HOLD = OVERWRITE", "1/16 TRIPLET", "-2 OCT 127", "DEST 2", "SAMPLE · KICKS", "DIDN'T FIT IN 8 KB", "LOCK · 3 7", "SOMETHING NOT IN THE TABLE"};
     for (int l = 0; l < 3; l++) { fg_lang = (uint8_t)l; for (unsigned i = 0; i < sizeof T / sizeof *T; i++) { char o[44]; fg_tr(T[i], o, sizeof o); printf("%s%s", i ? " | " : "", o); } printf("\n"); }
     /* que ninguna traducción pase de 43 bytes (el búfer de la pantalla) */
     FILE *f = fopen("../../motores/tools/lang.tsv", "r"); char ln[512]; int bad = 0;
     while (fgets(ln, sizeof ln, f)) { if (ln[0] == '#') continue; char *a = strtok(ln, "\t\n"), *b = strtok(0, "\t\n"), *c = strtok(0, "\t\n");
-        for (int l = 1; l < 3; l++) { fg_lang = (uint8_t)l; char o[64]; fg_tr(a, o, sizeof o); const char *want = l == 1 ? b : c; if (strcmp(o, want)) { printf("MAL «%s» -> «%s» (quería «%s»)\n", a, o, want); bad++; } if (strlen(want) > 43) { printf("LARGO %s\n", want); bad++; } } }
-    printf(bad ? "FALLAS %d\n" : "toda la tabla bien\n", bad);
+        char key[64], en[64]; unsigned k = 0, e = 0;                                    /* the key's "\3x" tag is written as backslash-3-letter */
+        for (const char *p = a; *p && k < 60; p++) { if (p[0] == '\\' && p[1] == '3') { key[k++] = 3; en[e + 0] = 0; p++; if (p[1]) { key[k++] = *++p; } } else { key[k++] = *p; en[e++] = *p; } }
+        key[k] = en[e] = 0;
+        for (int l = 0; l < 3; l++) { fg_lang = (uint8_t)l; char o[64]; fg_tr(key, o, sizeof o); const char *want = l == 0 ? b : l == 1 ? en : c; if (strcmp(o, want)) { printf("BAD «%s» -> «%s» (wanted «%s»)\n", a, o, want); bad++; } if (strlen(want) > 43) { printf("TOO LONG %s\n", want); bad++; } } }
+    printf(bad ? "FAILURES %d\n" : "the whole table is fine\n", bad);
     return bad;
 }

@@ -127,7 +127,7 @@ int main(void)
     ok(B.Q.pat[1].tr[0].st[0].v && B.arm, "REC + blanca: pide confirmar y no borra");
     wtap(1); btn(FB_REC, 0);
     ok(!B.Q.pat[1].tr[0].st[0].v && !B.rec, "REC + la misma blanca otra vez: lo vacía (y REC no se prende)");
-    ok(!strcmp(B.ov.label, "PATRÓN 2") && !strcmp(B.ov.value, "VACÍO"), "y dice PATRÓN 2 / VACÍO");
+    ok(!strcmp(B.ov.label, "PATTERN 2") && !strcmp(B.ov.value, "EMPTY"), "y dice PATTERN 2 / EMPTY");
     btn(FB_HOME, 1); tap(FB_OCTDN); btn(FB_HOME, 0);
     ok(B.Q.pat[1].tr[0].st[0].v, "HOME + OCT −: el patrón vaciado regresa");
     btn(FB_REC, 1); wtap(0); wtap(2); btn(FB_REC, 0);

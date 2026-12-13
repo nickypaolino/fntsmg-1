@@ -1,7 +1,9 @@
-/* Los textos de la pantalla en tres idiomas. La interfaz escribe en español y fg_tr traduce justo antes de
- * dibujar (fg_box_draw.c text()): primero el texto entero, si no, cada tramo entre "·" y, dentro de cada tramo, cada
- * pedazo sin números ("RANURA 3" -> "SLOT 3"). Un tramo que empieza con "\1" no se traduce (nombres de motores,
- * de sonidos y de samples); la marca no se dibuja. La tabla sale de motores/tools/lang.tsv (tools/gen_lang.py). */
+/* The on-screen texts in three languages. The interface source is written in English; fg_tr translates just before
+ * drawing (fg_box_draw.c text()): first the whole text, if that fails each part between "·" and, inside each part,
+ * each piece without digits ("SLOT 3" -> "RANURA 3"). English draws the source as it is. A part that starts with "\1"
+ * is not translated (names of engines, sounds and samples) and the mark isn't drawn. A "\3x" tag at the end of a word
+ * tells apart two source texts that read the same in English but not in Spanish or Portuguese; it isn't drawn either.
+ * The table comes from motores/tools/lang.tsv (tools/gen_lang.py). */
 #pragma once
 #include <stdint.h>
 

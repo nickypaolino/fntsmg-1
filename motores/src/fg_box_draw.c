@@ -95,10 +95,10 @@ static void cati(char *d, int v, unsigned cap)
     char o[14]; unsigned k = 0; if (v < 0) o[k++] = '-'; while (n) o[k++] = t[--n]; o[k] = 0;
     scat(d, o, cap);
 }
-static const char *const TN[8] = {"BOMBO", "CAJA", "METAL", "PERC", "SINTE A", "SINTE B", "SINTE C", "SINTE D"};
+static const char *const TN[8] = {"KICK", "SNARE", "METAL", "PERC", "SYNTH A", "SYNTH B", "SYNTH C", "SYNTH D"};
 /* (los nombres de los motores: fbx_model_name en fg_box.c; no se traducen) */
-static const char *const CONDS[12] = {"SIEMPRE", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "FILL", "SIN FILL"};
-static const char *const MIXL[4] = {"VOLUMEN", "PANEO", "DELAY", "REVERB"};
+static const char *const CONDS[12] = {"ALWAYS", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4", "FILL", "NO FILL"};
+static const char *const MIXL[4] = {"VOLUME", "PAN", "DELAY", "REVERB"};
 
 static int held(const fg_box_t *b, unsigned id) { return (b->down >> id) & 1u; }
 static int heldb(const fg_box_t *b, unsigned i) { return (b->bdown >> i) & 1u; }
@@ -130,8 +130,9 @@ static void intro(uint32_t t)
         return;
     }
     t -= 780u;                                              /* el nombre: como si empezara en 520 */
-    unsigned k = t < 1080u ? 1u + (t - 520u) / 70u : 8u;    /* letras escritas */
-    if (k > 8u) k = 8u;
+    const unsigned NL = sizeof NAME - 1u;
+    unsigned k = t < 1080u ? 1u + (t - 520u) / 70u : NL;    /* letras escritas */
+    if (k > NL) k = NL;
     char s[12]; unsigned j = 0;
     for (; j < k; j++) s[j] = NAME[j];
     s[j] = 0;
@@ -143,11 +144,11 @@ static void intro(uint32_t t)
             uint32_t r = hsh(f * 977u + i * 31u);
             if (r & 1u) rect(0, 104 + (int)(r >> 4) % 40, 240, 1 + (int)(r >> 12) % 4, C_BG);
         }
-        if (k < 8u && (f & 1u)) rect(16 + jit + text_w(&FG_FONT_XL, s), 110, 3, 31, C_FG);   /* el cursor */
+        if (k < NL && (f & 1u)) rect(16 + jit + text_w(&FG_FONT_XL, s), 110, 3, 31, C_FG);   /* el cursor */
     } else {
         if (t < 1450u || (t / 160u) & 1u) dot(14 + text_w(&FG_FONT_XL, NAME) + 12, 127, 5, C_RED);
         rect(14, 160, t < 1700u ? (int)(t - 1250u) * 212 / 450 : 212, 1, C_LINE);
-        text("SOBRE FELUCCA", 14, 186, 11, 200, C_DIM, 0);
+        text("BUILT ON FELUCCA", 14, 186, 11, 200, C_DIM, 0);
     }
 }
 
@@ -182,8 +183,8 @@ void fg_box_frame(fg_box_t *b)
     if (chainv) {                                          /* CADENA: 16 filas como en un tracker, la elegida en blanco */
         int on = b->s.chain_on, now_r = fg_box_chain_row(b);
         rect(0, 0, 240, 240, C_BG);
-        text("CADENA", 12, 25, 16, 140, C_FG, 0);
-        text(on ? "SÍ" : "NO", 228, 25, 16, 80, on ? C_FG : C_DIM, 1);
+        text("CHAIN", 12, 25, 16, 140, C_FG, 0);
+        text(on ? "ON" : "OFF", 228, 25, 16, 80, on ? C_FG : C_DIM, 1);
         rect(0, 35, 240, 1, C_LINE);
         for (int r = 0; r < 16; r++) {
             int x = r < 8 ? 4 : 124, y = 40 + (r & 7) * 22, sel = r == b->crow_cur, has = b->s.crow[r] < FBX_NP;
@@ -193,17 +194,17 @@ void fg_box_frame(fg_box_t *b)
             s1[0] = 0; if (r < 9) scat(s1, "0", sizeof s1); cati(s1, r + 1, sizeof s1);
             text(s1, x + 8, y + 15, 11, 24, cn, 0);
             if (has) {
-                scpy(s2, "PATRÓN ", sizeof s2); cati(s2, b->s.crow[r] + 1, sizeof s2);
+                scpy(s2, "PATTERN ", sizeof s2); cati(s2, b->s.crow[r] + 1, sizeof s2);
                 text(s2, x + 32, y + 15, 13, 60, cp, 0);
                 if (b->s.crep[r] > 1) { scpy(s2, "×", sizeof s2); cati(s2, b->s.crep[r], sizeof s2); text(s2, x + 108, y + 15, 11, 22, cp, 1); }
             } else text("–", x + 32, y + 15, 13, 60, cn, 0);
         }
-        text("1 PATRÓN   2 VECES   4 SÍ / NO", 12, 233, 11, 216, C_DIM, 0);
+        text("1 PATTERN   2 TIMES   4 ON / OFF", 12, 233, 11, 216, C_DIM, 0);
     }
     if (slotv) {                                           /* RANURAS: las 16, llenas en blanco; la tuya con rojo abajo */
         rect(0, 0, 240, 240, C_BG);
-        text("RANURAS", 12, 25, 16, 120, C_FG, 0);
-        if (b->pdirty) text("NO GUARDADO", 228, 25, 11, 100, C_RED, 1);
+        text("SLOTS", 12, 25, 16, 120, C_FG, 0);
+        if (b->pdirty) text("NOT SAVED\3c", 228, 25, 11, 100, C_RED, 1);
         rect(0, 35, 240, 1, C_LINE);
         for (int i = 0; i < 16; i++) {
             int x = 8 + (i & 3) * 58, y = 41 + (i >> 2) * 40, full = (b->slots >> i) & 1u;
@@ -214,8 +215,8 @@ void fg_box_frame(fg_box_t *b)
             s1[0] = 0; cati(s1, i + 1, sizeof s1);
             text(s1, x + 25 - text_w(&FG_FONT_M, s1) / 2, y + 22, 13, 40, full && !arm ? C_BG : full ? C_FG : C_DIM, 0);
         }
-        text("SAVE + 1 A 16 = GUARDAR", 12, 214, 11, 216, C_DIM, 0);
-        text("REC + 1 A 16 = BORRAR", 12, 232, 11, 216, C_DIM, 0);
+        text("SAVE + 1 TO 16 = SAVE", 12, 214, 11, 216, C_DIM, 0);
+        text("REC + 1 TO 16 = DELETE", 12, 232, 11, 216, C_DIM, 0);
     }
     if (u->view == FG_VIEW_PAT && now < b->ov.until) {     /* PATRONES: el aviso abajo, en lugar del patrón (vaciar, copiar) */
         band(56);
@@ -224,10 +225,10 @@ void fg_box_frame(fg_box_t *b)
     } else if (u->view == FG_VIEW_PAT) {
         band(34);
         s1[0] = 0;
-        if (b->nhome > 1) { scpy(s1, "CADENA  ", sizeof s1); for (unsigned k = 0; k < b->nhome; k++) { if (k) scat(s1, " › ", sizeof s1); cati(s1, b->home_list[k] + 1, sizeof s1); } }
+        if (b->nhome > 1) { scpy(s1, "CHAIN  ", sizeof s1); for (unsigned k = 0; k < b->nhome; k++) { if (k) scat(s1, " › ", sizeof s1); cati(s1, b->home_list[k] + 1, sizeof s1); } }
         else if (b->s.chain_on) {
             int now_r = fg_box_chain_row(b), k = 0;
-            scpy(s1, "CADENA  ", sizeof s1);
+            scpy(s1, "CHAIN  ", sizeof s1);
             for (int r = 0; r < 16; r++) {
                 if (b->s.crow[r] >= FBX_NP) continue;
                 if (k++) scat(s1, " › ", sizeof s1);
@@ -236,13 +237,13 @@ void fg_box_frame(fg_box_t *b)
                 if (r == now_r) scat(s1, "]", sizeof s1);
             }
         }
-        else { scpy(s1, "PATRÓN ", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1); if (b->queued != 255 && b->queued != b->s.cur) { scat(s1, "  ›  ", sizeof s1); cati(s1, b->queued + 1, sizeof s1); } }
+        else { scpy(s1, "PATTERN ", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1); if (b->queued != 255 && b->queued != b->s.cur) { scat(s1, "  ›  ", sizeof s1); cati(s1, b->queued + 1, sizeof s1); } }
         text(s1, 12, 229, 16, 216, C_FG, 0);
     } else if (heldb(b, BK_MUTE) && !held(b, FB_FX)) {     /* MUTE: las 8 pistas, cómo están (y cuál cambia al compás) */
         uint8_t want = b->has_pend ? b->pend : b->mute;
         band(72);
         text("TRACKS (MUTES)", 12, 190, 13, 130, C_FG, 0);
-        text(b->s.muteq ? "AL COMPÁS" : "INMEDIATOS", 228, 190, 11, 96, C_DIM, 1);
+        text(b->s.muteq ? "ON THE BAR" : "INSTANT", 228, 190, 11, 96, C_DIM, 1);
         for (unsigned t = 0; t < 8; t++) {
             int x = 8 + (int)t * 28, so = (b->solo >> t) & 1u, off = ((want >> t) & 1u) || (b->solo && !so);
             int pend = b->has_pend && (((b->pend ^ b->mute) >> t) & 1u) && ((now >> 8) & 1u);
@@ -254,19 +255,19 @@ void fg_box_frame(fg_box_t *b)
         }
     } else if ((heldb(b, BK_COPY) || heldb(b, BK_PASTE)) && now >= b->ov.until) {   /* COPIAR / PEGAR: lo que está copiado */
         band(40);
-        scpy(s1, heldb(b, BK_COPY) ? "COPIAR" : "PEGAR", sizeof s1);
+        scpy(s1, heldb(b, BK_COPY) ? "COPY\3b" : "PASTE", sizeof s1);
         text(s1, 12, 226, 15, 100, C_FG, 0);
         s2[0] = 0;
         if (b->copy_kind == 3) scpy(s2, TN[b->copy_idx & 7], sizeof s2);
-        else if (b->copy_kind) { scpy(s2, b->copy_kind == 1 ? "PATRÓN " : b->copy_kind == 4 ? "RANURA " : "PASO ", sizeof s2); cati(s2, b->copy_idx + 1, sizeof s2); }
+        else if (b->copy_kind) { scpy(s2, b->copy_kind == 1 ? "PATTERN " : b->copy_kind == 4 ? "SLOT " : "STEP ", sizeof s2); cati(s2, b->copy_idx + 1, sizeof s2); }
         else scpy(s2, "–", sizeof s2);
         text(s2, 228, 226, 13, 120, C_DIM, 1);
     } else if (b->page == PG_PASO && nhs) {
         const fg_step_t *st = &tr->st[hs[0]];
         band(108);
-        scpy(s1, "PASO ", sizeof s1); cati(s1, hs[0] + 1, sizeof s1); scat(s1, "  ·  ", sizeof s1); scat(s1, TN[b->sel], sizeof s1);
+        scpy(s1, "STEP ", sizeof s1); cati(s1, hs[0] + 1, sizeof s1); scat(s1, "  ·  ", sizeof s1); scat(s1, TN[b->sel], sizeof s1);
         text(s1, 12, 152, 13, 216, C_FG, 0);
-        static const char *const L[4] = {"CONDICIÓN", "% AZAR", "REDOBLE", "DESFASE"};
+        static const char *const L[4] = {"CONDITION", "% CHANCE", "RATCHET\3b", "NUDGE"};
         char V[4][16];
         scpy(V[0], CONDS[st->c < 12 ? st->c : 0], 16);
         V[1][0] = 0; cati(V[1], st->p, 16); scat(V[1], "%", 16);
@@ -337,9 +338,9 @@ void fg_box_frame(fg_box_t *b)
         text(fbx_model_name(b->sel, b->s.model[b->sel]), 74, 212, 28, 154, C_FG, 0);
     } else if (b->nhw && b->seqmode && nhs) {
         band(40);
-        scpy(s1, "LOCK  ·  PASO", sizeof s1);
+        scpy(s1, "LOCK  ·  STEP", sizeof s1);
         for (unsigned k = 0; k < nhs && k < 4; k++) { scat(s1, " ", sizeof s1); cati(s1, hs[k] + 1, sizeof s1); }
-        if (nhs == 1 && tr->st[hs[0]].v == 2) scat(s1, "  ·  ACENTO", sizeof s1);
+        if (nhs == 1 && tr->st[hs[0]].v == 2) scat(s1, "  ·  ACCENT", sizeof s1);
         text(s1, 12, 226, 15, 216, C_FG, 0);
     }
     if (u->view == FG_VIEW_MIX && !heldb(b, BK_MUTE)) {    /* mezcla: cada pista con el código de SILENCIOS (hueso suena, gris apagada, rojo solo) */
@@ -357,10 +358,10 @@ void fg_box_frame(fg_box_t *b)
     int quiet = now >= b->ov.until && now >= b->names_until && now >= b->big_until && !nhs && !b->bdown && !b->down;
     if (!chainv && !slotv && u->view == FG_VIEW_VIS && quiet && !b->playing && now - b->idle_ms > 4000u) {   /* reposo: parado y sin tocar */
         text("BobOS", 14, 124, 40, 212, C_FG, 0);
-        scpy(s1, "PATRÓN ", sizeof s1); if (b->s.cur < 9) scat(s1, "0", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1);
-        if (b->proj_slot) { scat(s1, " · RANURA ", sizeof s1); if (b->proj_slot < 10) scat(s1, "0", sizeof s1); cati(s1, b->proj_slot, sizeof s1); }
+        scpy(s1, "PATTERN ", sizeof s1); if (b->s.cur < 9) scat(s1, "0", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1);
+        if (b->proj_slot) { scat(s1, " · SLOT ", sizeof s1); if (b->proj_slot < 10) scat(s1, "0", sizeof s1); cati(s1, b->proj_slot, sizeof s1); }
         text(s1, 14, 152, 13, 212, C_DIM, 0);
-        text("PLAY PARA EMPEZAR", 14, 222, 11, 212, C_DIM, 0);
+        text("PLAY TO START", 14, 222, 11, 212, C_DIM, 0);
     } else if (b->ubic && !chainv && !slotv && u->view == FG_VIEW_VIS) {   /* la franja: patrón · pista · ranura (y la página de pasos) */
         int x0 = (b->perf >> FBX_PERF_FILL) & 1u ? 64 : 6;
         s1[0] = 0; scpy(s1, "P", sizeof s1); if (b->s.cur < 9) scat(s1, "0", sizeof s1); cati(s1, b->s.cur + 1, sizeof s1);
@@ -374,9 +375,9 @@ void fg_box_frame(fg_box_t *b)
     if (b->batt_ms && now - b->batt_ms < 4000u && b->batt_low_ms) {   /* la batería: un aviso chico, sin tapar el visual */
         if (b->batt_shown == 2) {                          /* vacía: grande y al centro, que se vea aunque esté tocando */
             rect(0, 72, 240, 96, C_BG); rect(0, 72, 240, 1, C_RED); rect(0, 167, 240, 1, C_RED);
-            text("BATERÍA", 120, 113, 26, 224, C_RED, 2);
-            text("AGOTADA", 120, 149, 26, 224, C_RED, 2);
-        } else text("BATERÍA BAJA", 214, 18, 11, 140, C_RED, 1);
+            text("BATTERY", 120, 113, 26, 224, C_RED, 2);
+            text("DEAD", 120, 149, 26, 224, C_RED, 2);
+        } else text("LOW BATTERY", 214, 18, 11, 140, C_RED, 1);
     }
     if (b->rec) dot(226, 14, 5, C_RED);
     if ((b->perf >> FBX_PERF_FILL) & 1u) { rect(8, 8, 50, 22, C_FG); text("FILL", 14, 25, 13, 40, C_BG, 0); }

@@ -80,7 +80,7 @@ def main():
             if loop: ls, le = 0, n
             nm = f"S_{grupo[0]}{k}"
             c.append(f"static const uint8_t {nm}[{len(data)}] = {{" + ",".join(map(str, data)) + "};")
-            tablas[grupo].append(f'{{{nm}, {n}u, {ls}u, {le}u, {rate}u, {e.get("nota", 60)}, {loop}, "{e["nombre"]}"}}')
+            tablas[grupo].append(f'{{{nm}, {n}u, {ls}u, {le}u, {rate}u, {e.get("nota", 60)}, {loop}, "{e["nombre"].replace(chr(3), chr(92) + "3")}"}}')
             total += len(data)
             print(f"{grupo:8s} {e['nombre']:16s} {n / rate:5.2f} s  {rate:5d} Hz  {len(data) / 1024:6.1f} KB")
     for grupo, sym in (("bombos", "FG_SMP_KICK"), ("cajas", "FG_SMP_SNR"), ("texturas", "FG_SMP_TEX")):

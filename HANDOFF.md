@@ -95,9 +95,11 @@ To check for memory errors, compile the simulator sources (the list is in `firmw
 
 ## How translation works
 
-- The UI source strings are Spanish. They are translated at draw time by `fg_tr`, using `motores/tools/lang.tsv`.
-- `motores/tools/gen_lang.py` turns that file into `fg_lang_tab.h`.
+- The UI source strings are English. They are translated to Spanish or Portuguese at draw time by `fg_tr`, using `motores/tools/lang.tsv` (columns: English, español, português). English draws the source as is.
+- `motores/tools/gen_lang.py` turns that file into `fg_lang_tab.h`, keyed by the hash of the English text. `--missing` lists source texts that aren't in the table.
 - A string starting with `\1` is a raw name, such as an engine, preset or sample name. It is looked up in the table and shown unchanged if there's no entry.
+- A `\3x` tag at the end of a word (written `\3b` in the `.tsv` and in C) separates source texts that read the same in English but differ in Spanish or Portuguese (AGUDO/AGUDA). `fg_tr` never draws it. If the table has "A\3b", the plain "A" is the first variant.
+- Strings assembled from fragments at run time (`slot_name`, `undo_hint`, "CLEAR " + name) need fragments that line up with the table's keys.
 - The display font has no "−" (Unicode minus), so use ASCII "-".
 
 ## The preset tool (`motores/tools/presets.py`)
@@ -147,6 +149,8 @@ Verification for every phase: comment-only changes must leave the firmware and w
 
 ## Where the last chat stopped
 
-- Done and pushed: the UTF-8 charset fix on the web pages (commit `45b6f2d`).
-- Not started: the BobOS rename and the English pass. The agent runs were stopped before they wrote anything, and the working tree is clean.
-- Next step in the new chat: run the BobOS rename first, then the English source-string change for the device (it touches the same files), then the comment and doc translation in parallel by folder. Use the hashes from before the work as the check.
+- Done and pushed: the BobOS rename (boot screen, Estación, Caja, Espejo, docs, protocol) and the UTF-8 charset fix.
+- Done: the English source strings for the device. Spanish and Portuguese now come from the table. Checked by comparing, for 2,224 texts across the simulator's screens, the Spanish, English and Portuguese output before and after, and the simulator screenshots (identical). Known differences: ACID 1/2 (a user-bank name) is now English in every language; the presets BREAK, COWBELL and CROSS now translate in Spanish and Portuguese.
+- **Not pushed:** the Felucca commit `b9c5550` in `vendor/Felucca` (version string "BobOS 0.10"). Pushing to `nickypaolino/Felucca` is refused until the Claude GitHub App is installed on it. Don't commit the submodule pointer until it is pushed.
+- Known test failures that were already there: `fase1_test` "REC 1 s: borra la automatización" and `v9_test` "METAL: 4 motores, 1 mudos".
+- Next: translate comments, docs, web UI source strings and build/tool messages to English, by folder. Comment-only changes must leave the firmware and wasm byte-identical.
