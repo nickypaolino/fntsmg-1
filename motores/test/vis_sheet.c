@@ -93,12 +93,12 @@ int main(int argc, char **argv)
                     sheet[4 * W + 40 + y0 + r][40 + x] = (band[r * 16 + x / 8] >> (7 - x % 8)) & 1 ? 235 : 40;
             }
         }
-        printf("fg_vis 128x64 con 4 cuadros: %u bytes\n", fg_vis_size(128, 64, 4));
+        printf("fg_vis 128x64 with 4 frames: %u bytes\n", fg_vis_size(128, 64, 4));
     }
     FILE *o = fopen(argv[1], "wb");
     fprintf(o, "P5 %d %d 255\n", COLS * W, 5 * W);
     fwrite(sheet, 1, sizeof sheet, o);
     fclose(o);
-    printf("fg_vis 240x240 con 8 cuadros de historia: %u bytes; struct %zu bytes\n", sz, sizeof V);
+    printf("fg_vis 240x240 with 8 history frames: %u bytes; struct %zu bytes\n", sz, sizeof V);
     return 0;
 }

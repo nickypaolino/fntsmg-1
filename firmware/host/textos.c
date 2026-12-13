@@ -118,7 +118,7 @@ static void black(unsigned i, int down) { fg_box_key(&B, B2K[i], down); run(40);
 static void enc(unsigned r, int d) { for (int k = 0; k < (d < 0 ? -d : d); k++) { fg_box_enc(&B, r, d < 0 ? -1 : 1); run(100); } }
 static void step(unsigned i) { white(i, 1); white(i, 0); }
 
-static const char *const PGN[PG_N] = {"EDIT", "ENV", "FX", "SCL", "LFO", "GLO", "CADENA", "ARP", "PASO", "PATRONES", "RANURAS"};
+static const char *const PGN[PG_N] = {"EDIT", "ENV", "FX", "SCL", "LFO", "GLO", "CHAIN", "ARP", "STEP", "PATTERNS", "SLOTS"};
 static const unsigned NPN[PG_N] = {2, 2, 2, 2, 2, 3, 1, 2, 1, 1, 1};
 static const unsigned PGB[PG_N] = {FB_EDIT, FB_ENV, FB_FX, FB_SCL, FB_LFO, FB_GLO, 0, FB_ARP, 0, 0, 0};
 static void setctx(const char *what)
@@ -129,7 +129,7 @@ static void setctx(const char *what)
 static void sweep_knobs(const char *what)
 {
     for (unsigned k = 0; k < 4; k++) {
-        char w[64]; snprintf(w, sizeof w, "%s · gira K%u", what, k + 1); setctx(w);
+        char w[64]; snprintf(w, sizeof w, "%s · turn K%u", what, k + 1); setctx(w);
         int per = B.page == PG_EDIT || B.page == PG_ARP;
         snprintf(scope, sizeof scope, "%u.%u.%u.%u.K%u", B.page, B.pn, per ? (B.sel < 4 ? B.sel : 4u) : 9u, per ? B.s.model[B.sel] : 0u, k + 1);
         enc(FE_K1 + k, -70); enc(FE_K1 + k, 70);
@@ -143,7 +143,7 @@ static void page(unsigned pg)
     for (unsigned sub = 0; sub < NPN[pg]; sub++) {
         if (B.page != pg || B.pn != sub) { tap(PGB[pg]); run(100); }
         if (B.page != pg) { tap(PGB[pg]); run(100); }
-        char w[64]; snprintf(w, sizeof w, "%s pág. %u", PGN[pg], sub + 1); setctx(w);
+        char w[64]; snprintf(w, sizeof w, "%s page %u", PGN[pg], sub + 1); setctx(w);
         run(300);
         sweep_knobs(w);
     }
@@ -161,7 +161,7 @@ int main(int argc, char **argv)
     tsv2 = fopen(fn, "w");
     B.store_write = s_write; B.store_read = s_read; B.store_has = s_has;
     fg_box_init(&B, VMEM, 240, 240, 4, 1234);
-    setctx("arranque");
+    setctx("boot");
     fg_box_boot(&B);
     run(3000);
     setctx("PLAY"); tap(FB_PLAY); run(1500);
@@ -172,15 +172,15 @@ int main(int argc, char **argv)
         track(t);
         unsigned m0 = B.s.model[t];
         for (unsigned k = 0; k < 20; k++) {
-            if (k) { setctx("gira ALGO (motor)"); enc(FE_ALGO, 1); if (B.s.model[t] == m0) break; }
+            if (k) { setctx("turn ALGO (engine)"); enc(FE_ALGO, 1); if (B.s.model[t] == m0) break; }
             unsigned m = B.s.model[t];
             run(300);
             page(PG_EDIT);
-            setctx("gira PRESET"); snprintf(scope, sizeof scope, "PRESET.%u.%u", t < 4 ? t : 4u, m);
+            setctx("turn PRESET"); snprintf(scope, sizeof scope, "PRESET.%u.%u", t < 4 ? t : 4u, m);
             enc(FE_PRESET, 30); enc(FE_PRESET, -30); run(300); scope[0] = 0;
             if (t >= 4) page(PG_ARP);
         }
-        btn(FB_HOME, 1); tap(FB_EDIT); btn(FB_HOME, 0); setctx("HOME + EDIT (sonido al azar)"); run(600);
+        btn(FB_HOME, 1); tap(FB_EDIT); btn(FB_HOME, 0); setctx("HOME + EDIT (random sound)"); run(600);
     }
     /* pages that don't depend on the engine, on a drum and on a synth */
     unsigned tt[2] = {0, 4};
@@ -191,28 +191,28 @@ int main(int argc, char **argv)
     page(PG_GLO);
     /* SEQ: steps and the STEP page with a held step */
     track(0);
-    setctx("SEQ (pasos)"); tap(FB_SEQ); run(600);
+    setctx("SEQ (steps)"); tap(FB_SEQ); run(600);
     for (unsigned i = 0; i < 16; i += 4) step(i);
-    setctx("SEQ otra vez (PASO)"); tap(FB_SEQ); run(600);
-    setctx("PASO sin paso sostenido"); enc(FE_K1, 2); run(300);
-    white(4, 1); run(200); setctx("PASO con un paso sostenido"); sweep_knobs("PASO"); white(4, 0); run(600);
+    setctx("SEQ again (STEP)"); tap(FB_SEQ); run(600);
+    setctx("STEP without a held step"); enc(FE_K1, 2); run(300);
+    white(4, 1); run(200); setctx("STEP with a held step"); sweep_knobs("STEP"); white(4, 0); run(600);
     tap(FB_SEQ); run(400);
     /* patrones, cadena, ranuras, fx, copiar/pegar/mute, rec */
-    tap(FB_HOME); run(200); setctx("HOME otra vez (PATRONES)"); tap(FB_HOME); run(600);
+    tap(FB_HOME); run(200); setctx("HOME again (PATTERNS)"); tap(FB_HOME); run(600);
     step(2); run(400); run(4000);
     tap(FB_HOME); run(600);
-    setctx("PATRONES: PEGAR sin copiar"); black(10, 1); run(200); step(5); run(300); black(10, 0); run(1500);
-    setctx("PATRONES: COPIAR + patrón"); black(9, 1); run(200); step(1); run(300); black(9, 0); run(1500);
-    setctx("PATRONES: PEGAR + patrón"); black(10, 1); run(200); step(6); run(300); black(10, 0); run(1500);
+    setctx("PATTERNS: PASTE without copying"); black(10, 1); run(200); step(5); run(300); black(10, 0); run(1500);
+    setctx("PATTERNS: COPY + pattern"); black(9, 1); run(200); step(1); run(300); black(9, 0); run(1500);
+    setctx("PATTERNS: PASTE + pattern"); black(10, 1); run(200); step(6); run(300); black(10, 0); run(1500);
     tap(FB_HOME); run(600);
     btn(FB_HOME, 1); tap(FB_SEQ); btn(FB_HOME, 0); setctx("HOME + SEQ (CADENA)"); run(600);
-    sweep_knobs("CADENA");
+    sweep_knobs("CHAIN");
     tap(FB_HOME); run(400);
-    setctx("FX: teclas de efectos"); tap(FB_FX); run(300);
+    setctx("FX: effect keys"); tap(FB_FX); run(300);
     for (unsigned i = 0; i < 16; i++) {
         white(i, 1); run(300);
         for (unsigned k = 0; k < 4; k++) {
-            char w[64]; snprintf(w, sizeof w, "FX: sostener la tecla %u y girar K%u", i + 1, k + 1); setctx(w);
+            char w[64]; snprintf(w, sizeof w, "FX: hold key %u and turn K%u", i + 1, k + 1); setctx(w);
             snprintf(scope, sizeof scope, "PERF.%u.K%u", i, k + 1);
             enc(FE_K1 + k, -3); enc(FE_K1 + k, 3); scope[0] = 0;
         }
@@ -220,53 +220,53 @@ int main(int argc, char **argv)
     }
     tap(FB_HOME); run(300);
     tap(FB_SEQ); run(400);
-    setctx("COPIAR + paso"); black(9, 1); run(300); step(3); run(300); black(9, 0); run(1500);
+    setctx("COPY + step"); black(9, 1); run(300); step(3); run(300); black(9, 0); run(1500);
     setctx("PEGAR"); black(10, 1); run(300); black(10, 0); run(300);
     setctx("MUTE"); black(8, 1); run(300); black(8, 0); run(300);
-    setctx("COPIAR sin nada"); black(9, 1); run(300); black(9, 0); run(1500);
+    setctx("COPY with nothing"); black(9, 1); run(300); black(9, 0); run(1500);
     tap(FB_SEQ); run(300);
-    setctx("ENV: teclas (silencio y solo)"); tap(FB_ENV); run(300);
+    setctx("ENV: keys (mute and solo)"); tap(FB_ENV); run(300);
     for (unsigned i = 0; i < 2; i++) { white(i, 1); white(i, 0); run(300); white(i, 1); white(i, 0); run(300); }
     for (unsigned i = 8; i < 10; i++) { white(i, 1); white(i, 0); run(300); white(i, 1); white(i, 0); run(300); }
     tap(FB_HOME); run(300);
-    setctx("ARP en un tambor"); tap(FB_ARP); run(600); enc(FE_K1, 1); run(600); tap(FB_HOME); run(300);
+    setctx("ARP on a drum"); tap(FB_ARP); run(600); enc(FE_K1, 1); run(600); tap(FB_HOME); run(300);
     setctx("SAVE (RANURAS)"); tap(FB_SAVE); run(1500);
-    setctx("RANURAS: tocar una ocupada"); step(0); run(300); step(0); run(1500);
-    setctx("RANURAS: vacía"); step(5); run(1500);
+    setctx("SLOTS: tap a full one"); step(0); run(300); step(0); run(1500);
+    setctx("SLOTS: empty"); step(5); run(1500);
     tap(FB_SAVE); run(300);
-    setctx("REC sostenido"); btn(FB_REC, 1); run(1200); btn(FB_REC, 0); run(400);
-    setctx("mantener EDIT (sonido inicial)"); btn(FB_EDIT, 1); run(1200); btn(FB_EDIT, 0); run(600);
-    setctx("mantener SCL (borrar pista)"); btn(FB_SCL, 1); run(1200); btn(FB_SCL, 0); run(600);
-    setctx("mantener ENV"); btn(FB_ENV, 1); run(1200); btn(FB_ENV, 0); run(600);
-    setctx("mantener FX"); btn(FB_FX, 1); run(1200); btn(FB_FX, 0); run(600);
-    setctx("mantener LFO"); btn(FB_LFO, 1); run(1200); btn(FB_LFO, 0); run(600);
-    setctx("mantener GLO"); btn(FB_GLO, 1); run(1200); btn(FB_GLO, 0); run(600);
+    setctx("REC held"); btn(FB_REC, 1); run(1200); btn(FB_REC, 0); run(400);
+    setctx("hold EDIT (initial sound)"); btn(FB_EDIT, 1); run(1200); btn(FB_EDIT, 0); run(600);
+    setctx("hold SCL (clear track)"); btn(FB_SCL, 1); run(1200); btn(FB_SCL, 0); run(600);
+    setctx("hold ENV"); btn(FB_ENV, 1); run(1200); btn(FB_ENV, 0); run(600);
+    setctx("hold FX"); btn(FB_FX, 1); run(1200); btn(FB_FX, 0); run(600);
+    setctx("hold LFO"); btn(FB_LFO, 1); run(1200); btn(FB_LFO, 0); run(600);
+    setctx("hold GLO"); btn(FB_GLO, 1); run(1200); btn(FB_GLO, 0); run(600);
     track(4);
-    setctx("mantener ARP"); btn(FB_ARP, 1); run(1200); btn(FB_ARP, 0); run(600);
-    setctx("HOME + SAVE (guardar sonido)"); btn(FB_HOME, 1); tap(FB_SAVE); btn(FB_HOME, 0); run(800);
-    setctx("HOME + PRESET (guardar/borrar sonido)"); btn(FB_HOME, 1); enc(FE_PRESET, 1); enc(FE_PRESET, -1); btn(FB_HOME, 0); run(800);
-    setctx("HOME + OCT- / OCT+ (deshacer/rehacer)"); btn(FB_HOME, 1); tap(FB_OCTDN); tap(FB_OCTUP); btn(FB_HOME, 0); run(800);
-    setctx("HOME + SCL (ritmo al azar)"); btn(FB_HOME, 1); tap(FB_SCL); btn(FB_HOME, 0); run(800);
+    setctx("hold ARP"); btn(FB_ARP, 1); run(1200); btn(FB_ARP, 0); run(600);
+    setctx("HOME + SAVE (save sound)"); btn(FB_HOME, 1); tap(FB_SAVE); btn(FB_HOME, 0); run(800);
+    setctx("HOME + PRESET (save/delete sound)"); btn(FB_HOME, 1); enc(FE_PRESET, 1); enc(FE_PRESET, -1); btn(FB_HOME, 0); run(800);
+    setctx("HOME + OCT- / OCT+ (undo/redo)"); btn(FB_HOME, 1); tap(FB_OCTDN); tap(FB_OCTUP); btn(FB_HOME, 0); run(800);
+    setctx("HOME + SCL (random rhythm)"); btn(FB_HOME, 1); tap(FB_SCL); btn(FB_HOME, 0); run(800);
     setctx("OCT- / OCT+"); tap(FB_OCTDN); run(300); tap(FB_OCTUP); run(300);
     /* 0.10: save and delete with SAVE/REC + white key, slots, clear pattern, notices, idle, battery */
     track(0);
-    setctx("SAVE (ranuras, tocando)"); tap(FB_SAVE); run(2500);
-    setctx("SAVE + blanca tocando (se guarda al parar)"); btn(FB_SAVE, 1); step(3); btn(FB_SAVE, 0); run(300); run(2500);
-    setctx("PLAY (parar): guarda lo pendiente"); tap(FB_PLAY); run(400); run(2500);
-    setctx("RANURAS: tocar una vacía"); step(5); run(300); run(2500);
-    setctx("SAVE + blanca en una ocupada (guardar encima)"); btn(FB_SAVE, 1); step(3); run(300); step(3); btn(FB_SAVE, 0); run(300); run(2500);
-    setctx("RANURAS: tocar una ocupada (abrir)"); step(3); run(300); step(3); run(300); run(2500);
-    setctx("RANURAS: COPIAR + ranura"); black(9, 1); step(3); run(300); black(9, 0); run(1500);
-    setctx("RANURAS: PEGAR + ranura"); black(10, 1); step(6); run(300); step(6); run(300); black(10, 0); run(2500);
-    setctx("RANURAS: REC + blanca (borrar)"); btn(FB_REC, 1); step(6); run(300); step(6); run(300); btn(FB_REC, 0); run(4500);
+    setctx("SAVE (slots, playing)"); tap(FB_SAVE); run(2500);
+    setctx("SAVE + white key while playing (saves on stop)"); btn(FB_SAVE, 1); step(3); btn(FB_SAVE, 0); run(300); run(2500);
+    setctx("PLAY (stop): saves what is pending"); tap(FB_PLAY); run(400); run(2500);
+    setctx("SLOTS: tap an empty one"); step(5); run(300); run(2500);
+    setctx("SAVE + white key on a full one (overwrite)"); btn(FB_SAVE, 1); step(3); run(300); step(3); btn(FB_SAVE, 0); run(300); run(2500);
+    setctx("SLOTS: tap a full one (open)"); step(3); run(300); step(3); run(300); run(2500);
+    setctx("SLOTS: COPY + slot"); black(9, 1); step(3); run(300); black(9, 0); run(1500);
+    setctx("SLOTS: PASTE + slot"); black(10, 1); step(6); run(300); step(6); run(300); black(10, 0); run(2500);
+    setctx("SLOTS: REC + white key (delete)"); btn(FB_REC, 1); step(6); run(300); step(6); run(300); btn(FB_REC, 0); run(4500);
     tap(FB_SAVE); run(300); tap(FB_HOME); run(300);
-    setctx("PATRONES: REC + blanca (vaciar)"); tap(FB_HOME); run(300); btn(FB_REC, 1); step(0); run(300); step(0); run(300); btn(FB_REC, 0); run(2500);
+    setctx("PATTERNS: REC + white key (clear)"); tap(FB_HOME); run(300); btn(FB_REC, 1); step(0); run(300); step(0); run(300); btn(FB_REC, 0); run(2500);
     tap(FB_HOME); run(300);
-    setctx("parado sin tocar (reposo)"); run(9000);
-    setctx("batería baja"); B.batt = 538; run(7000);
-    setctx("batería vacía"); B.batt = 520; run(7000); B.batt = 0; run(3000);
-    setctx("PLAY (parar)"); tap(FB_PLAY); run(800);
+    setctx("stopped, not playing (idle)"); run(9000);
+    setctx("low battery"); B.batt = 538; run(7000);
+    setctx("empty battery"); B.batt = 520; run(7000); B.batt = 0; run(3000);
+    setctx("PLAY (stop)"); tap(FB_PLAY); run(800);
     fclose(tsv);
-    printf("%d textos, %d capturas\n", nseen, caps);
+    printf("%d texts, %d captures\n", nseen, caps);
     return 0;
 }

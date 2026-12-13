@@ -60,7 +60,7 @@ int main(void)
 #else
     FILE *f = fopen("out/v6.bin", "rb"); size_t n = fread(BUF, 1, sizeof BUF, f); fclose(f);
     int r = fg_box_unpack(&B, BUF, (uint32_t)n);
-    printf("0.9 abre la v6: %d  modelos %d %d  bombo %d %d %d %d %d %d %d %d  locks paso 9: %d %d %d %d\n", r, B.s.model[0], B.s.model[1],
+    printf("0.9 opens v6: %d  models %d %d  kick %d %d %d %d %d %d %d %d  locks step 9: %d %d %d %d\n", r, B.s.model[0], B.s.model[1],
            B.s.p[0][2][0], B.s.p[0][2][1], B.s.p[0][2][2], B.s.p[0][2][3], B.s.p[0][2][4], B.s.p[0][2][5], B.s.p[0][2][6], B.s.p[0][2][7],
            B.Q.pat[0].tr[0].st[8].lk[0], B.Q.pat[0].tr[0].st[8].lk[1], B.Q.pat[0].tr[0].st[8].lk[2], B.Q.pat[0].tr[0].st[8].lk[3]);
     printf("reloj %d\n", B.s.reloj);
@@ -68,7 +68,7 @@ int main(void)
     double orms[2][16], opk[2][16];
     f = fopen("out/v6.lvl", "rb"); fread(orms, sizeof orms, 1, f); fread(opk, sizeof opk, 1, f); fclose(f);
     for (int t = 0; t < 2; t++) for (int s = 0; s < 16; s++) if (orms[t][s] > 100)
-        printf("%s paso %2d: RMS 0.8 %6.0f  0.9 %6.0f (%+.1f dB)  pico %6.0f %6.0f\n", t ? "caja " : "bombo", s + 1, orms[t][s], rms[t][s],
+        printf("%s step %2d: RMS 0.8 %6.0f  0.9 %6.0f (%+.1f dB)  peak %6.0f %6.0f\n", t ? "caja " : "bombo", s + 1, orms[t][s], rms[t][s],
                20 * log10((rms[t][s] + 1) / (orms[t][s] + 1)), opk[t][s], pk[t][s]);
 #endif
     return 0;

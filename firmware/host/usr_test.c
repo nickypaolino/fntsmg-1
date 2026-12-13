@@ -34,12 +34,12 @@ int main(void)
     printf("zona %u B, libre %u B\n", fg_usr_total(), fg_usr_free());
     bad += put(0, 0, 36000) != 0; bad += put(5, 1, 20000) != 0;
     fg_usr_init(&IO);
-    printf("tras reiniciar: 0 %s, 5 %s, libre %u\n", is(0, 0, 36000) ? "bien" : "MAL", is(5, 1, 20000) ? "bien" : "MAL", fg_usr_free());
+    printf("after restart: 0 %s, 5 %s, free %u\n", is(0, 0, 36000) ? "ok" : "BAD", is(5, 1, 20000) ? "ok" : "BAD", fg_usr_free());
     bad += !is(0, 0, 36000) + !is(5, 1, 20000);
-    int r = put(9, 2, 140000); printf("uno que no cabe: %d (NO_CABE = %d)\n", r, FGU_NO_CABE); bad += r != FGU_NO_CABE;
-    for (int i = 0; i < 100; i++) if (put(3, i & 1, 9000)) { printf("vuelta %d falló\n", i); bad++; break; }   /* fill the log: it's rewritten */
+    int r = put(9, 2, 140000); printf("one that does not fit: %d (NO_CABE = %d)\n", r, FGU_NO_CABE); bad += r != FGU_NO_CABE;
+    for (int i = 0; i < 100; i++) if (put(3, i & 1, 9000)) { printf("turn %d failed\n", i); bad++; break; }   /* fill the log: it's rewritten */
     fg_usr_init(&IO);
-    printf("100 reemplazos: 3 %s, 0 %s, 5 %s\n", is(3, 1, 9000) ? "bien" : "MAL", is(0, 0, 36000) ? "bien" : "MAL", is(5, 1, 20000) ? "bien" : "MAL");
+    printf("100 replacements: 3 %s, 0 %s, 5 %s\n", is(3, 1, 9000) ? "ok" : "BAD", is(0, 0, 36000) ? "ok" : "BAD", is(5, 1, 20000) ? "ok" : "BAD");
     bad += !is(3, 1, 9000) + !is(0, 0, 36000) + !is(5, 1, 20000);
     bad += fg_usr_delete(5) != 0; fg_usr_init(&IO); bad += (fg_usr_mask >> 5 & 1u) != 0;
     /* cuts in a replacement of 0 */
@@ -50,11 +50,11 @@ int main(void)
         memcpy(F, snap, sizeof F); fg_usr_init(&IO);
         ops = 0; cut = c; put(0, 2, 30000); cut = -1;
         fg_usr_init(&IO);
-        if (!is(0, 0, 36000) && !is(0, 2, 30000)) { fails++; printf(" corte %ld: el 0 quedó roto\n", c); }
-        if (!is(3, 1, 9000)) { fails++; printf(" corte %ld: el 3 se perdió\n", c); }
+        if (!is(0, 0, 36000) && !is(0, 2, 30000)) { fails++; printf(" cut %ld: 0 was left broken\n", c); }
+        if (!is(3, 1, 9000)) { fails++; printf(" cut %ld: 3 was lost\n", c); }
     }
     printf("cortes en un reemplazo: %d fallas de %ld\n", fails, total);
     bad += fails;
-    printf(bad ? "FALLAS: %d\n" : "todo bien\n", bad);
+    printf(bad ? "FAILS: %d\n" : "all ok\n", bad);
     return bad;
 }

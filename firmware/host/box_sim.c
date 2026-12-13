@@ -75,7 +75,7 @@ static void shot(const char *name)
     fprintf(f, "P6\n240 240\n255\n"); fwrite(rgb, 1, sizeof rgb, f); fclose(f);
     uint32_t bt, ky;
     fg_box_leds(&B, &bt, &ky);
-    printf("%-14s botones %04x teclas %07x  página %d  sel %d  patrón %d\n", name, bt, ky, B.page, B.sel, B.s.cur);
+    printf("%-14s buttons %04x keys %07x  page %d  sel %d  pattern %d\n", name, bt, ky, B.page, B.sel, B.s.cur);
 }
 
 /* white key i (0..15) and black key i (0..10) -> physical key */

@@ -49,7 +49,7 @@ int main(int argc, char **argv)
         q[k] = 5; render(m, q); bands(e0);
         q[k] = 122; render(m, q); bands(e1);
         double d = 0; for (int b = 0; b < 6; b++) d = fmax(d, fabs(e1[b] - e0[b]));
-        printf("  perilla %d: dif máx %.1f dB %s\n", k + 1, d, d < 3 ? "<- casi no mueve" : "");
+        printf("  knob %d: max diff %.1f dB %s\n", k + 1, d, d < 3 ? "<- barely moves" : "");
     }
     return 0;
 }

@@ -19,7 +19,7 @@ int main(int argc, char **argv)
 {
     fg_box_init(&B, VMEM, 240, 240, 4, 1); run(100);
     for (int a = 1; a < argc; a++) {
-        FILE *f = fopen(argv[a], "rb"); if (!f) { printf("no está %s\n", argv[a]); bad++; continue; }
+        FILE *f = fopen(argv[a], "rb"); if (!f) { printf("not found %s\n", argv[a]); bad++; continue; }
         uint32_t n = (uint32_t)fread(buf, 1, sizeof buf, f); fclose(f);
         const uint8_t *p = buf;
         if (n > 12 && (!memcmp(buf, "FGS1", 4) || !memcmp(buf, "FGS0", 4))) { p += 12; n -= 12; }
@@ -42,7 +42,7 @@ int main(int argc, char **argv)
         int r2 = fg_box_unpack(&B, buf2, n2);
         uint32_t n3 = fg_box_pack(&B, again, sizeof again);
         int okk = r == 0 && same && n2 && n2 <= FBX_PROJ_MAX && r2 == 0 && n3 == n2 && !memcmp(again, buf2, n2);
-        printf("%s  %-62s v%u %5u B -> v9 %5u B  modelos", okk ? "bien " : "FALLA", argv[a], ver, n, n2);
+        printf("%s  %-62s v%u %5u B -> v9 %5u B  modelos", okk ? "ok   " : "FAIL", argv[a], ver, n, n2);
         for (unsigned t = 0; t < 8; t++) printf(" %u", B.s.model[t]);
         printf("\n");
         bad += !okk;
@@ -57,11 +57,11 @@ int main(int argc, char **argv)
             fg_box_enc(&B, FE_ALGO, 1); run(30);
             double e = energy(600);
             cnt++;
-            if (e < 1e6) { mud++; printf("      MUDO: %s · %s (%.3g)\n", NM8[t], fbx_model_name(t, B.s.model[t]) + 1, e); }
+            if (e < 1e6) { mud++; printf("      MUTE: %s · %s (%.3g)\n", NM8[t], fbx_model_name(t, B.s.model[t]) + 1, e); }
         } while (B.s.model[t] != first && cnt < 20);
-        printf("%s  %s: %u motores, %u mudos\n", mud ? "FALLA" : "bien ", NM8[t], cnt, mud);
+        printf("%s  %s: %u motores, %u mudos\n", mud ? "FAIL" : "ok   ", NM8[t], cnt, mud);
         bad += mud != 0;
     }
-    printf(bad ? "FALLAS %d\n" : "todo bien\n", bad);
+    printf(bad ? "FAILS %d\n" : "all ok\n", bad);
     return bad;
 }

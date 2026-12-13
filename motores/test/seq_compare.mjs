@@ -161,12 +161,12 @@ async function run(name, blocks, ahead, golden) {
   const pats = makePats(0xC0FFEE);
   const model = [0, 0, 0, 0, 0, 0, 0, 0];
   const c = await runC(pats, scenario(model), blocks, ahead);
-  if (UPDATE) { golden[name] = c; console.log(`grabado ${name}: ${c.rec.length} eventos, ${c.lfo.length} cambios de LFO`); return true; }
+  if (UPDATE) { golden[name] = c; console.log(`recorded ${name}: ${c.rec.length} eventos, ${c.lfo.length} cambios de LFO`); return true; }
   const ref = golden[name];
-  if (!ref) { console.log(`MAL ${name}: no está en ${path.basename(GOLDEN)} (corre con --update)`); return false; }
+  if (!ref) { console.log(`BAD ${name}: not in ${path.basename(GOLDEN)} (run with --update)`); return false; }
   let bad = 0;
   const n = Math.max(ref.rec.length, c.rec.length);
-  for (let i = 0; i < n && bad < 12; i++) if (ref.rec[i] !== c.rec[i]) { if (!bad) console.log(`  primera diferencia en el evento ${i}:`); console.log(`    ref: ${ref.rec[i]}\n    c:   ${c.rec[i]}`); bad++; }
+  for (let i = 0; i < n && bad < 12; i++) if (ref.rec[i] !== c.rec[i]) { if (!bad) console.log(`  first difference at event ${i}:`); console.log(`    ref: ${ref.rec[i]}\n    c:   ${c.rec[i]}`); bad++; }
   const kinds = {}; for (const r of c.rec) { const k = r.split(' ')[1]; kinds[k] = (kinds[k] || 0) + 1; }
   // the LFO: the same C, so it has to be identical (current value per track at the end of each block) 
   const a = lfoTrack(ref.lfo, blocks), b = lfoTrack(c.lfo, blocks);
@@ -174,7 +174,7 @@ async function run(name, blocks, ahead, golden) {
   for (let i = 0; i < a.length; i++) if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) lfoBad++;
   const ok = !bad && ref.rec.length === c.rec.length && !lfoBad && ref.lfo.length === c.lfo.length;
   console.log(`${ok ? 'OK ' : 'MAL'} ${name}: ${c.rec.length} eventos (ref ${ref.rec.length}; ${Object.entries(kinds).map(([k, v]) => k + ' ' + v).join(', ')})`);
-  console.log(`    LFO: ${c.lfo.length} cambios (ref ${ref.lfo.length})${lfoBad ? ', ' + lfoBad + ' bloques distintos' : ', idéntico'}`);
+  console.log(`    LFO: ${c.lfo.length} changes (ref ${ref.lfo.length})${lfoBad ? ', ' + lfoBad + ' blocks differ' : ', identical'}`);
   return ok;
 }
 

@@ -15,7 +15,7 @@ static void render(int16_t *o) { static int32_t x[2 * FG_BLOCK]; for (unsigned i
 static void setup(void) { fg_box_init(&B, VMEM, 240, 240, 4, 7); B.now = 0; fg_box_tick(&B, 1); fg_box_button(&B, FB_FX, 1); fg_box_button(&B, FB_FX, 0); }
 int main(void)
 {
-    static const char *N[16] = {"REPITE 1/4", "REPITE 1/8", "STUTTER 16", "STUTTER 32", "REVERSA", "MEDIO TIEMPO", "FRENO", "GATE", "FILTRO GRAVE", "FILTRO AGUDO", "BITS", "ECO", "CONGELA", "SOLO PERC", "SIN BOMBO", "FILL"};
+    static const char *N[16] = {"REPITE 1/4", "REPITE 1/8", "STUTTER 16", "STUTTER 32", "REVERSA", "MEDIO TIEMPO", "FRENO", "GATE", "FILTRO GRAVE", "FILTRO AGUDO", "BITS", "ECO", "CONGELA", "SOLO PERC", "NO KICK", "FILL"};
     setup(); fg_box_button(&B, FB_PLAY, 1); fg_box_button(&B, FB_PLAY, 0); render(ref);
     double e0 = 0; for (unsigned i = 0; i < NS * 2; i++) e0 += (double)ref[i] * ref[i];
     for (unsigned f = 0; f < 16; f++) {
@@ -32,7 +32,7 @@ int main(void)
         render(r2);
         double ed = 0, er = 0;
         for (unsigned i = 0; i < NS * 2; i++) { double d = (double)cur[i] - r2[i]; ed += d * d; er += (double)r2[i] * r2[i]; }
-        printf("%2u %-14s diferencia %6.1f dB respecto a la señal\n", f + 1, N[f], 10 * log10((ed + 1) / (er + 1)));
+        printf("%2u %-14s difference %6.1f dB from the signal\n", f + 1, N[f], 10 * log10((ed + 1) / (er + 1)));
     }
     (void)e0;
     return 0;

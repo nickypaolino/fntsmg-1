@@ -59,7 +59,7 @@ async function guardarEn(i) {
 async function bajar(i) {
   await trabajo(t('pro.bajando'), async prog => {
     const b = await E.cliente.leerObjeto(i === 16 ? OBJ.AUTO : OBJ.RANURA, i === 16 ? 0 : i, prog);
-    bajarArchivo(`fntsmg-${i === 16 ? 'autoguardado' : 'ranura-' + String(i + 1).padStart(2, '0')}.fgp`, b);
+    bajarArchivo(`fntsmg-${i === 16 ? 'autosave' : 'slot-' + String(i + 1).padStart(2, '0')}.fgp`, b);
   });
 }
 function subir(i) {

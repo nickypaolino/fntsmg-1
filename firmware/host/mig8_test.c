@@ -20,12 +20,12 @@ int main(int argc, char **argv)
     B.Q.pat[3].tr[2].st[5].v = 1; B.s.arp_on |= 1u << 6; B.s.mix[1][0] = 33;
     uint32_t n = fg_box_pack(&B, buf, sizeof buf);
     FILE *f = fopen("out/v7.bin", "wb"); fwrite(buf, 1, n, f); fclose(f);
-    printf("v7: %u bytes (modelo de la pista 6: %u)\n", n, B.s.model[5]);
+    printf("v7: %u bytes (model of track 6: %u)\n", n, B.s.model[5]);
     return 0;
 #else
     int bad = 0;
     for (int a = 1; a < argc; a++) {
-        FILE *f = fopen(argv[a], "rb"); if (!f) { printf("no está %s\n", argv[a]); bad++; continue; }
+        FILE *f = fopen(argv[a], "rb"); if (!f) { printf("not found %s\n", argv[a]); bad++; continue; }
         uint32_t n = (uint32_t)fread(buf, 1, sizeof buf, f); fclose(f);
         const uint8_t *p = buf;
         if (n > 12 && !memcmp(buf, "FGS1", 4)) { p += 12; n -= 12; }     /* (the slot's header) */
@@ -38,12 +38,12 @@ int main(int argc, char **argv)
         static uint8_t again[16384]; uint32_t n3 = 0;
         int r2 = fg_box_unpack(c, buf2, n2); n3 = fg_box_pack(c, again, sizeof again);
         int okk = r == 0 && same && n2 && n2 <= FBX_PROJ_MAX && r2 == 0 && n3 == n2 && !memcmp(again, buf2, n2);
-        printf("%s  %-60s v%u %5u B -> v8 %5u B, mismo sonido en los 16: %s, con sonido propio %04x\n", okk ? "bien " : "FALLA", argv[a], ver, n, n2, same ? "sí" : "no", B.kit_own);
+        printf("%s  %-60s v%u %5u B -> v8 %5u B, same sound in all 16: %s, own sound %04x\n", okk ? "ok   " : "FAIL", argv[a], ver, n, n2, same ? "yes" : "no", B.kit_own);
         if (!okk) { unsigned d = 0; while (d < n2 && again[d] == buf2[d]) d++; printf("      r %d r2 %d n2 %u n3 %u, primer byte distinto %u (%02x / %02x) cur %u\n", r, r2, n2, n3, d, buf2[d], again[d], B.s.cur); }
         bad += !okk;
         run(200);
     }
-    printf(bad ? "FALLAS %d\n" : "todo bien\n", bad);
+    printf(bad ? "FAILS %d\n" : "all ok\n", bad);
     return bad;
 #endif
 }

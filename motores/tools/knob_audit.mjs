@@ -94,12 +94,12 @@ globalThis.SMPLEN = Math.round(22050 * 60 / 124 * 8);
 for (const M of MOTORES) M.models.forEach(([mname, labels], m) => {
   const defaults = (DEF && DEF[M.e] && DEF[M.e][m]) || null;
   if (!defaults) return;
-  console.log(`\n${M.name} · ${mname}  (dB: "donde más" = las 3 partes del sonido que más cambian; >10 se siente claro)`);
+  console.log(`\n${M.name} · ${mname}  (dB: "most" = the 3 parts of the sound that change the most; >10 is clearly heard)`);
   labels.forEach((lab, i) => {
     const P = [0, 32, 64, 96, 127].map(v => portrait(render(M.e, m, defaults, i, v)));
     const total = dist(P[0], P[4]), steps = [1, 2, 3, 4].map(k => dist(P[k - 1], P[k]));
     const top = P[0].map((x, k) => Math.abs(x - P[4][k])).sort((a, b) => b - a).slice(0, 3).reduce((s, x) => s + x, 0) / 3;
     const bar = '#'.repeat(Math.min(30, Math.round(top / 2)));
-    console.log(`  ${lab.padEnd(10)} medio ${total.toFixed(1).padStart(5)}  donde más ${top.toFixed(1).padStart(5)}  ${bar.padEnd(30)}  tramos ${steps.map(x => x.toFixed(1)).join(' ')}`);
+    console.log(`  ${lab.padEnd(10)} mean ${total.toFixed(1).padStart(5)}  most ${top.toFixed(1).padStart(5)}  ${bar.padEnd(30)}  steps ${steps.map(x => x.toFixed(1)).join(' ')}`);
   });
 });

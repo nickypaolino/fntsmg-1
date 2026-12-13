@@ -45,10 +45,10 @@ int main(int argc, char **argv)
     fg_box_init(&B, vmem, 240, 240, 1, seed);
     fg_box_boot(&B);
     run(5000);
-    printf("reposo sin tocar %u min\n", mins); fflush(stdout);
+    printf("idle, not playing %u min\n", mins); fflush(stdout);
     run(mins * 60000u);
     fg_box_button(&B, FB_PLAY, 1); run(20); fg_box_button(&B, FB_PLAY, 0);
-    printf("reposo tocando %u min\n", mins); fflush(stdout);
+    printf("idle, playing %u min\n", mins); fflush(stdout);
     run(mins * 60000u);
     printf("al azar %u min\n", mins); fflush(stdout);
     uint8_t held_b[FB_NBTN] = {0}, held_k[27] = {0};

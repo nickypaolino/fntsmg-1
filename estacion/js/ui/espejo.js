@@ -17,7 +17,7 @@ export async function cargarEspejo() {
     const { instance } = await WebAssembly.instantiate(await (await fetch('../espejo/espejo.wasm')).arrayBuffer(), new Proxy({}, { get: () => NOOP }));
     ex = instance.exports; mem = ex.memory;
     ex._initialize?.(); ex.e_init(12345);
-  } catch (e) { console.warn('espejo sin wasm', e); ex = null; }
+  } catch (e) { console.warn('mirror without wasm', e); ex = null; }
   on('golpe', d => { if (ex && d.length >= 11) golpe(d[0], d[1], d[2], d.subarray(3, 11)); });
   on('espejo', d => {
     if (!ex) return;

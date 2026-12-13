@@ -32,17 +32,17 @@ int main(void)
     long m = nf < nr ? nf : nr;
     for (long i = 64; i < m - 64; i++) { double x = A[nf - 1 - i], y = R[i]; sxy += x * y; sxx += x * x; syy += y * y; }
     double c = sxy / sqrt(sxx * syy + 1);
-    printf("adelante %ld, reversa %ld muestras, parecido %.4f %s\n", nf, nr, c, c > 0.99 ? "bien" : "MAL"); bad += c <= 0.99;
+    printf("forward %ld, reverse %ld samples, similarity %.4f %s\n", nf, nr, c, c > 0.99 ? "ok" : "BAD"); bad += c <= 0.99;
     p[6] = FGSV_LAZO * 43;
     long nl = render(p, A, 300000, 0, 0);
-    printf("lazo: %ld muestras (el sample: %u a %u Hz) %s\n", nl, fg_samp_at(0)->len, fg_samp_at(0)->rate, nl >= 299000 ? "sigue = bien" : "MAL"); bad += nl < 299000;
+    printf("loop: %ld samples (the sample: %u at %u Hz) %s\n", nl, fg_samp_at(0)->len, fg_samp_at(0)->rate, nl >= 299000 ? "holds = ok" : "BAD"); bad += nl < 299000;
     p[6] = 0; p[0] = 76;
     long n12 = render(p, A, 400000, 0, 0);
-    printf("AFINA +12: %ld muestras (%.2f de la original) %s\n", n12, (double)n12 / nf, fabs((double)n12 / nf - 0.5) < 0.03 ? "bien" : "MAL"); bad += fabs((double)n12 / nf - 0.5) >= 0.03;
+    printf("TUNE +12: %ld samples (%.2f of the original) %s\n", n12, (double)n12 / nf, fabs((double)n12 / nf - 0.5) < 0.03 ? "ok" : "BAD"); bad += fabs((double)n12 / nf - 0.5) >= 0.03;
     p[0] = 64; p[5] = 100;
     long nc = render(p, A, 400000, 0, 0);
     int steps = 0; for (long i = 1; i < 2000 && i < nc; i++) steps += A[i] != A[i - 1];
-    printf("CRUJIDO 100: %d cambios en 2000 muestras (sin: ~2000) %s\n", steps, steps < 400 ? "bien" : "MAL"); bad += steps >= 400;
+    printf("CRUSH 100: %d changes in 2000 samples (without: ~2000) %s\n", steps, steps < 400 ? "ok" : "BAD"); bad += steps >= 400;
     /* all 8 tracks on SAMPLE, a hit on each step */
     fg_box_init(&B, VMEM, 240, 240, 4, 1234);
     fg_box_boot(&B);
@@ -63,14 +63,14 @@ int main(void)
     }
     {   /* PRESET on SAMPLE also walks through the samples */
         unsigned t0 = B.sel; while (B.sel != 4) fg_box_enc(&B, FE_SELECT, 1);
-        printf("PRESET en el sinte A (SAMPLE):");
+        printf("PRESET on synth A (SAMPLE):");
         int found = 0;
         for (int k = 0; k < 40; k++) { fg_box_enc(&B, FE_PRESET, 1); printf(" %s", B.ov.value[0] == 1 ? B.ov.value + 1 : B.ov.value); if (!strcmp(B.ov.value + 1, "CINTA")) found = 1; }
-        printf("\n"); if (!found) { printf("MAL: no salió CINTA\n"); bad++; }
-        printf("SAMPLE quedó en %d\n", B.s.p[4][FGY_SAMPLE][1]);
+        printf("\n"); if (!found) { printf("BAD: TAPE did not come out\n"); bad++; }
+        printf("SAMPLE ended at %d\n", B.s.p[4][FGY_SAMPLE][1]);
         (void)t0;
     }
-    for (int t = 0; t < 8; t++) { printf("pista %d pico %.0f%s\n", t + 1, pk[t], pk[t] > 1000 ? "" : "  MAL"); bad += pk[t] <= 1000; }
-    printf(bad ? "FALLAS: %d\n" : "todo bien\n", bad);
+    for (int t = 0; t < 8; t++) { printf("track %d peak %.0f%s\n", t + 1, pk[t], pk[t] > 1000 ? "" : "  BAD"); bad += pk[t] <= 1000; }
+    printf(bad ? "FAILS: %d\n" : "all ok\n", bad);
     return bad;
 }
