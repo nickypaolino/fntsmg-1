@@ -1,12 +1,12 @@
 <meta charset="utf-8">
-<title>Laboratorio de motores FM-1</title>
+<title>FM-1 engine lab</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;400;600;800&display=swap" rel="stylesheet">
 <style>
-/* Mesa de trabajo: pantalla y transporte arriba a la izquierda, la pista elegida a la derecha, el patrón de las
-   8 pistas en el centro, abajo la mezcladora, los efectos y el pad de performance. */
+/* Workbench: screen and transport at the top left, the chosen track on the right, the pattern of the
+   8 tracks in the middle, below it the mixer, the effects and the performance pad. */
 :root{
   --paper:#F8F6F2; --paper-2:#EFEDE8; --ink:#0A0A0A; --ink-2:#666660; --rule:#dcd8cf; --cobalt:#2747d6; --rec:#d6402e;
   --knob:#151514; --knob-ind:#F2EEE4;
@@ -113,83 +113,83 @@ kbd{font:700 11px var(--f);border:1px solid var(--rule);border-radius:4px;paddin
 </style>
 
 <div class="page">
-  <div class="eyebrow">Groovebox FM-1 · laboratorio</div>
-  <h1>ocho pistas</h1>
-  <p class="lead">El mismo C en punto fijo que va al aparato, corriendo en el navegador: cuatro carriles de percusión, cuatro sintes, mezcladora, efectos, locks por paso y performance. Todo se ajusta a oído.</p>
+  <div class="eyebrow">Groovebox FM-1 · lab</div>
+  <h1>eight tracks</h1>
+  <p class="lead">The same fixed-point C that goes into the device, running in the browser: four percussion lanes, four synths, mixer, effects, per-step locks and performance. Everything is tuned by ear.</p>
 
   <div class="bar">
-    <button class="btn" id="b-on" type="button">Encender</button>
-    <button class="btn ghost" id="b-play" type="button" disabled>Tocar</button>
-    <button class="btn ghost" id="b-hit" type="button" disabled>Golpe</button>
+    <button class="btn" id="b-on" type="button">Power on</button>
+    <button class="btn ghost" id="b-play" type="button" disabled>Play</button>
+    <button class="btn ghost" id="b-hit" type="button" disabled>Hit</button>
     <label class="ctl" for="bpm">Tempo<input type="range" id="bpm" min="70" max="180" value="124"><output>124</output></label>
     <label class="ctl" for="swing">Swing<input type="range" id="swing" min="0" max="60" value="0"><output>0%</output></label>
-    <button class="chip" id="muteq" type="button">Mutes al compás</button>
-    <span class="status" id="status">Enciende para cargar los motores.</span>
+    <button class="chip" id="muteq" type="button">Mutes on the bar</button>
+    <span class="status" id="status">Power on to load the engines.</span>
   </div>
 
   <div class="work">
     <div class="left">
-      <canvas class="screen" id="scr" width="240" height="240" aria-label="Pantalla del FM-1"></canvas>
-      <div class="row" role="group" aria-label="Qué muestra la pantalla"><span class="lbl">Pantalla</span><button class="chip on" id="v-vis" type="button">Visual</button><button class="chip" id="v-mix" type="button">Mezcla</button></div>
-      <div class="tracksel" id="tracksel" role="group" aria-label="Pistas"></div>
-      <p class="status"><kbd>1</kbd>–<kbd>8</kbd> elige pista · <kbd>shift</kbd>+número silencia · <kbd>alt</kbd>+número solo · <kbd>espacio</kbd> golpe · <kbd>esc</kbd> suelta el paso</p>
+      <canvas class="screen" id="scr" width="240" height="240" aria-label="FM-1 screen"></canvas>
+      <div class="row" role="group" aria-label="What the screen shows"><span class="lbl">Screen</span><button class="chip on" id="v-vis" type="button">Visual</button><button class="chip" id="v-mix" type="button">Mix</button></div>
+      <div class="tracksel" id="tracksel" role="group" aria-label="Tracks"></div>
+      <p class="status"><kbd>1</kbd>–<kbd>8</kbd> picks a track · <kbd>shift</kbd>+number mutes · <kbd>alt</kbd>+number solos · <kbd>space</kbd> hit · <kbd>esc</kbd> releases the step</p>
     </div>
     <div class="right">
-      <div class="thead"><h2 id="tname">bombo</h2><div class="row" id="models" role="group" aria-label="Motor"></div></div>
-      <div class="lockbar" id="lockbar"><span id="locktxt"></span><button class="btn ghost" id="b-unlock" type="button">Quitar locks del paso</button><button class="btn" id="b-done" type="button">Listo</button></div>
+      <div class="thead"><h2 id="tname">kick</h2><div class="row" id="models" role="group" aria-label="Engine"></div></div>
+      <div class="lockbar" id="lockbar"><span id="locktxt"></span><button class="btn ghost" id="b-unlock" type="button">Remove the step's locks</button><button class="btn" id="b-done" type="button">Done</button></div>
       <div class="pages">
-        <div><div class="ptitle"><span class="lbl">Página 1 · sonido</span></div><div class="knobs" id="k0"></div></div>
-        <div><div class="ptitle"><span class="lbl">Página 2</span></div><div class="knobs" id="k1"></div></div>
-        <div><div class="ptitle"><span class="lbl">Página 3 · mezcla</span><span class="status">también se lockean por paso</span></div><div class="knobs" id="k2"></div></div>
+        <div><div class="ptitle"><span class="lbl">Page 1 · sound</span></div><div class="knobs" id="k0"></div></div>
+        <div><div class="ptitle"><span class="lbl">Page 2</span></div><div class="knobs" id="k1"></div></div>
+        <div><div class="ptitle"><span class="lbl">Page 3 · mix</span><span class="status">they can also be locked per step</span></div><div class="knobs" id="k2"></div></div>
       </div>
-      <div id="kbwrap" hidden><span class="lbl" id="kblbl">Notas</span><div class="keys" id="keys"></div></div>
-      <p class="desc" id="desc">Arrastra una perilla, usa la rueda o las flechas. Doble clic la regresa a su valor inicial.</p>
+      <div id="kbwrap" hidden><span class="lbl" id="kblbl">Notes</span><div class="keys" id="keys"></div></div>
+      <p class="desc" id="desc">Drag a knob, use the wheel or the arrows. Double-click returns it to its initial value.</p>
     </div>
   </div>
 
   <div class="sec">
-    <div class="thead"><span class="lbl">Patrón · clic prende, otra vez acento · shift+clic o mantener edita los locks del paso</span>
-      <div class="row"><button class="btn rec" id="b-rec" type="button">Grabar automatización</button><button class="btn ghost" id="b-clr" type="button">Borrar automatización</button></div></div>
+    <div class="thead"><span class="lbl">Pattern · click turns on, again for accent · shift+click or hold edits the step's locks</span>
+      <div class="row"><button class="btn rec" id="b-rec" type="button">Record automation</button><button class="btn ghost" id="b-clr" type="button">Clear automation</button></div></div>
     <div class="gridwrap"><div class="grid" id="grid"></div></div>
-    <div class="legend"><span>Punto azul: el paso tiene locks</span><span>Punto rojo: automatización grabada</span><span>M silencia · S solo</span></div>
+    <div class="legend"><span>Blue dot: the step has locks</span><span>Red dot: automation recorded</span><span>M mutes · S solo</span></div>
   </div>
 
   <div class="sec">
-    <div class="thead"><span class="lbl">Mezcladora</span><span class="status">En la pantalla del FM-1 se ve así: elige "Mezcla" arriba.</span></div>
+    <div class="thead"><span class="lbl">Mixer</span><span class="status">This is how it looks on the FM-1 screen: choose "Mix" above.</span></div>
     <div class="mixer" id="mixer"></div>
   </div>
 
   <div class="sec">
-    <span class="lbl">Efectos maestros · delay y reverb reciben los envíos de cada pista</span>
+    <span class="lbl">Master effects · delay and reverb receive the sends of each track</span>
     <div class="fxk" id="fxk"></div>
   </div>
 
   <div class="sec">
-    <div class="thead"><span class="lbl">Performance · varios a la vez</span><div class="row"><button class="chip" id="latch" type="button">Enganchar</button><button class="chip" id="unlatch" type="button">Soltar todos</button><span class="status">Mantén con el mouse o el teclado (<kbd>Q</kbd>–<kbd>I</kbd>, <kbd>A</kbd>–<kbd>K</kbd>); con Enganchar, un clic prende y otro apaga.</span></div></div>
+    <div class="thead"><span class="lbl">Performance · several at once</span><div class="row"><button class="chip" id="latch" type="button">Latch</button><button class="chip" id="unlatch" type="button">Release all</button><span class="status">Hold with the mouse or the keyboard (<kbd>Q</kbd>–<kbd>I</kbd>, <kbd>A</kbd>–<kbd>K</kbd>); with Latch, one click turns it on and another turns it off.</span></div></div>
     <div class="pad" id="pad"></div>
   </div>
 
   <div class="sec two">
     <div class="card">
-      <span class="lbl">La foto del sinte OJO</span>
-      <canvas class="thumb" id="thumb" width="256" height="64" aria-label="La foto como la lee el sinte"></canvas>
-      <div class="row"><span class="btn ghost file">Cargar foto<input type="file" id="f-img" accept="image/*"></span><button class="btn ghost" id="b-img0" type="button">Foto de muestra</button></div>
-      <p class="status">Cada uno de los 64 renglones de pixeles es una forma de onda. FILA elige dónde lee; RECORRIDO la hace bajar o subir por la imagen en cada nota. La foto no sale de tu navegador.</p>
+      <span class="lbl">The photo of the EYE synth</span>
+      <canvas class="thumb" id="thumb" width="256" height="64" aria-label="The photo as the synth reads it"></canvas>
+      <div class="row"><span class="btn ghost file">Load photo<input type="file" id="f-img" accept="image/*"></span><button class="btn ghost" id="b-img0" type="button">Sample photo</button></div>
+      <p class="status">Each of the 64 rows of pixels is a waveform. ROW picks where it reads; SCAN makes it go down or up through the image on every note. The photo never leaves your browser.</p>
     </div>
     <div class="card">
-      <span class="lbl">El sample del sinte CHOPS</span>
-      <canvas class="thumb" id="wave" width="512" height="64" aria-label="Forma de onda del sample, en 16 rebanadas"></canvas>
-      <div class="row"><span class="btn ghost file">Cargar sample<input type="file" id="f-smp" accept="audio/*"></span><button class="btn ghost" id="b-smp0" type="button">Break de muestra</button></div>
-      <p class="status">Se parte en 16 rebanadas; CORTE elige cuál suena. Lockea CORTE por paso para reordenar el break. Hasta 20 s; no sale de tu navegador.</p>
+      <span class="lbl">The sample of the CHOPS synth</span>
+      <canvas class="thumb" id="wave" width="512" height="64" aria-label="Waveform of the sample, in 16 slices"></canvas>
+      <div class="row"><span class="btn ghost file">Load sample<input type="file" id="f-smp" accept="audio/*"></span><button class="btn ghost" id="b-smp0" type="button">Sample break</button></div>
+      <p class="status">It is split into 16 slices; SLICE picks which one sounds. Lock SLICE per step to reorder the break. Up to 20 s; it never leaves your browser.</p>
     </div>
   </div>
 
   <div class="sec two">
     <div class="card">
-      <span class="lbl" id="saved-h">Sonidos guardados</span>
+      <span class="lbl" id="saved-h">Saved sounds</span>
       <div class="row" id="saved"></div>
-      <div class="row"><button class="btn ghost" id="b-save" type="button">Guardar este sonido</button><button class="btn ghost" id="b-copy" type="button">Copiar ajustes</button></div>
-      <p class="status" id="copynote">Copiar ajustes te da el texto para mandármelo y lo convierto en preset de fábrica.</p>
+      <div class="row"><button class="btn ghost" id="b-save" type="button">Save this sound</button><button class="btn ghost" id="b-copy" type="button">Copy settings</button></div>
+      <p class="status" id="copynote">Copy settings gives you the text to send to me and I turn it into a factory preset.</p>
     </div>
   </div>
 
@@ -203,83 +203,83 @@ const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const midiOf=v=>24+Math.floor(v*61/128), noteName=m=>NOTES[m%12]+(Math.floor(m/12)-1);
-const valOfSemi=n=>Math.min(127,Math.ceil(n*128/61));     // semitono desde C1 -> valor de NOTA
+const valOfSemi=n=>Math.min(127,Math.ceil(n*128/61));     // semitone from C1 -> NOTE value
 
-/* ---------------- motores ---------------- */
+/* ---------------- engines ---------------- */
 const M=(name,labels,def,desc,note)=>({name,labels,def,desc,note});
-const BOMBO=[
- M('Barrido con rumble',['TONO','BARRIDO','CAÍDA','DOBLEZ','RUMBLE','CLICK','PEGADA','NIVEL'],[40,60,55,10,25,50,45,110],
-  ['Altura final del golpe, de 28 a 97 Hz.','Cuánto cae la altura al pegar: de sordo a láser.','Cuánto dura el cuerpo.','Pliega la onda: de redondo a áspero.','La cola oscura: más fuerte y más larga a la vez.','Ataque suave o chasquido fuerte encima.','Sostiene hasta 50 ms y satura.','Volumen del motor.'],
-  'Un seno que cae desde varias octavas arriba; DOBLEZ pliega la onda. RUMBLE es una cola de peines oscuros que se agacha con cada golpe.'),
- M('Membrana',['TONO','TENSIÓN','CAÍDA','MATERIAL','GOLPE','RUMBLE','PEGADA','NIVEL'],[30,55,60,50,70,25,45,110],
-  ['Altura de la piel, de 30 a 120 Hz.','La altura arranca hasta dos octavas arriba y se relaja.','Cuánto vibra la piel.','Blanda (solo el fundamental) o dura (todos los modos).','Mazo blando o palo con chasquido.','La cola oscura.','Sostiene el fundamental y satura.','Volumen del motor.'],
-  'Cuatro modos de una piel circular con sus razones reales.')];
-const CAJA=[
- M('Caja',['TONO','CUERPO','BORDONA','CAÍDA','BRILLO','GOLPE','PEGADA','NIVEL'],[23,70,85,45,55,60,70,105],
-  ['Afina el tambor entero, 90 a 480 Hz.','El parche debajo de la bordona.','Cuánto chisporrotean los alambres.','La cola de la bordona.','Dónde muerden los alambres: 0.6 a 7 kHz.','Escobilla o aro.','Sostiene y satura.','Volumen del motor.'],
-  'Dos modos del parche que bajan de tono y los alambres en una banda de 0.8 a 4.5 kHz: nada arriba de 6 kHz, así no suena a platillo.'),
- M('Aplauso',['TONO','PALMAS','SEPARA','CAÍDA','SALA','COLOR','PEGADA','NIVEL'],[55,70,45,50,30,55,40,105],
-  ['Dónde suena la banda: 700 Hz a 2.6 kHz.','Cuántas manos: de un chasquido a seis palmas.','Qué tan separadas llegan: 4 a 30 ms.','La cola de la última palma.','Una cola oscura y larga, como el cuarto.','Banda ancha y crujiente o angosta y con tono.','Sostiene y satura.','Volumen del motor.'],
-  'Ráfagas de ruido muy cortas que no caen juntas, por dos filtros de banda; la última deja la cola y SALA agrega el cuarto.')];
+const KICKS=[
+ M('Sweep with rumble',['PITCH','SWEEP','DECAY','FOLD','RUMBLE','CLICK','PUNCH','LEVEL'],[40,60,55,10,25,50,45,110],
+  ['Final pitch of the hit, from 28 to 97 Hz.','How far the pitch falls on the hit: from dull to laser.','How long the body lasts.','Folds the wave: from round to harsh.','The dark tail: louder and longer at the same time.','Soft attack or a hard snap on top.','Sustains up to 50 ms and saturates.','Engine volume.'],
+  'A sine that falls from several octaves above; FOLD folds the wave. RUMBLE is a tail of dark combs that ducks with every hit.'),
+ M('Membrane',['PITCH','TENSION','DECAY','MATERIAL','HIT','RUMBLE','PUNCH','LEVEL'],[30,55,60,50,70,25,45,110],
+  ['Pitch of the skin, from 30 to 120 Hz.','The pitch starts up to two octaves higher and relaxes.','How long the skin vibrates.','Soft (the fundamental only) or hard (all the modes).','Soft mallet or a stick with a snap.','The dark tail.','Sustains the fundamental and saturates.','Engine volume.'],
+  'Four modes of a circular skin with their real ratios.')];
+const SNARES=[
+ M('Snare',['PITCH','BODY','SNARES','DECAY','BRIGHT','HIT','PUNCH','LEVEL'],[23,70,85,45,55,60,70,105],
+  ['Tunes the whole drum, 90 to 480 Hz.','The head under the snares.','How much the wires sizzle.','The tail of the snares.','Where the wires bite: 0.6 to 7 kHz.','Brush or rim.','Sustains and saturates.','Engine volume.'],
+  'Two head modes that fall in pitch and the wires in a band from 0.8 to 4.5 kHz: nothing above 6 kHz, so it does not sound like a cymbal.'),
+ M('Clap',['PITCH','CLAPS','SPACING','DECAY','ROOM','COLOR','PUNCH','LEVEL'],[55,70,45,50,30,55,40,105],
+  ['Where the band sounds: 700 Hz to 2.6 kHz.','How many hands: from a snap to six claps.','How far apart they arrive: 4 to 30 ms.','The tail of the last clap.','A dark, long tail, like the room.','Wide and crisp band or narrow and pitched.','Sustains and saturates.','Engine volume.'],
+  'Very short noise bursts that do not land together, through two band filters; the last one leaves the tail and ROOM adds the room.')];
 const METAL=[
- M('Granizo',['DENSIDAD','CAÍDA','COLOR','RESO','AGITA','GRANO','PEGADA','NIVEL'],[80,30,80,40,0,40,30,100],
-  ['De chisporroteo a siseo.','Hat cerrado a abierto; el siguiente golpe lo ahoga.','Dónde suena: 1.5 a 13 kHz.','De soplo a silbido.','Golpe seco o shaker.','Chispa de ruido o gota con tono.','Hats más gordos.','Volumen del motor.'],
-  'Granos de ruido al azar por un filtro resonante que corre al doble de tasa.'),
- M('Placa',['TONO','CAÍDA','FORMA','BRILLO','GOLPE','BATIDO','PEGADA','NIVEL'],[50,70,64,95,70,40,20,95],
-  ['Altura de 150 a 1800 Hz.','De 15 ms a 2.6 s.','Gong, campana o platillo.','Cuánto suenan los modos altos.','Mazo o baqueta.','Brillo limpio o clang que bate.','Metal sucio.','Volumen del motor.'],
-  'Seis modos inarmónicos con un gemelo desafinado; FORMA mezcla tres afinaciones reales.')];
+ M('Hail',['DENSITY','DECAY','COLOR','RESO','SHAKE','GRAIN','PUNCH','LEVEL'],[80,30,80,40,0,40,30,100],
+  ['From crackle to hiss.','Closed hat to open; the next hit chokes it.','Where it sounds: 1.5 to 13 kHz.','From a breath to a whistle.','Dry hit or shaker.','Noise spark or pitched drop.','Fatter hats.','Engine volume.'],
+  'Grains of random noise through a resonant filter that runs at double rate.'),
+ M('Plate',['PITCH','DECAY','SHAPE','BRIGHT','HIT','BEATING','PUNCH','LEVEL'],[50,70,64,95,70,40,20,95],
+  ['Pitch from 150 to 1800 Hz.','From 15 ms to 2.6 s.','Gong, bell or cymbal.','How much the high modes sound.','Mallet or stick.','Clean shine or a clang that beats.','Dirty metal.','Engine volume.'],
+  'Six inharmonic modes with a detuned twin; SHAPE mixes three real tunings.')];
 const PERC=[
- M('Gota',['TONO','GOTA','RESONANCIA','DUREZA','REBOTE','MATERIAL','PEGADA','NIVEL'],[60,40,60,70,0,50,30,100],
-  ['Altura de 80 a 3000 Hz.','Abajo de la mitad la altura cae (tambor); arriba sube (gota de agua).','De madera seca a vidrio que canta.','Mazo blando y apagado o palo duro y brillante.','La pelota cae desde más alto: más rebotes, más espaciados.','El segundo modo: tom, madera, metal, vidrio.','Sostiene y satura.','Volumen del motor.'],
-  'Dos modos afinados con altura que cae o sube; los rebotes se aceleran como una pelota, cada uno más bajo. Va bien con lo latino y lo IDM.'),
- M('Chatarra',['TONO','CAOS','PEINE','CAÍDA','ROTURA','BITS','RUIDO','NIVEL'],[40,60,60,40,60,30,30,100],
-  ['Altura de 40 a 800 Hz.','Los dos osciladores se empujan la fase: de dos ondas limpias a ruido metálico.','Un peine resonante: de tubo grave a lámina aguda.','De golpe seco a cola de un segundo.','Pliega y recorta: de sucio a roto.','De 16 bits limpios a 3 bits y tasa entre 12.','Arena dentro del caos y encima del golpe.','Volumen del motor.'],
-  'Dos osciladores (cuadrada y sierra a 1.33x) que se modulan la fase uno al otro, por un peine metálico, plegados, recortados y reducidos de bits. Industrial, rasposo y violento.')];
-const SINTES=[
- M('Ojo',['NOTA','FILA','RECORRIDO','PIXEL','ATAQUE','CAÍDA','UNÍSONO','NIVEL'],[40,20,95,0,40,100,50,95],
-  ['La nota de la pista. Las notas de los pasos se mueven con ella.','Qué renglón de la tabla suena.','Abajo de la mitad sube por la imagen en cada nota; arriba baja.','Menos puntos por ciclo, sin suavizar: lo-fi.','Entrada de 1 ms a 1.5 s.','Cuánto dura la nota.','Tres voces desafinadas: de una a coro.','Volumen del motor.'],
-  'Un wavetable que sale de una foto: cada uno de sus 64 renglones de pixeles es una forma de onda, y FILA y RECORRIDO la recorren. Sube una foto abajo y el sinte suena a esa imagen.'),
- M('Ácido',['NOTA','CORTE','RESO','ENV','CAÍDA','RUGOSIDAD','GLIDE','NIVEL'],[20,35,95,85,45,0,25,100],
-  ['La nota.','Corte del filtro de 24 dB.','Resonancia: canta sola arriba.','Cuánto abre el filtro cada nota.','Cuánto tarda en cerrar.','Sierra, cuadrada, y de la mitad para arriba sync áspero.','Se desliza desde la nota anterior.','Volumen del motor.'],
-  'Sierra o cuadrada por un filtro escalera que satura por dentro. Los pasos con acento abren más el filtro y suenan más fuerte, como una 303.'),
- M('Fase rota',['NOTA','FORMA','DCW','ENV DCW','ATAQUE','CAÍDA','CAOS','NIVEL'],[40,0,50,85,0,70,0,92],
-  ['La nota.','Sierra, cuadrada, resonante, trapecio resonante.','Cuánto se dobla la fase: de seno a brillante.','Cuánto se abre al golpe.','Entrada.','Duración.','Otro oscilador mueve la fase: de limpio a metálico.','Volumen del motor.'],
-  'Distorsión de fase como los Casio CZ: el seno se deforma y en los modos resonantes aparece un formante que barre.'),
- M('Chops',['NOTA','CORTE','LARGO','DIRECCIÓN','FILTRO','BITS','CAÍDA','NIVEL'],[64,0,40,0,64,0,127,110],
-  ['Transposición: −24 a +24 semitonos. Los pasos se mueven con ella.','Cuál de las 16 rebanadas suena. Con locks, recorre todos los chops a la vez.','De un pedazo a cuatro rebanadas.','Abajo de la mitad hacia adelante; arriba en reversa.','Abajo pasabajos, arriba pasaaltos, con resonancia.','De limpio a 2 bits y tasa entre 16.','Cuánto se apaga mientras suena.','Volumen del motor.'],
-  'El sample en 16 rebanadas. Lockear CORTE por paso es reordenar el break; girar CORTE los corre todos.'),
- M('FM',['NOTA','RAZÓN','ÍNDICE','FEEDBACK','GOLPE','CAÍDA','RUGIDO','NIVEL'],[30,49,60,50,70,50,50,95],
-  ['La nota de la pista.','Razón del modulador: enteras (bajos) o raras: 1.41, 2.76, 5.19, 7.13 (metal).','Cuánto modula: de seno a sierra rota.','El modulador se modula a sí mismo: de limpio a caos.','Al ataque la altura salta hasta 2 octavas y el índice hasta x5: patada de bombo FM.','Duración.','Pliega y satura: de duro a destrozado.','Volumen del motor.'],
-  'FM de techno: un modulador con realimentación profunda sobre una portadora, con un golpe de altura e índice al ataque y plegado encima. Bajos que muerden, stabs metálicos, ruido con nota.'),
- M('Acorde',['NOTA','TIPO','ABRE','FORMA','CORTE','ENV','CAÍDA','NIVEL'],[40,7,30,20,60,70,35,90],
-  ['La raíz del acorde.','m7, m9, menor, mayor, sus4, quintas, cuartas, disminuido, m11.','Cerrado, raíz una octava abajo, quinta arriba, todo abierto.','Sierra, cuadrada y pulso que se angosta.','Filtro de 24 dB.','Cuánto abre el filtro cada golpe.','Duración del stab y de su filtro.','Volumen del motor.'],
-  'Como la máquina de acordes de la Cycles: cuatro notas desafinadas por un filtro con envolvente. Stabs de dub techno: mándalo al delay.')];
-const MIXP=M('Mezcla',['VOLUMEN','PANEO','DELAY','REVERB'],[100,64,0,0],['Volumen de la pista en la mezcla.','Izquierda, centro, derecha.','Envío al delay maestro.','Envío a la reverb maestra.']);
-const TR=[{name:'BOMBO',models:BOMBO},{name:'CAJA',models:CAJA},{name:'METAL',models:METAL},{name:'PERC',models:PERC},
-  {name:'SINTE A',models:SINTES,m0:1},{name:'SINTE B',models:SINTES,m0:2},{name:'SINTE C',models:SINTES,m0:0},{name:'SINTE D',models:SINTES,m0:3}];
+ M('Drop',['PITCH','DROP','RESONANCE','HARDNESS','BOUNCE','MATERIAL','PUNCH','LEVEL'],[60,40,60,70,0,50,30,100],
+  ['Pitch from 80 to 3000 Hz.','Below the middle the pitch falls (drum); above it rises (water drop).','From dry wood to singing glass.','Soft, muffled mallet or hard, bright stick.','The ball falls from higher up: more bounces, more spread out.','The second mode: tom, wood, metal, glass.','Sustains and saturates.','Engine volume.'],
+  'Two tuned modes with falling or rising pitch; the bounces speed up like a ball, each one lower. Goes well with Latin and IDM.'),
+ M('Scrap',['PITCH','CHAOS','COMB','DECAY','BREAK','BITS','NOISE','LEVEL'],[40,60,60,40,60,30,30,100],
+  ['Pitch from 40 to 800 Hz.','Each oscillator pushes the phase of the other: from two clean waves to metallic noise.','A resonant comb: from a low tube to a high sheet.','From a dry hit to a one-second tail.','Folds and clips: from dirty to broken.','From 16 clean bits to 3 bits and a rate divided by 12.','Sand inside the chaos and on top of the hit.','Engine volume.'],
+  'Two oscillators (square and saw at 1.33x) that modulate the phase of each other, through a metallic comb, folded, clipped and bit-reduced. Industrial, rasping and violent.')];
+const SYNTHS=[
+ M('Eye',['NOTE','ROW','SCAN','PIXEL','ATTACK','DECAY','UNISON','LEVEL'],[40,20,95,0,40,100,50,95],
+  ['The note of the track. The notes of the steps move with it.','Which row of the table sounds.','Below the middle it climbs through the image on every note; above it, it descends.','Fewer points per cycle, unsmoothed: lo-fi.','Entry from 1 ms to 1.5 s.','How long the note lasts.','Three detuned voices: from one to a chorus.','Engine volume.'],
+  'A wavetable that comes out of a photo: each of its 64 rows of pixels is a waveform, and ROW and SCAN walk through them. Upload a photo below and the synth sounds like that image.'),
+ M('Acid',['NOTE','CUTOFF','RESO','ENV','DECAY','ROUGHNESS','GLIDE','LEVEL'],[20,35,95,85,45,0,25,100],
+  ['The note.','Cutoff of the 24 dB filter.','Resonance: it sings on its own at the top.','How far the filter opens on each note.','How long it takes to close.','Saw, square, and from the middle up a harsh sync.','Slides from the previous note.','Engine volume.'],
+  'Saw or square through a ladder filter that saturates inside. Accented steps open the filter more and sound louder, like a 303.'),
+ M('Broken phase',['NOTE','SHAPE','DCW','ENV DCW','ATTACK','DECAY','CHAOS','LEVEL'],[40,0,50,85,0,70,0,92],
+  ['The note.','Saw, square, resonant, resonant trapezoid.','How far the phase bends: from sine to bright.','How far it opens on the hit.','Entry.','Duration.','Another oscillator moves the phase: from clean to metallic.','Engine volume.'],
+  'Phase distortion like the Casio CZ: the sine deforms and in the resonant modes a sweeping formant appears.'),
+ M('Chops',['NOTE','SLICE','LENGTH','DIRECTION','FILTER','BITS','DECAY','LEVEL'],[64,0,40,0,64,0,127,110],
+  ['Transposition: −24 to +24 semitones. The steps move with it.','Which of the 16 slices sounds. With locks, it walks through all the chops at once.','From one piece to four slices.','Below the middle forward; above it, reversed.','Low-pass below, high-pass above, with resonance.','From clean to 2 bits and a rate divided by 16.','How much it fades while sounding.','Engine volume.'],
+  'The sample in 16 slices. Locking SLICE per step is reordering the break; turning SLICE shifts them all.'),
+ M('FM',['NOTE','RATIO','INDEX','FEEDBACK','HIT','DECAY','ROAR','LEVEL'],[30,49,60,50,70,50,50,95],
+  ['The note of the track.','Modulator ratio: whole numbers (basses) or odd ones: 1.41, 2.76, 5.19, 7.13 (metal).','How much it modulates: from sine to broken saw.','The modulator modulates itself: from clean to chaos.','On the attack the pitch jumps up to 2 octaves and the index up to x5: an FM kick drum.','Duration.','Folds and saturates: from hard to wrecked.','Engine volume.'],
+  'Techno FM: a modulator with deep feedback over a carrier, with a pitch and index hit on the attack and folding on top. Basses that bite, metallic stabs, noise with a note.'),
+ M('Chord',['NOTE','TYPE','SPREAD','SHAPE','CUTOFF','ENV','DECAY','LEVEL'],[40,7,30,20,60,70,35,90],
+  ['The root of the chord.','m7, m9, minor, major, sus4, fifths, fourths, diminished, m11.','Closed, root an octave down, fifth up, fully open.','Saw, square and a pulse that narrows.','24 dB filter.','How far the filter opens on each hit.','Duration of the stab and of its filter.','Engine volume.'],
+  'Like the Cycles chord machine: four detuned notes through a filter with an envelope. Dub techno stabs: send it to the delay.')];
+const MIXP=M('Mix',['VOLUME','PAN','DELAY','REVERB'],[100,64,0,0],['Track volume in the mix.','Left, center, right.','Send to the master delay.','Send to the master reverb.']);
+const TR=[{name:'KICK',models:KICKS},{name:'SNARE',models:SNARES},{name:'METAL',models:METAL},{name:'PERC',models:PERC},
+  {name:'SYNTH A',models:SYNTHS,m0:1},{name:'SYNTH B',models:SYNTHS,m0:2},{name:'SYNTH C',models:SYNTHS,m0:0},{name:'SYNTH D',models:SYNTHS,m0:3}];
 const hasNote=(t,m)=>t>=4&&m!==3, semiOf=v=>Math.floor(v*61/128);
 const isSynth=t=>t>=4;
 
-/* ---------------- patrón de arranque ---------------- */
+/* ---------------- startup pattern ---------------- */
 const E=()=>Array.from({length:16},()=>({}));
 function seed(){
   const steps=[[2,0,0,0,1,0,0,1,0,0,1,0,1,0,0,0],[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],[1,0,2,0,1,0,2,0,1,0,2,0,1,0,2,1],[0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,0],
     [2,0,1,1,0,1,2,0,1,0,1,1,0,1,2,0],[0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0],[1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0],[1,0,0,1,0,0,1,0,1,0,1,0,0,1,0,0]];
   const locks=TR.map(()=>E());
   locks[3][2]={0:70}; locks[3][7]={0:48}; locks[3][10]={0:86,4:50};
-  const acid=[9,0,21,9,0,16,9,0,24,0,21,12,0,9,28,0];   // semitonos desde C1: A1 A2 ... una línea en La menor
-  acid.forEach((n,i)=>{ if(steps[4][i]) locks[4][i]={0:64+n-9}; });                   // relativas a la NOTA de la pista (A1)
+  const acid=[9,0,21,9,0,16,9,0,24,0,21,12,0,9,28,0];   // semitones from C1: A1 A2 ... a line in A minor
+  acid.forEach((n,i)=>{ if(steps[4][i]) locks[4][i]={0:64+n-9}; });                   // relative to the track's NOTE (A1)
   locks[5][6]={0:64+5}; locks[5][14]={0:64+8,2:80};
   locks[6][0]={0:64+2}; locks[6][8]={0:64-2};
-  [[0,0],[3,3],[6,6],[8,2],[10,10],[13,13]].forEach(([i,sl])=>locks[7][i]={1:64+sl});    // rebanadas relativas a CORTE
-  locks[1][12]={11:45};    // un paso de caja que se manda a la reverb
+  [[0,0],[3,3],[6,6],[8,2],[10,10],[13,13]].forEach(([i,sl])=>locks[7][i]={1:64+sl});    // slices relative to SLICE
+  locks[1][12]={11:45};    // a snare step that is sent to the reverb
   const mix=[[105,64,0,0],[95,64,0,20],[80,82,0,0],[85,44,40,0],[95,64,0,0],[80,40,50,30],[82,64,10,60],[85,90,0,10]];
   return {tab:0,tracks:TR.map((x,t)=>({model:x.m0||0,p:x.models.map(m=>m.def.slice()),steps:steps[t],locks:locks[t],auto:E()})),mix,fx:[4,50,70,70,60,64,0,30]};
 }
 const st=Object.assign(seed(),store.get('fm1lab.v4',{}));
-// FM y ACORDE (antes GRANOS) cambiaron de perillas: lo guardado con los motores viejos regresa a sus valores iniciales
+// FM and CHORD (formerly GRAINS) changed their knobs: what was saved with the old engines goes back to its initial values
 if((st.eng||1)<2){ for(let t=4;t<8;t++) [4,5].forEach(m=>{ st.tracks[t].p[m]=TR[t].models[m].def.slice(); }); st.eng=2; }
-// la anticipación se fue (entra APLAUSO) y TONO de la caja ya no se desborda: se convierte para que suene igual
+// the lookahead is gone (CLAP comes in) and the snare's PITCH no longer overflows: it is converted so it sounds the same
 if(st.eng<3){ const c=st.tracks[1]; c.p[1]=TR[1].models[1].def.slice(); const v=c.p[0][0]; c.p[0][0]=Math.round(((v*158269440)%4294967296)/158269440); st.eng=3; }
 st.mute=new Array(8).fill(0); st.solo=new Array(8).fill(0);
 const persist=()=>store.set('fm1lab.v4',{tab:st.tab,tracks:st.tracks,mix:st.mix,fx:st.fx,eng:st.eng});
@@ -289,7 +289,7 @@ let ac=null,node=null,playing=false,head=-1,rec=false,pick=null,TAB=null,SMP=nul
 const levels=new Array(8).fill(0), rows=[-1,-1,-1,-1];
 const post=m=>node&&node.port.postMessage(m);
 
-/* ---------------- pista elegida ---------------- */
+/* ---------------- chosen track ---------------- */
 function drawTrackSel(){ $('#tracksel').innerHTML=TR.map((x,t)=>`<button class="chip${t===st.tab?' on':''}${st.mute[t]?' mut':''}" data-t="${t}" type="button">${t+1} ${x.name}</button>`).join('');
   $('#tracksel').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setTab(+b.dataset.t)); }
 function setTab(t){ st.tab=t; pick=null; drawTrackSel(); drawPanel(); drawGrid(); drawMixer(); drawSaved(); drawNotes(); persistSoon(); }
@@ -310,13 +310,13 @@ function fmt(i,v){ const t=st.tab, m=T_().model;
   if(i===0&&isSynth(t)&&m!==3) return noteName(midiOf(v));
   if(i===0&&isSynth(t)&&m===3){ const s=Math.floor(v*49/128)-24; return (s>0?'+':'')+s+' st'; }
   if(isSynth(t)&&m===3&&i===1) return 'R '+(Math.floor(v*16/128)+1);
-  if(isSynth(t)&&m===3&&i===3) return v<64?'ADELANTE':'REVERSA';
+  if(isSynth(t)&&m===3&&i===3) return v<64?'FORWARD':'REVERSE';
   if(isSynth(t)&&m===4&&i===1) return ['×.5','×1','×1.41','×2','×2.76','×3','×3.5','×5.19','×7.13'][Math.floor(v*9/128)];
-  if(isSynth(t)&&m===5&&i===1) return ['m7','m9','MENOR','MAYOR','SUS4','QUINTAS','CUARTAS','DISM','m11'][Math.floor(v*9/128)];
-  if(isSynth(t)&&m===5&&i===2) return ['CERRADO','RAÍZ ABAJO','5a ARRIBA','ABIERTO'][Math.floor(v*4/128)];
+  if(isSynth(t)&&m===5&&i===1) return ['m7','m9','MINOR','MAJOR','SUS4','FIFTHS','FOURTHS','DIM','m11'][Math.floor(v*9/128)];
+  if(isSynth(t)&&m===5&&i===2) return ['CLOSED','ROOT DOWN','5TH UP','OPEN'][Math.floor(v*4/128)];
   if(t===1&&m===1&&i===4) return v===0?'NO':(1+Math.floor(v*3/127))+' P';
-  if(t===3&&m===0&&i===1) return v<60?'CAE':v>68?'SUBE':'QUIETA';
-  if(i===9) return v<60?'I'+(64-v):v>68?'D'+(v-64):'C';
+  if(t===3&&m===0&&i===1) return v<60?'FALLS':v>68?'RISES':'STILL';
+  if(i===9) return v<60?'L'+(64-v):v>68?'R'+(v-64):'C';
   return String(v); }
 function drawPanel(){
   const t=st.tab, tr=T_();
@@ -327,7 +327,7 @@ function drawPanel(){
     K.kb.setAttribute('aria-label',inf.lab+' '+fmt(i,v)); K.kb.classList.toggle('lock',pick!=null&&tr.locks[pick][i]!=null);
     K.kb.classList.toggle('auto',i<8&&tr.auto.some(a=>a[i]!=null)); });
   $('#lockbar').classList.toggle('on',pick!=null);
-  if(pick!=null){ const n=Object.keys(tr.locks[pick]).length; $('#locktxt').innerHTML=`<b>Paso ${pick+1}</b> · las perillas graban locks solo en este paso${n?` · ${n} lock${n>1?'s':''}`:''}`; }
+  if(pick!=null){ const n=Object.keys(tr.locks[pick]).length; $('#locktxt').innerHTML=`<b>Step ${pick+1}</b> · the knobs record locks only on this step${n?` · ${n} lock${n>1?'s':''}`:''}`; }
   const kbOn=hasNote(t,tr.model); $('#kbwrap').hidden=!kbOn; if(kbOn) drawKeys();
 }
 function setVal(i,v,fromAuto){
@@ -349,26 +349,26 @@ function wireKnob(kb,i){
   kb.addEventListener('dblclick',()=>{ if(pick!=null){ delete T_().locks[pick][i]; post({type:'locks',t:st.tab,locks:T_().locks}); drawPanel(); drawGrid(); } else setVal(i,info(i).def); });
   kb.addEventListener('focus',()=>showDesc(i)); kb.addEventListener('mouseenter',()=>showDesc(i));
 }
-function showDesc(i){ const inf=info(i); $('#desc').innerHTML=`<b>${inf.lab}</b> · ${inf.desc}${pick!=null?' <i>Doble clic quita el lock.</i>':''}`; }
+function showDesc(i){ const inf=info(i); $('#desc').innerHTML=`<b>${inf.lab}</b> · ${inf.desc}${pick!=null?' <i>Double-click removes the lock.</i>':''}`; }
 $('#b-unlock').onclick=()=>{ if(pick==null) return; T_().locks[pick]={}; post({type:'locks',t:st.tab,locks:T_().locks}); drawPanel(); drawGrid(); persistSoon(); };
 $('#b-done').onclick=()=>{ pick=null; drawPanel(); drawGrid(); };
 
-/* teclado de notas para los sintes: con un paso elegido lockea su NOTA; si no, suena */
+/* note keyboard for the synths: with a step chosen it locks its NOTE; otherwise it sounds*/
 function drawKeys(){ const box=$('#keys'); box.innerHTML=''; const tr=T_(), b=tr.p[tr.model][0], lk=pick!=null?tr.locks[pick][0]:undefined, cur=24+(lk!=null?semiOf(b)+lk-64:semiOf(b));
   for(let n=24;n<=48;n++){ const semi=n, m=36+semi-24+0; const b=document.createElement('button'); b.type='button'; const pc=(m)%12, black=[1,3,6,8,10].includes(pc);
     b.className=(black?'bk':'')+(m===cur?' on':''); b.textContent=pc===0?noteName(m):''; b.setAttribute('aria-label',noteName(m));
     b.onclick=()=>{ const rel=Math.max(0,Math.min(127,64+(m-24)-semiOf(tr.p[tr.model][0]))); if(pick!=null) setVal(0,rel); else post({type:'trig',t:st.tab,vel:110,locks:{0:rel}}); };
     box.appendChild(b); }
-  $('#kblbl').textContent=pick!=null?`Nota del paso ${pick+1}`:'Tocar notas (C2–C4)'; }
+  $('#kblbl').textContent=pick!=null?`Note of step ${pick+1}`:'Play notes (C2–C4)'; }
 
-/* ---------------- patrón ---------------- */
+/* ---------------- pattern ---------------- */
 const grid=$('#grid'), rowsEl=[];
 TR.forEach((x,t)=>{ const r=document.createElement('div'); r.className='lane';
   const nm=document.createElement('button'); nm.className='lname'; nm.type='button'; nm.textContent=(t+1)+' '+x.name; nm.onclick=()=>setTab(t); r.appendChild(nm);
   const ms=document.createElement('div'); ms.className='ms'; ms.innerHTML=`<button type="button" class="mu" aria-label="Silenciar ${x.name}">M</button><button type="button" class="sol" aria-label="Solo ${x.name}">S</button>`; r.appendChild(ms);
   ms.querySelector('.mu').onclick=()=>toggleMute(t); ms.querySelector('.sol').onclick=()=>toggleSolo(t);
   const btns=[];
-  for(let i=0;i<16;i++){ const b=document.createElement('button'); b.type='button'; b.setAttribute('aria-label',`${x.name} paso ${i+1}`);
+  for(let i=0;i<16;i++){ const b=document.createElement('button'); b.type='button'; b.setAttribute('aria-label',`${x.name} step ${i+1}`);
     let timer=null, long=false;
     b.addEventListener('pointerdown',e=>{ long=false; timer=setTimeout(()=>{ long=true; pickStep(t,i); },420); });
     b.addEventListener('pointerup',e=>{ clearTimeout(timer); if(long) return; if(e.shiftKey){ pickStep(t,i); return; } const tr=st.tracks[t]; tr.steps[i]=(tr.steps[i]+1)%3; post({type:'steps',t,steps:tr.steps}); drawGrid(); persistSoon(); });
@@ -383,17 +383,17 @@ function drawGrid(){ rowsEl.forEach(({r,btns,ms},t)=>{ const tr=st.tracks[t], A=
   btns.forEach((b,i)=>{ b.className='step'+(i%4===0?' b4':'')+(tr.steps[i]===1?' on':tr.steps[i]===2?' acc':'')+(i===head&&playing?' head':'')+(t===st.tab&&i===pick?' pick':'');
     b.innerHTML=(Object.keys(tr.locks[i]||{}).length?'<i class="lk"></i>':'')+(Object.keys(tr.auto[i]||{}).length?'<i class="au"></i>':'')+(A&&tr.steps[i]?`<i class="pr" style="width:calc(${A*100}% + ${A*4}px)"></i>`:''); }); }); }
 
-/* ---------------- mutes: inmediatos o al compás ---------------- */
+/* ---------------- mutes: immediate or on the bar ---------------- */
 let muteQ=false;
 function sendMutes(now){ post({type:'mute',mute:st.mute.slice(),solo:st.solo.slice(),now}); drawTrackSel(); drawGrid(); drawMixer(); }
 function toggleMute(t){ st.mute[t]=st.mute[t]?0:1; sendMutes(); showOv(TR[t].name,st.mute[t]?'MUTE':'SUENA'); }
 function toggleSolo(t){ st.solo[t]=st.solo[t]?0:1; sendMutes(); showOv(TR[t].name,st.solo[t]?'SOLO':'SIN SOLO'); }
 $('#muteq').onclick=()=>{ muteQ=!muteQ; $('#muteq').classList.toggle('on',muteQ); post({type:'muteq',on:muteQ}); };
 
-/* ---------------- mezcladora ---------------- */
+/* ---------------- mixer ---------------- */
 const mixer=$('#mixer'), strips=[];
 TR.forEach((x,t)=>{ const s=document.createElement('div'); s.className='strip';
-  s.innerHTML=`<b>${t+1} ${x.name.replace('SINTE ','S')}</b><div class="fader"><input type="range" min="0" max="127" aria-label="Volumen ${x.name}"><div class="meter"><i></i></div></div>
+  s.innerHTML=`<b>${t+1} ${x.name.replace('SYNTH ','S')}</b><div class="fader"><input type="range" min="0" max="127" aria-label="Volume ${x.name}"><div class="meter"><i></i></div></div>
     <label class="mini">PANEO<input type="range" min="0" max="127" data-i="1"></label><label class="mini">DELAY<input type="range" min="0" max="127" data-i="2"></label><label class="mini">REVERB<input type="range" min="0" max="127" data-i="3"></label>
     <div class="ms"><button type="button" class="mu">M</button><button type="button" class="sol">S</button></div>`;
   mixer.appendChild(s);
@@ -406,9 +406,9 @@ function mixSet(t,i,v){ st.mix[t][i]=v; post({type:'mix',t,i,v}); if(t===st.tab)
 function syncStrip(t){ const S=strips[t]; S.fader.value=st.mix[t][0]; S.minis.forEach((r,k)=>r.value=st.mix[t][k+1]); }
 function drawMixer(){ strips.forEach((S,t)=>{ syncStrip(t); S.s.classList.toggle('sel',t===st.tab); S.s.querySelector('.mu').classList.toggle('on',!!st.mute[t]); S.s.querySelector('.sol').classList.toggle('on',!!st.solo[t]); }); }
 
-/* ---------------- efectos maestros ---------------- */
-const FXN=[['DELAY TIEMPO','La división del delay: 1/32 a 1/2.',v=>['1/32','1/16','3/32','1/8','3/16','1/4','3/8','1/2'][Math.floor(v*8/128)]],['DELAY REPITE','Cuántas veces regresa.'],['DELAY TONO','Ecos oscuros o brillantes.'],
-  ['REVERB TAMAÑO','De cuarto a catedral.'],['REVERB TONO','Oscura o brillante.'],['FILTRO','DJ: abajo pasabajos, arriba pasaaltos.',v=>v<61?'LP '+(64-v):v>67?'HP '+(v-64):'—'],['DRIVE','Satura toda la mezcla.'],['COMPRESIÓN','Pega la mezcla y la sube.']];
+/* ---------------- master effects ---------------- */
+const FXN=[['DELAY TIME','The delay division: 1/32 to 1/2.',v=>['1/32','1/16','3/32','1/8','3/16','1/4','3/8','1/2'][Math.floor(v*8/128)]],['DELAY REPEAT','How many times it comes back.'],['DELAY TONE','Dark or bright echoes.'],
+  ['REVERB SIZE','From a room to a cathedral.'],['REVERB TONE','Dark or bright.'],['FILTER','DJ: low-pass below, high-pass above.',v=>v<61?'LP '+(64-v):v>67?'HP '+(v-64):'—'],['DRIVE','Saturates the whole mix.'],['COMPRESSION','Glues the mix and raises it.']];
 const fxk=$('#fxk'), fxKnobs=[];
 FXN.forEach(([lab,desc,f],i)=>{ const d=document.createElement('div'); d.className='kn'; d.innerHTML=`<button class="knob" type="button" aria-label="${lab}"><i></i></button><b>${lab}</b><span></span>`; fxk.appendChild(d);
   const kb=d.querySelector('.knob'), sp=d.querySelector('span'); fxKnobs.push({kb,sp,f});
@@ -423,8 +423,8 @@ FXN.forEach(([lab,desc,f],i)=>{ const d=document.createElement('div'); d.classNa
 function drawFx(){ fxKnobs.forEach((K,i)=>{ K.kb.style.setProperty('--v',st.fx[i]/127); K.sp.textContent=K.f?K.f(st.fx[i]):st.fx[i]; }); }
 
 /* ---------------- performance ---------------- */
-const PADS=[['rep4','REPITE 1/4','seq'],['rep8','REPITE 1/8','seq'],['stut16','STUTTER 1/16',128],['stut32','STUTTER 1/32',256],['rev','REVERSA',512],['half','MEDIO TIEMPO',1024],['brake','FRENO',2048],['gate','GATE',8],
-  ['lp','FILTRO GRAVE',1],['hp','FILTRO AGUDO',2],['bits','BITS',4],['eco','ECO',16],['freeze','CONGELA',32],['soloperc','SOLO PERC','seq'],['nokick','SIN BOMBO','seq'],['riser','SUBIDA',64]];
+const PADS=[['rep4','REPEAT 1/4','seq'],['rep8','REPEAT 1/8','seq'],['stut16','STUTTER 1/16',128],['stut32','STUTTER 1/32',256],['rev','REVERSE',512],['half','HALF TIME',1024],['brake','BRAKE',2048],['gate','GATE',8],
+  ['lp','LOW FILTER',1],['hp','HIGH FILTER',2],['bits','BITS',4],['eco','ECHO',16],['freeze','FREEZE',32],['soloperc','SOLO PERC','seq'],['nokick','NO KICK','seq'],['riser','RISER',64]];
 const PKEYS='qwertyuiasdfghjk', held=new Set(); let latch=false;
 const pad=$('#pad');
 PADS.forEach(([id,name],i)=>{ const b=document.createElement('button'); b.type='button'; b.dataset.id=id; b.innerHTML=`<span>${name}</span><i>${PKEYS[i].toUpperCase()}</i>`;
@@ -446,7 +446,7 @@ function defaultSample(){ const sr=22050, len=Math.round(sr*60/124*8), a=new Int
     a[o+i]=Math.max(-32767,Math.min(32767,a[o+i]+v*29000)); } }
   return {data:a,rate:sr}; }
 async function powerOn(){
-  $('#b-on').disabled=true; $('#status').textContent='Cargando los motores…';
+  $('#b-on').disabled=true; $('#status').textContent='Loading the engines…';
   try{
     ac=new (window.AudioContext||window.webkitAudioContext)();
     const [bytes]=await Promise.all([fetch('motores.wasm').then(r=>{ if(!r.ok) throw new Error('motores.wasm '+r.status); return r.arrayBuffer(); }),ac.audioWorklet.addModule('worklet.js')]);
@@ -455,10 +455,10 @@ async function powerOn(){
     const params=[]; st.tracks.forEach((tr,t)=>tr.p.forEach((arr,m)=>arr.forEach((v,i)=>params.push([t,m,i,v]))));
     SMP=SMP||defaultSample();
     node.port.postMessage({type:'wasm',bytes,state:{models:st.tracks.map(x=>x.model),params,mix:st.mix,fx:st.fx},sample:{data:SMP.data.slice(),rate:SMP.rate}},[bytes]);
-  }catch(err){ $('#status').textContent='No se pudieron cargar los motores: '+err.message; $('#b-on').disabled=false; }
+  }catch(err){ $('#status').textContent='The engines could not be loaded: '+err.message; $('#b-on').disabled=false; }
 }
 function onMsg(d){
-  if(d.type==='ready'){ TAB=d.table; drawThumb(); drawWave(); $('#status').textContent='Listo. Toca, gira, escucha.'; $('#b-on').textContent='Encendido'; ['#b-hit','#b-play'].forEach(s=>$(s).disabled=false);
+  if(d.type==='ready'){ TAB=d.table; drawThumb(); drawWave(); $('#status').textContent='Ready. Play, turn, listen.'; $('#b-on').textContent='On'; ['#b-hit','#b-play'].forEach(s=>$(s).disabled=false);
     st.tracks.forEach((tr,t)=>{ post({type:'steps',t,steps:tr.steps}); post({type:'locks',t,locks:tr.locks}); post({type:'auto',t,auto:tr.auto}); });
     post({type:'bpm',bpm:+$('#bpm').value}); post({type:'swing',swing:+$('#swing').value}); togglePlay(true); return; }
   if(d.type==='step'){ head=d.step; st.tracks.forEach((tr,t)=>{ const a=tr.auto[d.step]; if(a&&!(rec&&t===st.tab)) for(const k in a){ tr.p[tr.model][+k]=a[k]; if(t===st.tab&&pick==null){ const K=knobs[+k]; K.kb.style.setProperty('--v',a[k]/127); K.val.textContent=fmt(+k,a[k]); } } });
@@ -468,11 +468,11 @@ function onMsg(d){
   if(d.type==='levels'){ d.lv.forEach((x,t)=>{ levels[t]=Math.max(x,levels[t]*.85); strips[t].meter.style.height=Math.min(100,Math.sqrt(levels[t])*130)+'%'; }); d.rows.forEach((r,k)=>rows[k]=r); }
   if(d.type==='muted'){ st.mute=d.mute.slice(); st.solo=d.solo.slice(); drawTrackSel(); drawGrid(); drawMixer(); }
 }
-function togglePlay(force){ playing=force!=null?force:!playing; post({type:'play',on:playing}); $('#b-play').textContent=playing?'Parar':'Tocar'; if(!playing){ head=-1; drawGrid(); } }
+function togglePlay(force){ playing=force!=null?force:!playing; post({type:'play',on:playing}); $('#b-play').textContent=playing?'Stop':'Play'; if(!playing){ head=-1; drawGrid(); } }
 $('#b-on').onclick=powerOn; $('#b-play').onclick=()=>togglePlay();
 $('#b-hit').onclick=()=>post({type:'trig',t:st.tab,vel:110,locks:pick!=null?T_().locks[pick]:{}});
 [['bpm',v=>v,v=>post({type:'bpm',bpm:v})],['swing',v=>v+'%',v=>post({type:'swing',swing:v})]].forEach(([id,f,fn])=>{ const el=$('#'+id); el.oninput=()=>{ el.nextElementSibling.textContent=f(+el.value); fn(+el.value); }; });
-$('#b-rec').onclick=()=>{ rec=!rec; $('#b-rec').classList.toggle('on',rec); $('#b-rec').textContent=rec?'Grabando…':'Grabar automatización'; if(rec&&!playing&&node) togglePlay(true); };
+$('#b-rec').onclick=()=>{ rec=!rec; $('#b-rec').classList.toggle('on',rec); $('#b-rec').textContent=rec?'Recording…':'Record automation'; if(rec&&!playing&&node) togglePlay(true); };
 $('#b-clr').onclick=()=>{ T_().auto=E(); post({type:'auto',t:st.tab,auto:T_().auto}); drawGrid(); drawPanel(); persistSoon(); };
 addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -485,7 +485,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{ const pi=PKEYS.indexOf(e.key.toLowerCase()); if(pi>=0&&!latch){ held.delete(PADS[pi][0]); sendPerf(); } });
 
-/* ---------------- foto y sample ---------------- */
+/* ---------------- photo and sample ---------------- */
 function drawThumb(){ if(!TAB) return; const c=$('#thumb').getContext('2d'), im=c.createImageData(256,64);
   for(let i=0;i<256*64;i++){ const v=(TAB[i]/30000*.5+.5)*255; im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v; im.data[i*4+3]=255; } c.putImageData(im,0,0); }
 function drawWave(){ if(!SMP) return; const cv=$('#wave'), c=cv.getContext('2d'), w=cv.width, h=cv.height, a=SMP.data;
@@ -496,12 +496,12 @@ $('#f-img').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
   const bmp=await createImageBitmap(f), c=document.createElement('canvas'); c.width=256; c.height=64; const x=c.getContext('2d'); x.drawImage(bmp,0,0,256,64);
   const px=x.getImageData(0,0,256,64).data, tab=new Int16Array(256*64);
   for(let r=0;r<64;r++){ const row=new Float32Array(256); for(let k=0;k<256;k++){ const o=(r*256+k)*4; row[k]=.299*px[o]+.587*px[o+1]+.114*px[o+2]; }
-    for(let k=0;k<16;k++){ const w=k/16; row[255-15+k]=row[255-15+k]*(1-w)+row[k]*w; }   // cerrar el ciclo sin clic
+    for(let k=0;k<16;k++){ const w=k/16; row[255-15+k]=row[255-15+k]*(1-w)+row[k]*w; }   // close the loop without a click
     let mean=0; for(const v of row) mean+=v; mean/=256; let pk=1; for(const v of row) pk=Math.max(pk,Math.abs(v-mean));
     for(let k=0;k<256;k++) tab[r*256+k]=Math.round((row[k]-mean)/pk*30000); }
-  TAB=tab; post({type:'table',data:tab}); drawThumb(); $('#status').textContent='Foto cargada en el sinte OJO.'; };
-$('#b-img0').onclick=()=>{ $('#status').textContent='Para volver a la foto de muestra, recarga la página.'; };
-$('#f-smp').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; if(!ac){ $('#status').textContent='Enciende primero.'; return; }
+  TAB=tab; post({type:'table',data:tab}); drawThumb(); $('#status').textContent='Photo loaded into the EYE synth.'; };
+$('#b-img0').onclick=()=>{ $('#status').textContent='To go back to the sample photo, reload the page.'; };
+$('#f-smp').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; if(!ac){ $('#status').textContent='Power on first.'; return; }
   const buf=await ac.decodeAudioData(await f.arrayBuffer()), n=Math.min(buf.length,Math.round(buf.sampleRate*20)), a=new Int16Array(n);
   const ch=[...Array(buf.numberOfChannels)].map((_,c)=>buf.getChannelData(c)); let pk=1e-6;
   for(let i=0;i<n;i++){ let v=0; for(const c of ch) v+=c[i]; v/=ch.length; a[i]=v*32767; pk=Math.max(pk,Math.abs(v)); }
@@ -509,26 +509,26 @@ $('#f-smp').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; if(!ac
   SMP={data:a,rate:buf.sampleRate}; post({type:'sample',data:a.slice(),rate:buf.sampleRate}); drawWave(); $('#status').textContent='Sample cargado en CHOPS.'; };
 $('#b-smp0').onclick=()=>{ SMP=defaultSample(); post({type:'sample',data:SMP.data.slice(),rate:SMP.rate}); drawWave(); };
 
-/* ---------------- sonidos guardados ---------------- */
+/* ---------------- saved sounds ---------------- */
 let saved=store.get('fm1lab.saved4',[]);
 function drawSaved(){ const key=st.tab+':'+T_().model, mine=saved.map((s,k)=>[s,k]).filter(([s])=>s.key===key);
-  $('#saved-h').textContent='Sonidos guardados · '+TR[st.tab].name.toLowerCase()+' · '+MD().name.toLowerCase();
-  $('#saved').innerHTML=mine.length?mine.map(([s,k])=>`<button class="chip" data-k="${k}" type="button">${s.name}</button>`).join(''):'<span class="status">Aún no guardas ninguno.</span>';
+  $('#saved-h').textContent='Saved sounds · '+TR[st.tab].name.toLowerCase()+' · '+MD().name.toLowerCase();
+  $('#saved').innerHTML=mine.length?mine.map(([s,k])=>`<button class="chip" data-k="${k}" type="button">${s.name}</button>`).join(''):'<span class="status">You have not saved any yet.</span>';
   $('#saved').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ const s=saved[+b.dataset.k], tr=T_(); s.p.forEach((v,i)=>{ tr.p[tr.model][i]=v; post({type:'param',t:st.tab,m:tr.model,i,v}); }); drawPanel(); persistSoon(); }); }
 $('#b-save').onclick=()=>{ const key=st.tab+':'+T_().model, n=saved.filter(s=>s.key===key).length+1; saved.push({key,name:MD().name.split(' ')[0].toUpperCase().slice(0,6)+' '+n,p:T_().p[T_().model].slice()}); store.set('fm1lab.saved4',saved); drawSaved(); };
 $('#b-copy').onclick=()=>{ const tr=T_(), m=MD();
-  const txt=JSON.stringify({pista:TR[st.tab].name,modelo:m.name,valores:Object.fromEntries(m.labels.map((l,i)=>[l,tr.p[tr.model][i]])),mezcla:Object.fromEntries(MIXP.labels.map((l,i)=>[l,st.mix[st.tab][i]])),
-    locks:tr.locks.map((lk,i)=>Object.keys(lk).length?{paso:i+1,...Object.fromEntries(Object.entries(lk).map(([k,v])=>[(+k<8?m.labels[k]:MIXP.labels[k-8]),v]))}:null).filter(Boolean)});
-  const done=()=>{$('#copynote').textContent='Copiado. Pégamelo en el chat.';};
+  const txt=JSON.stringify({track:TR[st.tab].name,model:m.name,values:Object.fromEntries(m.labels.map((l,i)=>[l,tr.p[tr.model][i]])),mix:Object.fromEntries(MIXP.labels.map((l,i)=>[l,st.mix[st.tab][i]])),
+    locks:tr.locks.map((lk,i)=>Object.keys(lk).length?{step:i+1,...Object.fromEntries(Object.entries(lk).map(([k,v])=>[(+k<8?m.labels[k]:MIXP.labels[k-8]),v]))}:null).filter(Boolean)});
+  const done=()=>{$('#copynote').textContent='Copied. Paste it to me in the chat.';};
   navigator.clipboard?navigator.clipboard.writeText(txt).then(done,()=>{ $('#copynote').textContent=txt; }):($('#copynote').textContent=txt); };
-function drawNotes(){ $('#notes').innerHTML=`<h2>Cómo está hecho</h2><p><b>${MD().name}.</b> ${MD().note}</p>
-  <p><b>Locks por paso.</b> Shift+clic (o mantener) en un paso y gira perillas: ese valor suena solo en ese paso. Valen las 12 perillas, también las de mezcla: un paso puede mandarse solo al delay o a la reverb, como en la Cycles. La nota de cada paso es relativa a la NOTA de la pista: girar NOTA transpone la melodía entera. En chops, CORTE hace lo mismo con las rebanadas.</p>
-  <p><b>Mutes.</b> M y S en cada pista, o shift/alt + número. Con "Mutes al compás" los cambios esperan al inicio del siguiente compás, para entrar y salir a tiempo.</p>
-  <p><b>Performance.</b> Varios a la vez, sostenidos o enganchados. REPITE 1/4 y 1/8 repiten pasos del secuenciador. STUTTER, REVERSA, MEDIO TIEMPO y FRENO leen la cinta de lo que acaba de sonar: el stutter repite el audio exacto, la reversa lo toca al revés, medio tiempo lo baja una octava y el freno lo detiene como un tocadiscos. Se combinan: STUTTER + REVERSA es un loop al revés; STUTTER + MEDIO TIEMPO, un loop lento. FILTROS, BITS, GATE, ECO, CONGELA y SUBIDA mueven la mezcla.</p>
-  <p><b>La mezcla en el FM-1.</b> GLO abre la vista de mezcla en la pantalla: una columna por pista con su volumen, lo que suena, paneo, delay y reverb, y su número abajo (1–8, igual que las teclas negras que las eligen). Las negras 1–8 eligen pista; los knobs 1–4 son volumen, paneo, delay y reverb; las blancas 1–8 silencian y las 9–16 dejan en solo. Mantener GLO mientras tocas blancas hace que los mutes entren al compás. Los números solo aparecen al girar.</p>
-  <p><b>Para el aparato.</b> Todo en enteros, sin float ni libc; compila con el toolchain del FM-1. Falta medir ciclos reales cuando llegue.</p>`; }
+function drawNotes(){ $('#notes').innerHTML=`<h2>How it is made</h2><p><b>${MD().name}.</b> ${MD().note}</p>
+  <p><b>Locks per step.</b> Shift+click (or hold) on a step and turn knobs: that value sounds only on that step. All 12 knobs count, the mix ones too: one step can be sent alone to the delay or to the reverb, as on the Cycles. The note of each step is relative to the track's NOTE: turning NOTE transposes the whole melody. In chops, SLICE does the same with the slices.</p>
+  <p><b>Mutes.</b> M and S on each track, or shift/alt + number. With "Mutes on the bar" the changes wait for the start of the next bar, to come in and out on time.</p>
+  <p><b>Performance.</b> Several at once, held or latched. REPEAT 1/4 and 1/8 repeat sequencer steps. STUTTER, REVERSE, HALF TIME and BRAKE read the tape of what has just sounded: the stutter repeats the exact audio, the reverse plays it backwards, half time drops it an octave and the brake stops it like a turntable. They combine: STUTTER + REVERSE is a backwards loop; STUTTER + HALF TIME, a slow loop. FILTERS, BITS, GATE, ECHO, FREEZE and RISER move the mix.</p>
+  <p><b>The mix on the FM-1.</b> GLO opens the mix view on the screen: one column per track with its volume, what is sounding, pan, delay and reverb, and its number below (1–8, like the black keys that choose them). Black keys 1–8 choose the track; knobs 1–4 are volume, pan, delay and reverb; white keys 1–8 mute and 9–16 solo. Holding GLO while you play white keys makes the mutes come in on the bar. The numbers only appear when you turn something.</p>
+  <p><b>For the device.</b> All in integers, no float or libc; it builds with the FM-1 toolchain. Real cycles still have to be measured when it arrives.</p>`; }
 
-/* ---------------- pantalla: cada pista dibuja, y su tamaño sigue a su volumen ---------------- */
+/* ---------------- screen: each track draws, and its size follows its volume ---------------- */
 const W=240, cv=$('#scr'), ctx=cv.getContext('2d'), img=ctx.createImageData(W,W), buf=new Float32Array(W*W), o2=new Float32Array(W*W), tmp=new Float32Array(W*W);
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16), FG=[242,238,228], BG=[11,11,10];
 const hist=Array.from({length:120},()=>new Float32Array(W*W)); let hp=0, hn=0, loopSnap=null, loopId=null, loopN=0;
@@ -558,15 +558,15 @@ function draw(e,a,k,sc){ const p=e.p, v=Math.min(1,(1-k)*(.5+.5*(e.vel||1))*(.6+
   case 2: if(e.m===0){ const yc=22+(1-p[2])*70, h=(8+p[1]*50)*sc, n=(20+p[0]*320)*(1-k)*sc|0, sh=p[4]*40*Math.sin(a*30), len=1+p[5]*3|0; for(let i=0;i<n;i++){ const x=Math.random()*240+sh, y=yc+(Math.random()-.5)*h; for(let q=0;q<len;q++) px(x+q,y,v); } }
     else { const base=150-p[0]*90, gap=(6+p[2]*14)*sc; for(let i=0;i<6;i++){ const amp=(i===0?1:.25+.75*p[3])*(1-i*.08), L=110*v*amp*Math.min(1.1,sc), y=base-i*gap; for(let x=120-L;x<120+L;x+=2) if(hash(x*.37+i*7+Math.floor(a*(30+p[5]*260)))<.35+.5*(1-p[5])) px(x,y,v*amp); } }
     return;
-  case 3: if(e.m===0){ // gota: anillos de agua donde cae, uno por rebote
+  case 3: if(e.m===0){ // drop: rings of water where it falls, one per bounce
       const cx=40+e.seed*160, cy=170-p[0]*80, nb=Math.floor(p[4]*9/128)+1; for(let b=0;b<nb;b++){ const tb=a-b*(.04+p[4]*.002)*Math.pow(.72,b)*3; if(tb<0) continue; ring(cx+b*6,cy,(3+tb*90*(.5+p[2]))*sc,1.5,v*Math.pow(.7,b),0,0); } }
-    else { // chatarra: bloques rotos que saltan; los bits los hacen más grandes, el caos más
+    else { // scrap: broken blocks that jump; the bits make them bigger, the chaos more so
       const n=(6+p[1]*26)*Math.min(1.6,sc)|0, blk=1+p[5]*6, cx=120+(hash(e.seed*3)-.5)*80, cy=150+(hash(e.seed*5)-.5)*60;
       for(let i=0;i<n;i++){ const w=(2+Math.random()*12*(.4+p[4]))*sc, h=1+Math.random()*3*blk, x=cx+(Math.random()-.5)*110*sc*(.4+p[1]), y=cy+(Math.random()-.5)*70*sc;
         for(let yy=0;yy<h;yy++) for(let xx=0;xx<w;xx++) px(Math.floor((x+xx)/blk)*blk,Math.floor((y+yy)/blk)*blk,v); } }
     return;
   default: { const slot=e.t-4, note=e.m===3?60:midiOf(p[0]*127), cy=Math.max(20,Math.min(225,225-(note-24)*3.4)), cx=36+slot*56;
-    if(e.m===0&&TAB){ /* wavetable: el renglón de la tabla que suena */ const row=Math.max(0,Math.min(63,rows[slot]>=0?rows[slot]:Math.round(p[1]*63))), A=(10+20*sc)*v; for(let x=0;x<240;x++){ const s=TAB[row*256+((x*256/240)|0)]/30000; px(x,cy+s*A,v); } }
+    if(e.m===0&&TAB){ /* wavetable: the table row that is sounding */ const row=Math.max(0,Math.min(63,rows[slot]>=0?rows[slot]:Math.round(p[1]*63))), A=(10+20*sc)*v; for(let x=0;x<240;x++){ const s=TAB[row*256+((x*256/240)|0)]/30000; px(x,cy+s*A,v); } }
     else if(e.m===1){ const A=(4+p[3]*20)*v*sc, f=1+p[1]*5; for(let x=0;x<240;x++){ const y=cy+A*Math.sin(x/240*6.283*f+a*7); px(x,y,v); px(x,y+1,v); } }
     else if(e.m===2){ const teeth=3+p[1]*9, A=(6+p[2]*16)*v*sc; for(let x=0;x<240;x++){ const f=(x/240*teeth+a*2)%1; px(x,cy+A*(Math.pow(f,1+p[2]*3)-.5)*2,v); } }
     else if(e.m===4){ const R=[.5,1,1.5,2,3,4,5,7,9][Math.min(8,Math.floor(p[1]*9))], A=(10+p[2]*26)*sc*v; for(let j=0;j<260;j++){ const tt=j/260*6.283; px(cx+A*Math.sin(R*tt+a*3),cy+A*Math.sin(tt+p[3]*3),v); } }
@@ -574,7 +574,7 @@ function draw(e,a,k,sc){ const p=e.p, v=Math.min(1,(1-k)*(.5+.5*(e.vel||1))*(.6+
       ch.forEach(st=>{ const x0=20+((st*11+e.seed*40)%200), w=(4+p[2]*10)*sc; for(let x=x0;x<x0+w;x++) for(let y=cy-50*sc;y<cy+50*sc;y++) px(x,y,.45*v); }); }
     else if(SMP){ const sl=Math.floor(p[1]*16), a0=SMP.data, slen=Math.floor(a0.length/16); for(let j=0;j<16;j++){ let pk=0; for(let i=0;i<slen/16;i+=4) pk=Math.max(pk,Math.abs(a0[sl*slen+Math.floor(j*slen/16)+i]||0)); const h=pk/32768*40*v*sc, x=cx-30+j*4; for(let y=cy-h;y<cy+h;y++){ px(x,y,v); px(x+1,y,v); } } }
     return; } } }
-function post2(){ // performance FX en la imagen: la misma lógica que en el sonido
+function post2(){ // performance FX on the image: the same logic as in the sound
   const fl=held; let src=buf;
   hist[hp].set(buf); hp=(hp+1)%120; hn=Math.min(120,hn+1); const ago=k=>hist[(hp-1-k+240)%120];
   const rep=fl.has('stut32')?.5:fl.has('stut16')?1:fl.has('rep8')?2:fl.has('rep4')?4:0;
@@ -592,9 +592,9 @@ let last=performance.now()/1000, brk=1, view='vis', ov=null;
 $('#v-vis').onclick=()=>{ view='vis'; $('#v-vis').classList.add('on'); $('#v-mix').classList.remove('on'); };
 $('#v-mix').onclick=()=>{ view='mix'; $('#v-mix').classList.add('on'); $('#v-vis').classList.remove('on'); };
 function showOv(label,value){ ov={label,value,until:performance.now()+1300}; }
-/* La mezcladora en 240x240: una columna por pista. El contorno punteado es el volumen; el relleno, lo que suena
-   ahora; arriba, el paneo (una marca) y el delay (puntos); el halo es la reverb. Muteada se hunde a una línea;
-   en solo, las demás se apagan. Abajo, el número de la pista (1–8, como las teclas negras). Los valores solo aparecen al tocar algo. */
+/* The mixer at 240x240: one column per track. The dotted outline is the volume; the fill, what is sounding
+   now; at the top, the pan (a mark) and the delay (dots); the halo is the reverb. Muted, it sinks to a line;
+   in solo, the others go dark. At the bottom, the track number (1–8, like the black keys). The values only appear when something is touched. */
 const DIG={1:['010','110','010','010','111'],2:['111','001','111','100','111'],3:['111','001','111','001','111'],4:['101','101','111','001','001'],5:['111','100','111','001','111'],6:['111','100','111','101','111'],7:['111','001','010','010','010'],8:['111','101','111','101','111']};
 function digit(d,cx,cy,v){ DIG[d].forEach((row,y)=>{ for(let x=0;x<3;x++) if(row[x]==='1') for(let a=0;a<2;a++) for(let b=0;b<2;b++) px(cx-3+x*2+a,cy+y*2+b,v); }); }
 function glyph(t,cx,cy,v){ const m=st.tracks[t].model;
@@ -634,7 +634,7 @@ function frame(){
   ctx.putImageData(img,0,0);
   if(ov&&performance.now()<ov.until){ const al=Math.min(1,(ov.until-performance.now())/400); ctx.globalAlpha=al; ctx.fillStyle='rgba(11,11,10,.86)'; ctx.fillRect(0,168,240,72); ctx.fillStyle='rgb(242,238,228)';
     ctx.font='800 9px Manrope, sans-serif'; ctx.fillText(ov.label,10,186); ctx.font='200 34px Manrope, sans-serif'; ctx.fillText(ov.value,9,222); ctx.globalAlpha=1; }
-  else if(pick!=null){ ctx.fillStyle='rgba(11,11,10,.85)'; ctx.fillRect(0,214,240,26); ctx.fillStyle='rgb(242,238,228)'; ctx.font='800 9px Manrope, sans-serif'; ctx.fillText('LOCK · '+TR[st.tab].name+' · PASO '+(pick+1),8,231); }
+  else if(pick!=null){ ctx.fillStyle='rgba(11,11,10,.85)'; ctx.fillRect(0,214,240,26); ctx.fillStyle='rgb(242,238,228)'; ctx.font='800 9px Manrope, sans-serif'; ctx.fillText('LOCK · '+TR[st.tab].name+' · STEP '+(pick+1),8,231); }
   if(rec){ ctx.fillStyle='rgb(214,64,46)'; ctx.beginPath(); ctx.arc(226,14,5,0,6.283); ctx.fill(); }
   requestAnimationFrame(frame);
 }

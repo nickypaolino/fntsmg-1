@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,21 +36,21 @@ body.lleno header:hover, body.lleno.mueve header { opacity: 1; }
 <body>
 <header>
   <h1>BobOS · Espejo</h1>
-  <span id="estado">Sin conectar</span>
-  <button id="conectar" type="button"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/></svg>Conectar</button>
-  <button id="demo" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Probar sin aparato</button>
-  <button id="solo" type="button" aria-pressed="true">Solo visual</button>
-  <div class="paletas" role="group" aria-label="Colores">
-    <button type="button" data-p="hueso" aria-pressed="true" title="Hueso" style="background:#f2eee4"></button>
-    <button type="button" data-p="rojo" aria-pressed="false" title="Rojo" style="background:#d6402e"></button>
-    <button type="button" data-p="fosforo" aria-pressed="false" title="Fósforo" style="background:#7cff8a"></button>
-    <button type="button" data-p="negativo" aria-pressed="false" title="Negativo" style="background:#0b0b0a"></button>
+  <span id="estado">Not connected</span>
+  <button id="conectar" type="button"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/></svg>Connect</button>
+  <button id="demo" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Try without the box</button>
+  <button id="solo" type="button" aria-pressed="true">Visual only</button>
+  <div class="paletas" role="group" aria-label="Colors">
+    <button type="button" data-p="hueso" aria-pressed="true" title="Bone" style="background:#f2eee4"></button>
+    <button type="button" data-p="rojo" aria-pressed="false" title="Red" style="background:#d6402e"></button>
+    <button type="button" data-p="fosforo" aria-pressed="false" title="Phosphor" style="background:#7cff8a"></button>
+    <button type="button" data-p="negativo" aria-pressed="false" title="Negative" style="background:#0b0b0a"></button>
   </div>
-  <button id="lleno" type="button"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Pantalla completa</button>
+  <button id="lleno" type="button"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Full screen</button>
 </header>
 <main>
   <canvas id="c" width="720" height="720"></canvas>
-  <div id="aviso">Conecta el FM-1 con BobOS por USB y presiona <b>Conectar</b>.<br>Funciona en Chrome o Edge (computadora o Android).</div>
+  <div id="aviso">Connect the FM-1 running BobOS over USB and press <b>Connect</b>.<br>Works in Chrome or Edge (computer or Android).</div>
 </main>
 <script>
 const PAL = { hueso: [[11, 11, 10], [242, 238, 228]], rojo: [[8, 4, 3], [214, 64, 46]], fosforo: [[3, 16, 9], [124, 255, 138]], negativo: [[242, 238, 228], [11, 11, 10]] };
@@ -74,7 +74,7 @@ function golpe(t, m, vel, p) {
   new Uint8Array(mem.buffer, ex.e_params(), 8).set(p);
   ex.e_hit(t, m, vel);
 }
-/* F0 7D 46 47 tipo …: 1 golpe (pista, modelo, fuerza, 8 perillas), 2 estado (ver fg_box_mirror en el firmware) */
+/* F0 7D 46 47 type …: 1 hit (track, model, velocity, 8 knobs), 2 state (see fg_box_mirror in the firmware) */
 function sysex(d) {
   if (d.length < 6 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x46 || d[3] !== 0x47) return;
   const ty = d[4], a = d.subarray(5);
@@ -88,23 +88,23 @@ function sysex(d) {
   last = performance.now();
 }
 async function conectar() {
-  if (!navigator.requestMIDIAccess) { estado('Este navegador no tiene MIDI: usa Chrome o Edge'); return; }
-  try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch (e) { estado('Sin permiso para MIDI'); return; }
+  if (!navigator.requestMIDIAccess) { estado('This browser has no MIDI: use Chrome or Edge'); return; }
+  try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch (e) { estado('No permission for MIDI'); return; }
   const buscar = () => {
     let inp = null; out = null;
     midi.inputs.forEach(p => { if (/felucca|fntsmg|bobos/i.test(p.name)) inp = p; });
     midi.outputs.forEach(p => { if (/felucca|fntsmg|bobos/i.test(p.name)) out = p; });
     midi.inputs.forEach(p => { p.onmidimessage = p === inp ? e => sysex(e.data) : null; });
-    if (inp && out) { estado('Conectado', true); $('aviso').style.display = 'none'; pedir(); } else estado('Buscando el FM-1…');
+    if (inp && out) { estado('Connected', true); $('aviso').style.display = 'none'; pedir(); } else estado('Looking for the FM-1…');
   };
   midi.onstatechange = buscar;
   buscar();
 }
 function pedir() { if (out) try { out.send([0xBF, 119, 127]); } catch (e) {} }
-setInterval(() => { pedir(); if (out && performance.now() - last > 3000) estado('Conectado, sin señal', false); else if (out) estado('Conectado', true); }, 1000);
+setInterval(() => { pedir(); if (out && performance.now() - last > 3000) estado('Connected, no signal', false); else if (out) estado('Connected', true); }, 1000);
 addEventListener('pagehide', () => { if (out) try { out.send([0xBF, 119, 0]); } catch (e) {} });
 
-/* sin aparato: un ritmo que se inventa la página, para probar colores y pantalla */
+/* without the box: a rhythm the page makes up, to try the colors and the screen */
 function demoTick() {
   const s = demo.step++, r = Math.random, P = () => Array.from({ length: 8 }, () => (r() * 128) | 0);
   if (s % 4 === 0) golpe(0, 0, 110, [40, 60, 70, 20, 10, 50, 60, 110]);

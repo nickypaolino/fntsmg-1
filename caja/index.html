@@ -1,13 +1,13 @@
 <meta charset="utf-8">
-<title>Caja BobOS</title>
-<meta name="description" content="El firmware BobOS 0.10 corriendo en tu navegador: el mismo código del FM-1, con su pantalla, sus luces y su sonido.">
+<title>BobOS Box</title>
+<meta name="description" content="The BobOS 0.10 firmware running in your browser: the same code as the FM-1, with its screen, its lights and its sound.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;400;500;600;700;800&display=swap">
 <style>
-/* La caja es el FM-1 mismo: el firmware 0.10 compilado para el navegador. La página solo pone el aparato
-   (la geometría del render real, igual que la guía), le pasa los dedos y dibuja lo que el firmware manda:
-   pantalla por bandas y luces. Piel de la guía: papel y tinta, de noche hueso sobre negro, solo Manrope. */
+/* The box is the FM-1 itself: the 0.10 firmware compiled for the browser. The page only supplies the device
+   (the geometry of the real render, same as the guide), passes it the fingers and draws what the firmware sends:
+   screen in bands and lights. Skin of the guide: paper and ink, at night bone on black, Manrope only. */
 :root{
   --bg:#F8F6F2; --pa:#EFEDE8; --ink:#0A0A0A; --ink2:#666660; --ink3:#97948B;
   --tint:rgba(10,10,10,.05); --tint2:rgba(10,10,10,.09); --acc:#0A0A0A; --red:#D6402E;
@@ -36,7 +36,7 @@ a{color:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding-block:0 72px;display:grid;gap:24px}
 .wrap > *{min-width:0}
 
-/* barra */
+/* bar */
 .top{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;
   background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .brand{display:flex;align-items:baseline;gap:8px;text-decoration:none}
@@ -52,13 +52,13 @@ a{color:inherit}
 .iconbtn svg{width:17px;height:17px}
 @media (max-width:760px){.links{display:none}.brand span{display:none}}
 
-/* encabezado */
+/* header */
 .intro{display:grid;gap:10px;padding-top:4px}
 .intro h1{font:800 clamp(34px,5.4vw,60px)/1 var(--f);letter-spacing:-.03em;text-wrap:balance}
 .intro h1 span{font-weight:200;letter-spacing:-.02em}
 .intro p{max-width:62ch;color:var(--ink2);font-size:16px}
 
-/* el aparato */
+/* the device */
 .stage{background:var(--pa);border-radius:22px;padding:clamp(12px,2.4vw,28px);display:grid;gap:14px}
 .devwrap{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .devwrap canvas{position:absolute;pointer-events:none;image-rendering:pixelated;border-radius:2px}
@@ -102,7 +102,7 @@ svg.dev{display:block;width:100%;height:auto}
 .dev .latch rect{stroke:var(--red);stroke-width:2.4}
 .dev .ctl:hover rect,.dev .ctl:hover .kr{stroke:var(--d-ring);stroke-width:1.6}
 
-/* cómo se toca aquí */
+/* how to play it here */
 .how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media (max-width:980px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.how{grid-template-columns:minmax(0,1fr)}}
@@ -131,7 +131,7 @@ svg.dev{display:block;width:100%;height:auto}
     <a class="brand" href="/fm1"><b>BobOS</b><span data-t="sub"></span></a>
     <div class="right">
       <nav class="links" aria-label="BobOS"><a href="/fm1/guia" data-t="guia"></a><a href="/fm1/estacion" data-t="estacion"></a><a href="/fm1/instalar" data-t="instalar"></a></nav>
-      <select class="pill" id="lang" aria-label="Idioma"><option value="es">ES</option><option value="en">EN</option><option value="pt">PT</option></select>
+      <select class="pill" id="lang" aria-label="Language"><option value="en">EN</option><option value="es">ES</option><option value="pt">PT</option></select>
       <button class="iconbtn" id="theme" type="button"><svg><use href="#i-sys"/></svg></button>
     </div>
   </header>
@@ -150,7 +150,7 @@ svg.dev{display:block;width:100%;height:auto}
     <p class="rot" data-t="girar"></p>
   </section>
 
-  <section class="how" aria-label="Cómo se toca aquí">
+  <section class="how" aria-label="How to play it here">
     <article><svg><use href="#i-knob"/></svg><h3 data-t="h_perillas"></h3><p data-t="perillas"></p></article>
     <article><svg><use href="#i-hold"/></svg><h3 data-t="h_mantener"></h3><p data-t="mantener"></p></article>
     <article><svg><use href="#i-keys"/></svg><h3 data-t="h_teclado"></h3><p data-t="teclado"></p></article>
@@ -162,17 +162,6 @@ svg.dev{display:block;width:100%;height:auto}
 
 <script>
 const T = {
-  es: { sub: 'caja · 0.10', guia: 'Guía', estacion: 'Estación', instalar: 'Instalar', landing: 'Qué es BobOS',
-    h1: 'El FM-1 <span>en tu navegador</span>',
-    lede: 'Es el firmware BobOS 0.10, el mismo código que corre en el aparato, compilado para la web. Suena igual, se ve igual y se toca igual. Sirve para probarlo antes de instalarlo o para aprender los botones.',
-    encender: 'Encender', apagado: 'Apagado: toca la pantalla para encender', sonando: 'Encendido', parado: 'Encendido, en pausa: toca PLAY',
-    borrar: 'Borrar lo guardado', borrarQ: '¿Borrar los proyectos y sonidos guardados en este navegador? La caja vuelve a empezar de cero.',
-    girar: 'En el celular se toca mejor de lado.',
-    h_perillas: 'Perillas', perillas: 'Arrastra hacia arriba o hacia abajo. También sirve la rueda del mouse. MASTER es el volumen.',
-    h_mantener: 'Mantener y combinar', mantener: 'Botones y teclas se quedan apretados mientras los sostienes. Con el mouse, haz clic con <kbd>Shift</kbd> para dejar uno apretado y luego toca el otro. En el celular, usa dos dedos.',
-    h_teclado: 'Teclado', teclado: '<kbd>Espacio</kbd> es PLAY. Las teclas <kbd>A</kbd> a <kbd>K</kbd> son las blancas 1 a 8 y <kbd>Q</kbd> a <kbd>I</kbd> son las blancas 9 a 16.',
-    h_guardar: 'Lo que guardas', guardar: 'SAVE guarda en este navegador, como en el aparato. Al volver, la caja abre tu último proyecto. El idioma de la pantalla se cambia en GLO.',
-    foot: 'Proyecto independiente, no afiliado con M-VAVE. Basado en Felucca (GPL-3.0).', codigo: 'Código fuente' },
   en: { sub: 'box · 0.10', guia: 'Guide', estacion: 'Estación', instalar: 'Install', landing: 'What BobOS is',
     h1: 'The FM-1 <span>in your browser</span>',
     lede: 'This is the BobOS 0.10 firmware, the same code that runs on the device, compiled for the web. It sounds the same, looks the same and plays the same. Use it to try it before installing, or to learn the buttons.',
@@ -184,6 +173,17 @@ const T = {
     h_teclado: 'Keyboard', teclado: '<kbd>Space</kbd> is PLAY. Keys <kbd>A</kbd> to <kbd>K</kbd> are white keys 1 to 8, and <kbd>Q</kbd> to <kbd>I</kbd> are white keys 9 to 16.',
     h_guardar: 'What you save', guardar: 'SAVE stores in this browser, like on the device. When you come back, the box opens your last project. The screen language is set in GLO.',
     foot: 'Independent project, not affiliated with M-VAVE. Based on Felucca (GPL-3.0).', codigo: 'Source code' },
+  es: { sub: 'caja · 0.10', guia: 'Guía', estacion: 'Estación', instalar: 'Instalar', landing: 'Qué es BobOS',
+    h1: 'El FM-1 <span>en tu navegador</span>',
+    lede: 'Es el firmware BobOS 0.10, el mismo código que corre en el aparato, compilado para la web. Suena igual, se ve igual y se toca igual. Sirve para probarlo antes de instalarlo o para aprender los botones.',
+    encender: 'Encender', apagado: 'Apagado: toca la pantalla para encender', sonando: 'Encendido', parado: 'Encendido, en pausa: toca PLAY',
+    borrar: 'Borrar lo guardado', borrarQ: '¿Borrar los proyectos y sonidos guardados en este navegador? La caja vuelve a empezar de cero.',
+    girar: 'En el celular se toca mejor de lado.',
+    h_perillas: 'Perillas', perillas: 'Arrastra hacia arriba o hacia abajo. También sirve la rueda del mouse. MASTER es el volumen.',
+    h_mantener: 'Mantener y combinar', mantener: 'Botones y teclas se quedan apretados mientras los sostienes. Con el mouse, haz clic con <kbd>Shift</kbd> para dejar uno apretado y luego toca el otro. En el celular, usa dos dedos.',
+    h_teclado: 'Teclado', teclado: '<kbd>Espacio</kbd> es PLAY. Las teclas <kbd>A</kbd> a <kbd>K</kbd> son las blancas 1 a 8 y <kbd>Q</kbd> a <kbd>I</kbd> son las blancas 9 a 16.',
+    h_guardar: 'Lo que guardas', guardar: 'SAVE guarda en este navegador, como en el aparato. Al volver, la caja abre tu último proyecto. El idioma de la pantalla se cambia en GLO.',
+    foot: 'Proyecto independiente, no afiliado con M-VAVE. Basado en Felucca (GPL-3.0).', codigo: 'Código fuente' },
   pt: { sub: 'caixa · 0.10', guia: 'Guia', estacion: 'Estación', instalar: 'Instalar', landing: 'O que é o BobOS',
     h1: 'O FM-1 <span>no seu navegador</span>',
     lede: 'É o firmware BobOS 0.10, o mesmo código que roda no aparelho, compilado para a web. Soa igual, parece igual e se toca igual. Serve para testar antes de instalar ou para aprender os botões.',
@@ -198,16 +198,16 @@ const T = {
 };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let lang = 'es';
-const t = (k) => (T[lang] || T.es)[k] ?? T.es[k];
+let lang = 'en';
+const t = (k) => (T[lang] || T.en)[k] ?? T.en[k];
 function applyLang(l) {
-  lang = T[l] ? l : 'es'; document.documentElement.lang = lang; $('lang').value = lang;
+  lang = T[l] ? l : 'en'; document.documentElement.lang = lang; $('lang').value = lang;
   document.querySelectorAll('[data-t]').forEach((e) => { e.innerHTML = t(e.dataset.t); });
   try { localStorage.setItem('fg-lang', lang); } catch (e) {}
   estado();
 }
 
-/* ---------- tema ---------- */
+/* ---------- theme ---------- */
 const MODES = ['system', 'light', 'dark'];
 let mode = 'system';
 try { mode = localStorage.getItem('fm1-theme') || 'system'; } catch (e) {}
@@ -218,7 +218,7 @@ function applyTheme() {
 }
 $('theme').addEventListener('click', () => { mode = MODES[(MODES.indexOf(mode) + 1) % 3]; try { localStorage.setItem('fm1-theme', mode); } catch (e) {} applyTheme(); });
 
-/* ---------- el aparato: geometría del render real (640 × 366), la misma de la guía ---------- */
+/* ---------- the device: geometry of the real render (640 × 366), the same as the guide ---------- */
 const FB = { fx: 0, scl: 1, env: 2, lfo: 3, edit: 4, glo: 5, home: 6, save: 7, arp: 8, seq: 9, play: 10, rec: 11, octm: 12, octp: 13 };
 const ENC = { select: 0, algo: 1, presets: 2, k1: 3, k2: 4, k3: 5, k4: 6 };
 const W2K = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26], B2K = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
@@ -258,13 +258,13 @@ function deviceSVG() {
 $('devwrap').insertAdjacentHTML('afterbegin', deviceSVG());
 const dev = $('dev'), scr = $('scr'), power = $('power');
 const EL = {}; dev.querySelectorAll('[data-id]').forEach((g) => EL[g.dataset.id] = g);
-function place() {                                                  // la pantalla y el botón de encender sobre el bisel
+function place() {                                                  // the screen and the power button over the bezel
   const k = dev.getBoundingClientRect().width / 640, css = `left:${SCR.x * k}px;top:${SCR.y * k}px;width:${SCR.s * k}px;height:${SCR.s * k}px`;
   scr.style.cssText = css; power.style.cssText = css;
 }
 new ResizeObserver(place).observe(dev); place();
 
-/* ---------- audio: el firmware en un AudioWorklet ---------- */
+/* ---------- audio: the firmware in an AudioWorklet ---------- */
 const SKEY = 'fntsmg1-caja-v1';
 let ctx = null, node = null, gain = null, vol = 0.8, on = false, playing = false;
 function slotsGuardados() {
@@ -321,7 +321,7 @@ function estado() {
 $('borrar').addEventListener('click', () => { if (!confirm(t('borrarQ'))) return; try { localStorage.removeItem(SKEY); } catch (e) {} location.reload(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && node) node.port.postMessage({ t: 'repaint' }); });
 
-/* ---------- los dedos ---------- */
+/* ---------- the fingers ---------- */
 const send = (m) => { if (node && on) node.port.postMessage(m); };
 function press(id, d) {
   if (id in FB) send({ t: 'btn', id: FB[id], d });
@@ -364,7 +364,7 @@ dev.addEventListener('wheel', (e) => {
   e.preventDefault(); turn(g.dataset.id, e.deltaY < 0 ? 1 : -1);
 }, { passive: false });
 dev.addEventListener('contextmenu', (e) => e.preventDefault());
-// teclado de la computadora: espacio = PLAY, A..K = blancas 1..8, Q..I = blancas 9..16, Enter sobre un control enfocado
+// computer keyboard: space = PLAY, A..K = white keys 1..8, Q..I = white keys 9..16, Enter on a focused control
 const KB = { a: 0, s: 1, d: 2, f: 3, g: 4, h: 5, j: 6, k: 7, q: 8, w: 9, e: 10, r: 11, t: 12, y: 13, u: 14, i: 15 };
 const held = new Set();
 function teclaId(e) {
@@ -380,16 +380,16 @@ document.addEventListener('keydown', (e) => {
   held.add(id); press(id, 1);
 });
 document.addEventListener('keyup', (e) => { const id = teclaId(e); if (!id || !held.has(id)) return; held.delete(id); press(id, 0); });
-dev.addEventListener('keydown', (e) => {                       // flechas sobre una perilla enfocada
+dev.addEventListener('keydown', (e) => {                       // arrows on a focused knob
   const g = e.target.closest && e.target.closest('.knob'); if (!g) return;
   if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); turn(g.dataset.id, 1); }
   if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); turn(g.dataset.id, -1); }
 });
 window.addEventListener('blur', () => { for (const id of held) press(id, 0); held.clear(); });
 
-/* ---------- arranque ---------- */
-let l0 = 'es';
-try { l0 = localStorage.getItem('fg-lang') || (navigator.language || 'es').slice(0, 2); } catch (e) {}
+/* ---------- startup ---------- */
+let l0 = 'en';
+try { l0 = localStorage.getItem('fg-lang') || (navigator.language || 'en').slice(0, 2); } catch (e) {}
 $('lang').addEventListener('change', (e) => applyLang(e.target.value));
 applyLang(l0); applyTheme();
 sctx.fillStyle = '#0B0B0A'; sctx.fillRect(0, 0, 240, 240);
