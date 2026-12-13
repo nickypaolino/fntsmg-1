@@ -4,10 +4,12 @@
 set -e
 cd "$(dirname "$0")"
 python3 tools/gen_tables.py
-colima status >/dev/null 2>&1 || colima start
+# Docker por colima solo fuera de Linux x86-64 (en Linux el docker de siempre)
+if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then colima status >/dev/null 2>&1 || colima start; fi
 docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 \
     emcc -O2 -std=gnu99 -Wall -Isrc --no-entry -sSTANDALONE_WASM -sFILESYSTEM=0 -sINITIAL_MEMORY=8388608 \
-    -o lab/motores.wasm src/lab_wasm.c src/fg_kick.c src/fg_snare.c src/fg_metal.c src/fg_perc.c src/fg_synth.c src/fg_mix.c src/fg_tables.c
+    -o lab/motores.wasm src/lab_wasm.c src/fg_kick.c src/fg_snare.c src/fg_metal.c src/fg_perc.c src/fg_synth.c src/fg_mix.c src/fg_tables.c \
+    src/fg_smp.c src/fg_samp.c src/fg_samples.c   # (los motores ya tocan muestras: sin estos no enlaza)
 cp lab/motores.wasm ../caja/motores.wasm
 echo "wasm: lab/motores.wasm ($(wc -c < lab/motores.wasm | tr -d ' ') B)"
 # secuenciador y visuales: su propio wasm de prueba (test/seq_compare.mjs) y el puente de pantalla para la web

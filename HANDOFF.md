@@ -126,5 +126,9 @@ To check for memory errors, compile the simulator sources (the list is in `firmw
 - **Fixed: `make_site.py` rejected this firmware's package ID.**
   - It only accepted `FM-1_9xx`, but since the author's Felucca commit `64da65b` the package ID is `FM-1_368764`.
   - It now also accepts exactly the `FELUCCA_PRODUCT` value (Felucca fork, branch `claude/key-lighting`).
-- **The browser builds (`caja/*.wasm`, `espejo/espejo.wasm`, `motores/lab/motores.wasm`) are out of date.** They're committed prebuilt files and need an emscripten rebuild (`./build.sh emu` uses Docker).
+- **The web builds are rebuilt from the current code**:
+  - **Files:** `caja/fntsmg1.wasm`, `caja/motores.wasm`, `motores/lab/motores.wasm`, `motores/test/{seq,vis}.wasm` and `espejo/espejo.wasm`.
+  - **Rebuild:** `sh motores/build.sh && sh caja/build.sh && sh espejo/build.sh`. They need Docker with `emscripten/emsdk:4.0.10`.
+  - **Starting Docker in a cloud container:** run `dockerd &` first.
+  - **Pre-existing failure:** `motores/build.sh` ends with `node test/seq_compare.mjs`, which fails (`w.runLfo` undefined) even with the author's committed wasm. Run the other two scripts on their own.
 - **Flashing:** see the project page and `firmware/tools/fm1.py`. For development, `FELUCCA_CDC_DEFAULT=1 ./build.sh mt` turns on the USB serial console.
