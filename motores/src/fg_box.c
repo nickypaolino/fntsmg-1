@@ -2924,11 +2924,12 @@ static int dec_track(fg_track_t *tr, const uint8_t *buf, uint32_t len, uint32_t 
         if (si >= FG_SEQ_NS) return -1;
         fg_step_t *st = &tr->st[si];
         G1(f);
-        if (f & SF_V) G1(st->v);
-        if (f & SF_C) G1(st->c);
-        if (f & SF_P) G1(st->p);
-        if (f & SF_R) G1(st->r);
-        if (f & SF_U) { uint8_t u; G1(u); st->u = (int8_t)u; }
+        unsigned x;                                       /* (cada campo, revisado: el paso está empacado en bits) */
+        if (f & SF_V) { G1(x); st->v = x <= 2u ? x : 1u; }
+        if (f & SF_C) { G1(x); st->c = x <= FG_COND_NOFILL ? x : 0u; }
+        if (f & SF_P) { G1(x); st->p = x <= 100u ? x : 100u; }
+        if (f & SF_R) { G1(x); st->r = (int8_t)(x >= 1u && x <= 4u ? x : 1u); }
+        if (f & SF_U) { G1(x); int u = (int8_t)(uint8_t)x; st->u = (int8_t)(u < -8 ? -8 : u > 7 ? 7 : u); }
         if (f & SF_LK) { unsigned lo, hi; G1(lo); G1(hi); unsigned lk = lo | hi << 8; for (unsigned i = 0; i < 12; i++) if ((lk >> i) & 1u) G1(st->lk[i]); }
         if (f & SF_AU) { unsigned au, v; G1(au); for (unsigned i = 0; i < 8; i++) if ((au >> i) & 1u) { G1(v); au_set(st, i, v); } }
     }

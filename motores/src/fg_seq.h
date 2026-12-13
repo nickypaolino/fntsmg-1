@@ -39,9 +39,11 @@ enum { FG_SEQ_REP4 = 1u << 0, FG_SEQ_REP8 = 1u << 1, FG_SEQ_SOLOPERC = 1u << 2, 
 enum { FG_LFO_SIN, FG_LFO_TRI, FG_LFO_SAW, FG_LFO_SQR, FG_LFO_SH };
 
 typedef struct {
-    uint8_t v;                        /* 0 apagado, 1 golpe, 2 acento */
-    uint8_t c, p, r;                  /* condición 0..11, probabilidad 0..100 (100 = siempre), ratchet 1..4 */
-    int8_t u;                         /* micro −8..+7 dieciseisavos del paso */
+    /* (empacado en 3 bytes en vez de 5: son 4096 pasos, 8 KB de RAM. Se guarda campo por campo, así que los
+     * proyectos y el protocolo de la app no cambian) */
+    uint8_t v : 2, c : 4;             /* 0 apagado, 1 golpe, 2 acento; condición 0..11 */
+    uint8_t p : 7;                    /* probabilidad 0..100 (100 = siempre) */
+    int8_t r : 4, u : 4;              /* ratchet 1..4; micro −8..+7 dieciseisavos del paso */
     uint8_t lk[12];                   /* locks: 0..7 motor (0 de sinte = NOTA relativa, 64 = sin mover), 8..11 mezcla */
     uint8_t au[4];                    /* automatización grabada (hasta 2 perillas por paso): índice, valor, índice, valor */
 } fg_step_t;
