@@ -135,3 +135,12 @@ To check for memory errors, compile the simulator sources (the list is in `firmw
     - The old JavaScript reference sequencer no longer exists.
     - After a deliberate sequencer change, re-record the log with `--update`.
 - **Flashing:** see the project page and `firmware/tools/fm1.py`. For development, `FELUCCA_CDC_DEFAULT=1 ./build.sh mt` turns on the USB serial console.
+
+## Current plan (in progress)
+
+Decisions from the user:
+- **Rename:** FNTSMG-1 becomes **BobOS** everywhere users see it (boot screen, version string, web pages, docs). Felucca stays the platform name. Original credits, internal code names and the update package ID `FM-1_368764` stay, so updates keep working.
+- **Translation:** all repos become English: comments, docs, web UI source strings, build and tool messages. Code identifiers and file/folder names stay.
+- **Languages:** Spanish, English and Portuguese stay as options in the device and Estación, with English as the default.
+
+Verification for every phase: comment-only changes must leave the firmware and wasm files byte-identical (hashes recorded before the work). Phases that change strings are checked by a clean build plus the host simulator and the sequencer golden test.
