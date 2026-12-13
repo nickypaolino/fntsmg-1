@@ -417,6 +417,141 @@ static void renderPatterns(fg_vis_t *V, const fg_vis_ui_t *ui)
     }
 }
 
+
+/* ---- sigils: one per track, strokes drawn every frame at full intensity (so the 1-bit screen shows them solid), moving with the
+ * track's level (the morph, 0..256) and a slow phase. Coordinates are design pixels from the centre; the stamps are discs of
+ * radius SG_R4 (1/16 px), so the stroke is 4.5 px. Cropped by the screen edges (the "bleed") because the clip is the screen ---- */
+#define SG_R4 36
+#define SG_CX 120
+#define SG_CY 116
+static void sg_pt(int x, int y, int *ox, int *oy) { *ox = (SG_CX + x) * 16; *oy = (SG_CY + y) * 16; }
+static void sg_dot(fg_vis_t *V, int x, int y, int r) { int a, b; sg_pt(x, y, &a, &b); disc(V, a, b, r * 16, 255); }
+static void sg_line(fg_vis_t *V, int x0, int y0, int x1, int y1)
+{
+    int ax, ay, bx, by;
+    sg_pt(x0, y0, &ax, &ay); sg_pt(x1, y1, &bx, &by);
+    int dx = bx - ax, dy = by - ay;
+    int len = (int)isqrt((uint32_t)(dx * dx + dy * dy)), n = len / (SG_R4 - 4) + 1;
+    for (int i = 0; i <= n; i++) disc(V, ax + dx * i / n, ay + dy * i / n, SG_R4, 255);
+}
+/* an ellipse arc from phase a0 forward by span (32-bit phases) */
+static void sg_arc(fg_vis_t *V, int cx, int cy, int rx, int ry, uint32_t a0, uint32_t span)
+{
+    int rmax = rx > ry ? rx : ry;
+    int n = (int)(((uint64_t)span * (uint32_t)rmax * 6u * 16u) >> 32) / (SG_R4 - 4) + 2;
+    for (int i = 0; i <= n; i++) {
+        uint32_t a = a0 + (uint32_t)(((uint64_t)span * (uint32_t)i) / (uint32_t)n);
+        int ax, ay; sg_pt(cx + (int)((COS(a) * (int64_t)rx) >> 15), cy + (int)((SIN(a) * (int64_t)ry) >> 15), &ax, &ay);
+        disc(V, ax, ay, SG_R4, 255);
+    }
+}
+static void sg_ring(fg_vis_t *V, int cx, int cy, int r) { sg_arc(V, cx, cy, r, r, 0, 0xFFFFFFFFu); }
+static void sg_rot(int x, int y, uint32_t a, int *ox, int *oy)
+{
+    int32_t c = COS(a), s = SIN(a);
+    *ox = (int)(((int64_t)x * c - (int64_t)y * s) >> 15); *oy = (int)(((int64_t)x * s + (int64_t)y * c) >> 15);
+}
+static void sg_poly(fg_vis_t *V, const int8_t *p, int n, int closed, uint32_t rot, int px, int py)   /* points relative to (px, py), rotated about it */
+{
+    int fx = 0, fy = 0, lx = 0, ly = 0;
+    for (int i = 0; i < n; i++) {
+        int x, y; sg_rot(p[2 * i] - px, p[2 * i + 1] - py, rot, &x, &y); x += px; y += py;
+        if (i) sg_line(V, lx, ly, x, y); else { fx = x; fy = y; }
+        lx = x; ly = y;
+    }
+    if (closed) sg_line(V, lx, ly, fx, fy);
+}
+static void sg_tri(fg_vis_t *V, int r, uint32_t base)
+{
+    int x[3], y[3];
+    for (int k = 0; k < 3; k++) { uint32_t a = base + TURN(3) * (uint32_t)k; x[k] = (int)((COS(a) * (int64_t)r) >> 15); y[k] = (int)((SIN(a) * (int64_t)r) >> 15); }
+    for (int k = 0; k < 3; k++) sg_line(V, x[k], y[k], x[(k + 1) % 3], y[(k + 1) % 3]);
+}
+/* WRAITH: a howling dog's head in profile, facing right. Points are x, y from the centre, y down */
+static const int8_t DOG_HEAD[] = {    /* neck back, skull, ear (tip), forehead, muzzle, nose, upper lip, open jaw, throat */
+    -64, 88,  -58, 20,  -54, -26,  -46, -84,  -20, -38,  4, -34,  26, -20,  72, -8,  80, 0,  76, 12,  30, 20,
+};
+static const int8_t DOG_JAW[] = { 36, 28,  72, 34,  70, 48,  26, 52,  -2, 90,  -16, 100 };
+static const int8_t DOG_EAR2[] = { -32, -34,  -20, -76,  -2, -34 };
+static void sg_dog(fg_vis_t *V, int m, uint32_t ph)
+{
+    uint32_t tilt = (uint32_t)(-(int32_t)((uint32_t)m * 0x00D00000u));          /* the head tilts up as it howls (up to ~-18 deg... then more) */
+    const int px = -40, py = 60;
+    sg_poly(V, DOG_HEAD, (int)(sizeof DOG_HEAD / 2), 0, tilt, px, py);
+    sg_poly(V, DOG_JAW, (int)(sizeof DOG_JAW / 2), 0, tilt + (uint32_t)(m * 0x00060000u), px, py);   /* the jaw drops a little more */
+    sg_poly(V, DOG_EAR2, 3, 0, tilt, px, py);
+    int ex, ey; sg_rot(14 - px, -14 - py, tilt, &ex, &ey); sg_dot(V, ex + px, ey + py, 6);     /* the eye */
+    sg_rot(78 - px, -4 - py, tilt, &ex, &ey); sg_dot(V, ex + px, ey + py, 7);                  /* the nose */
+    if (m > 40) {                                                                    /* the howl: sound arcs in front of the muzzle */
+        sg_rot(96 - px, -30 - py, tilt, &ex, &ey);
+        for (int k = 0; k < 3; k++) if (m > 40 + k * 60) sg_arc(V, ex + px - 6, ey + py + 6, 26 + k * 20, 26 + k * 20, 0xE0000000u, 0x30000000u);
+    }
+    (void)ph;
+}
+static void sg_draw(fg_vis_t *V, unsigned t, int m, uint32_t ph)
+{
+    switch (t & 7u) {
+    case 0:                                                                          /* TOMB: the inverted triangle turns upright with the level */
+        sg_tri(V, 74, 0x40000000u + (uint32_t)m * 0x00800000u);
+        sg_ring(V, 0, 0, 96); sg_ring(V, 0, 0, 22);
+        sg_line(V, -96, 0, -70, 0); sg_line(V, 70, 0, 96, 0);
+        break;
+    case 1: {                                                                        /* HEX: two triangles, counter-rotating */
+        uint32_t a = ph + (uint32_t)m * 0x00200000u;
+        sg_tri(V, 84, a); sg_tri(V, 84, 0x80000000u - a);
+        sg_ring(V, 0, 0, 98); sg_dot(V, 0, 0, 8);
+        break; }
+    case 2: {                                                                        /* KNELL: the bell swings, arcs widen with the decay */
+        int sw = (int)((SIN(ph * 3u) * (int64_t)m) >> 15) / 8;
+        sg_arc(V, 0, -6, 46, 52, 0x80000000u, 0x80000000u);
+        sg_line(V, -46, -6, -62, 44); sg_line(V, 46, -6, 62, 44); sg_line(V, -70, 52, 70, 52);
+        sg_dot(V, sw, 66, 9); sg_ring(V, 0, -66, 8);
+        for (int k = 0; k < 2; k++) {
+            int r = 82 + k * 16 + m / 10;
+            sg_arc(V, 0, 8, r, r, 0xD2000000u, 0x0A000000u); sg_arc(V, 0, 8, r, r, 0x8C000000u, 0x0A000000u);
+        }
+        break; }
+    case 3: {                                                                        /* RITE: a five-point star with a ring of nodes, counter-rotating */
+        uint32_t a = ph;
+        int x[5], y[5];
+        for (int k = 0; k < 5; k++) { uint32_t q = a + TURN(5) * (uint32_t)k + 0xC0000000u; x[k] = (int)((COS(q) * 80ll) >> 15); y[k] = (int)((SIN(q) * 80ll) >> 15); }
+        for (int k = 0; k < 5; k++) sg_line(V, x[k], y[k], x[(k + 2) % 5], y[(k + 2) % 5]);
+        int n = 3 + m / 52;
+        for (int k = 0; k < n; k++) { uint32_t q = 0x80000000u - a + TURN(n) * (uint32_t)k; sg_dot(V, (int)((COS(q) * 98ll) >> 15), (int)((SIN(q) * 98ll) >> 15), 6); }
+        break; }
+    case 4: sg_dog(V, m, ph); break;                                                 /* WRAITH: the dog */
+    case 5: {                                                                        /* COVEN: three rings that spread apart with the level */
+        int d = 24 + m / 8;
+        for (int k = 0; k < 3; k++) { uint32_t q = 0x40000000u + TURN(3) * (uint32_t)k + (ph >> 3); sg_ring(V, (int)((COS(q) * (int64_t)d) >> 15), (int)((SIN(q) * (int64_t)d) >> 15), 52); }
+        sg_dot(V, 0, 0, 6);
+        break; }
+    case 6: {                                                                        /* WARD: an eye; it opens and the pupil dilates */
+        int h = 34 + m / 8, hw = 92;
+        int r = (hw * hw + h * h) / (2 * h), c = r - h;
+        int px = -hw, py = 0;
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            px = -hw;
+            for (int x = -hw; x <= hw; x += 8) {
+                int yy = (int)isqrt((uint32_t)(r * r - x * x)) - c;
+                if (x != -hw) sg_line(V, px, py * sgn, x, yy * sgn); else if (0) {}
+                px = x; py = yy;
+            }
+            sg_line(V, px, py * sgn, hw, 0);
+        }
+        sg_ring(V, 0, 0, 28); sg_dot(V, 0, 0, 8 + m / 24);
+        for (int k = -2; k <= 2; k++) sg_line(V, k * 30, -h - 14, k * 36, -h - 36);
+        break; }
+    default: {                                                                       /* OMEN: the moon, new to crescent with the level */
+        uint32_t th = (uint32_t)m * 0x00400000u;
+        int rx = (int)((COS(th) * 78ll) >> 15);
+        sg_arc(V, 0, 0, 78, 78, 0xC0000000u, 0x80000000u);                           /* the lit rim (right) */
+        sg_arc(V, 0, 0, rx < 0 ? -rx : rx, 78, 0xC0000000u, 0x80000000u);            /* the terminator */
+        sg_arc(V, 0, 0, 78, 78, 0x40000000u, 0x80000000u);                           /* the dark rim, in the same stroke */
+        sg_dot(V, -92, -50, 4); sg_dot(V, -70, 70, 3); sg_dot(V, 92, -80, 3);
+        break; }
+    }
+}
+
 /* ---- API ---- */
 
 uint32_t fg_vis_size(unsigned w, unsigned h, unsigned hist)
@@ -491,6 +626,12 @@ void fg_vis_frame(fg_vis_t *V, const fg_vis_ui_t *ui)
         w++;
     }
     V->nents = (uint16_t)w;
+    if (ui->view == FG_VIEW_VIS) {                /* the selected track's sigil, over the trails */
+        int32_t lv = V->level[ui->sel & 7u] * 8 / 5;
+        int m = (int)((lv > 32768 ? 32768 : lv) >> 7);
+        V->clip1 = 0; V->tex = 0;
+        sg_draw(V, ui->sel, m, V->kph >> 5);
+    }
     if (ui->view == FG_VIEW_MIX) renderMixer(V, ui);
     if (ui->view == FG_VIEW_PAT) renderPatterns(V, ui);
 
