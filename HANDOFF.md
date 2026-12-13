@@ -1,0 +1,131 @@
+# Handoff: personal FNTSMG-1 fork
+
+This is the state of the work so far, written so a new chat can pick it up without reading the old one.
+
+FNTSMG-1 is a groovebox firmware for the M-VAVE FM-1, written by fantasmogenesis and licensed GPL-3.0. Its project page is https://fantasmogenesis.art/fm1.
+
+## Repos and branches
+
+| What | Where | Branch |
+|---|---|---|
+| Main repo | `nickypaolino/fntsmg-1` (remote `origin`); the author's repo is remote `upstream` | `claude/improvements` |
+| Felucca submodule (`vendor/Felucca`) | `nickypaolino/Felucca` (remote `origin`); the author's repo is remote `upstream` | `claude/key-lighting` |
+
+- Felucca is the base firmware: boot, USB, update, flash, display and keys. The submodule follows the author's own Felucca fork, not `hugelton/Felucca`.
+- `.gitmodules` points to the user's Felucca fork and branch.
+
+**Rules:**
+- Never push to an `upstream` remote, which belongs to the author.
+- No pull requests unless the user asks.
+- No model names in commits or code.
+- Commit trailer: the one given in the session's system reminder.
+
+## Setting up a fresh container
+
+The Default cloud environment already allows these hosts: fantasmogenesis.art, pkgman.jieliapp.com, gitee.com and jl-update.oss-cn-shenzhen.aliyuncs.com.
+
+```sh
+git clone https://github.com/nickypaolino/fntsmg-1 && cd fntsmg-1
+git checkout claude/improvements
+git submodule update --init vendor/Felucca
+(cd vendor/Felucca && git checkout claude/key-lighting)
+
+# JieLi toolchain: installs to ~/.jieli/toolchain. Retry if the download drops.
+sh vendor/Felucca/tools/get_toolchain.sh
+
+# AC79 SDK
+git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+  https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+```
+
+The environment variables `JIELI_TOOLCHAIN` and `AC79_SDK` override those two install paths.
+
+## Building and testing
+
+| Command | What it does |
+|---|---|
+| `cd firmware && ./build.sh` | Builds the device firmware at `firmware/out/fntsmg-1.fwsc`. **The run then exits 1** at the installer-site step (see Known issues), but the firmware file is already written. |
+| `cd firmware && ./build.sh mt` | Builds the 8-channel USB audio variant at `out/fntsmg-1-8pistas.fwsc`. Exits 0. |
+| `sh firmware/host/build.sh` | Runs the host simulator, which writes screenshots (`.ppm`) and `pantallas.wav` to `firmware/host/out/`. **Exit 127 is expected on Linux**: it only means `sips`, the Mac image converter, is missing. |
+| `FG_PRESETS_BIN=/tmp/presets_oir python3 -I motores/tools/presets.py` | Re-measures and re-levels all presets. **This rewrites source files** (see the preset tool section). |
+
+The firmware build checks its own size limits:
+- **Pool memory:** it fails if free space in the `.pool` region drops below 8 KiB.
+- **Current numbers:** image 389 KB, RAM 60 KB of 72 KB, pool 354,652 of 368,640 B. That leaves about 5.8 KB of headroom above the 8 KiB reserve.
+
+To check for memory errors, compile the simulator sources (the list is in `firmware/host/build.sh`) with `-fsanitize=address,undefined` and run them. The current code runs clean this way.
+
+## What's done (in commit order on `claude/improvements`)
+
+1. **`a5458e2`**
+   - Portable root `build.sh`.
+   - A new project starts blank.
+   - Pressing a performance FX shows its name.
+   - The bit-crusher rounds to nearest.
+2. **`6e7e0e3`**
+   - Key-lighting setting: GLO page 3, "TECLAS". It needs the Felucca change `8c18774` (`fg_box_keys_half`).
+   - DC blocker on the master output.
+3. **`8d7d287`**
+   - Smoothed, interpolated synth cutoff and a ramped mixer filter, so no zipper noise.
+   - Delay: interpolation, a feedback high-pass and soft saturation.
+4. **`c6ad073`**
+   - Hold-to-confirm for long-press resets:
+     - The warning shows at 400 ms.
+     - The reset happens at 1.5 s (SCL, EDIT, REC) or 1 s (everything else).
+     - Releasing early shows "CANCELADO".
+     - The undo hint is "HOME + OCT-".
+   - English is the default language. Portuguese is still an option.
+   - 246 engine, preset and sample names translated from Spanish to English.
+5. **`77013a7`**
+   - Sequencer steps packed more tightly, freeing 8.3 KB of pool memory.
+   - Saved songs and the simulator's audio came out byte-identical before and after.
+6. **`33adb2f`** Engines:
+   - PolyBLEP oscillators for SH, ACIDO (including hard sync), CUERDAS and DUB.
+   - Antiderivative antialiasing (ADAA) on the BARRIDO kick's fold.
+   - The filter's hard clamp replaced by a soft knee.
+   - Fix: filter and pitch settings went stale for up to 15 samples after each sequencer event.
+   - Fix: TABLA read past the end of `FG_DECAY` when its envelope knob was above 115.
+7. **`ffe91a9`** Mixer:
+   - Pan, send and drive changes ramp smoothly.
+   - Output limiter: ceiling 31500, about 2.9 ms of added latency.
+   - Reverb: pre-delay of up to about 20 ms tied to SIZE, plus slow comb modulation.
+8. **`d5c3e5d`** Preset levels:
+   - Each engine's default level moves toward its track's median K-weighted loudness, by at most 4 dB. An engine's presets move together with it.
+   - Also fixed a buffer overflow in the measuring tool that made TABLA measure as silent.
+
+## How translation works
+
+- The UI source strings are Spanish. They are translated at draw time by `fg_tr`, using `motores/tools/lang.tsv`.
+- `motores/tools/gen_lang.py` turns that file into `fg_lang_tab.h`.
+- A string starting with `\1` is a raw name, such as an engine, preset or sample name. It is looked up in the table and shown unchanged if there's no entry.
+- The display font has no "−" (Unicode minus), so use ASCII "-".
+
+## The preset tool (`motores/tools/presets.py`)
+
+- **What it rewrites:**
+  - `src/fg_presets.h`.
+  - The `INICIAL` dictionary inside `presets.py` itself.
+  - The DEF rows in the engine `.c` files.
+- To undo a bad run, restore those from git.
+- **Can't be measured here:** `src/fg_samples.c` is an empty stub, so KMUESTRA, SMUESTRA and TEXTURA can't be measured. The tool keeps their levels (the `SIN_MUESTRAS` set).
+- `TOPE_DB = 4.0` caps how far an engine's default level can move.
+
+## Skipped on purpose
+
+- **Rounding in `fg_mul15` and `fg_mul30`:** long envelope decays would stall around 19k and never reach the voice-off level.
+- **Stereo chorus:** the synth tracks are mono.
+- **Higher-rate sample re-encoding:** needs the original source samples. `firmware/samples/` and `banco.json` haven't been checked.
+- **Ladder filter retuning and CHATARRA aliasing:** left alone to keep their character.
+- **ADAA on the FM fold:** it would cost a division per FM voice.
+
+## Known issues and next steps
+
+- **Nothing has been tested on real hardware.**
+  - DUB uses about 40% more CPU and CUERDAS about 20% more. The firmware has an automatic load limit at 78%.
+  - Listen to the preset level changes (`d5c3e5d`) first: that's the commit most likely to need reverting.
+- **The plain `./build.sh` exits 1 at `make_site.py`. This bug was already there before this work.**
+  - The author's Felucca commit `64da65b` changed the package identity to `FM-1_368764`.
+  - `vendor/Felucca/web/make_site.py` still requires `FM-1_9xx`.
+  - Fix: widen that regex in the Felucca fork, or skip the site step.
+- **The browser builds (`caja/*.wasm`, `espejo/espejo.wasm`, `motores/lab/motores.wasm`) are out of date.** They're committed prebuilt files and need an emscripten rebuild (`./build.sh emu` uses Docker).
+- **Flashing:** see the project page and `firmware/tools/fm1.py`. For development, `FELUCCA_CDC_DEFAULT=1 ./build.sh mt` turns on the USB serial console.
